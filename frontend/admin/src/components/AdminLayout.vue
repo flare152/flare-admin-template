@@ -99,7 +99,7 @@ async function signOut() {
       bordered
       collapse-mode="width"
       :collapsed-width="64"
-      :width="232"
+      :width="216"
       :collapsed="collapsed"
       class="sidebar"
     >
@@ -110,17 +110,6 @@ async function signOut() {
           ><small>{{ appConfig.subtitle }}</small>
         </div>
       </div>
-      <div v-if="!collapsed" class="workspace-label">
-        <span class="status-dot"></span
-        >{{
-          auth.appMode === 'single'
-            ? '应用工作空间'
-            : auth.tenantId
-              ? '租户工作空间'
-              : '平台管理空间'
-        }}
-      </div>
-      <div v-if="!collapsed" class="navigation-caption">工作空间导航</div>
       <n-menu
         :options="menus"
         :value="String(route.name || '')"
