@@ -19,7 +19,11 @@ pub async fn rbac_list_permissions<S, R: IamRepository>(
     Extension(opts): Extension<Arc<RbacApiOptions<S, R>>>,
 ) -> Result<Json<ApiResponse<Vec<PermissionDto>>>, StatusCode> {
     let service = (opts.service_factory)(&s);
-    let out = service.list_permissions().await.map_err(map_iam_error)?;
+    let out = service
+        .queries()
+        .list_permissions()
+        .await
+        .map_err(map_iam_error)?;
     Ok(Json(ApiResponse::success(out)))
 }
 
@@ -34,6 +38,7 @@ pub async fn rbac_list_tenant_pool_permissions<S, R: IamRepository>(
     let caller = current_caller(&headers, &opts).await?;
     let tenant_id = resolve_managed_tenant(&headers, &caller, q.tenant_id.as_deref())?;
     let out = service
+        .queries()
         .list_tenant_pool_permissions(&tenant_id)
         .await
         .map_err(map_iam_error)?;
@@ -47,6 +52,7 @@ pub async fn rbac_list_permissions_paged<S, R: IamRepository>(
 ) -> Result<Json<ApiResponse<PermissionPageDto>>, StatusCode> {
     let service = (opts.service_factory)(&s);
     let out = service
+        .queries()
         .list_permissions_page_tree(
             q.page.unwrap_or(1),
             q.page_size.unwrap_or(10),
@@ -66,6 +72,7 @@ pub async fn rbac_list_permissions_parent_select_tree<S, R: IamRepository>(
 ) -> Result<Json<ApiResponse<Vec<PermissionParentSelectNodeDto>>>, StatusCode> {
     let service = (opts.service_factory)(&s);
     let out = service
+        .queries()
         .list_permissions_parent_select_tree(q.exclude.as_deref())
         .await
         .map_err(map_iam_error)?;
@@ -79,6 +86,7 @@ pub async fn rbac_upsert_permission<S, R: IamRepository>(
 ) -> Result<Json<ApiResponse<PermissionDto>>, StatusCode> {
     let service = (opts.service_factory)(&s);
     let out = service
+        .commands()
         .upsert_permission(PermissionUpsertDto {
             code: body.code,
             name: body.name,
@@ -107,6 +115,7 @@ pub async fn rbac_delete_permission<S, R: IamRepository>(
 ) -> Result<Json<ApiResponse<&'static str>>, StatusCode> {
     let service = (opts.service_factory)(&s);
     service
+        .commands()
         .delete_permission(&code)
         .await
         .map_err(map_iam_error)?;

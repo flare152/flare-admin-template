@@ -18,81 +18,29 @@ pub struct EmployeeLoginCredential {
 }
 
 #[async_trait]
-pub trait IamRepository: Send + Sync {
+pub trait IamReadRepository: Send + Sync {
     async fn count_tenants(&self) -> Result<i64, IamCoreError>;
-    async fn create_tenant(
-        &self,
-        owner_sub: &str,
-        input: TenantProvisionInput,
-    ) -> Result<TenantDto, IamCoreError>;
     async fn list_tenants_by_user_sub(
         &self,
         user_sub: &str,
     ) -> Result<Vec<TenantDto>, IamCoreError>;
     async fn list_all_tenants(&self) -> Result<Vec<TenantDto>, IamCoreError>;
     async fn get_tenant(&self, tenant_id: &str) -> Result<Option<TenantDto>, IamCoreError>;
-    async fn update_tenant(
-        &self,
-        tenant_id: &str,
-        payload: &TenantUpdatePayload,
-    ) -> Result<TenantDto, IamCoreError>;
-    async fn delete_tenant(&self, tenant_id: &str) -> Result<(), IamCoreError>;
-    async fn grant_tenant_permissions(
-        &self,
-        tenant_id: &str,
-        permission_codes: &[String],
-    ) -> Result<(), IamCoreError>;
     async fn list_tenant_permission_codes(
         &self,
         tenant_id: &str,
     ) -> Result<Vec<String>, IamCoreError>;
-
-    async fn create_role(
-        &self,
-        tenant_id: &str,
-        code: &str,
-        name: &str,
-        description: Option<&str>,
-    ) -> Result<RoleDto, IamCoreError>;
     async fn get_role(
         &self,
         tenant_id: &str,
         role_id: &str,
     ) -> Result<Option<RoleDto>, IamCoreError>;
-    async fn update_role(
-        &self,
-        tenant_id: &str,
-        role_id: &str,
-        code: &str,
-        name: &str,
-        description: Option<&str>,
-    ) -> Result<RoleDto, IamCoreError>;
-    async fn delete_role(&self, tenant_id: &str, role_id: &str) -> Result<(), IamCoreError>;
     async fn list_roles(&self, tenant_id: &str) -> Result<Vec<RoleDto>, IamCoreError>;
-    async fn grant_role_permissions(
-        &self,
-        tenant_id: &str,
-        role_id: &str,
-        permission_codes: &[String],
-    ) -> Result<(), IamCoreError>;
     async fn list_role_permission_codes(
         &self,
         tenant_id: &str,
         role_id: &str,
     ) -> Result<Vec<String>, IamCoreError>;
-    /// `user_sub` 对应 `iam_user_roles.user_sub`；本仓库管理端为员工时即 `iam_employees.id`。
-    async fn assign_user_role(
-        &self,
-        tenant_id: &str,
-        user_sub: &str,
-        role_id: &str,
-    ) -> Result<(), IamCoreError>;
-    async fn remove_user_role(
-        &self,
-        tenant_id: &str,
-        user_sub: &str,
-        role_id: &str,
-    ) -> Result<(), IamCoreError>;
     async fn list_user_roles(
         &self,
         tenant_id: &str,
@@ -112,7 +60,6 @@ pub trait IamRepository: Send + Sync {
         &self,
         ancestor_codes: &[String],
     ) -> Result<Vec<PermissionDto>, IamCoreError>;
-    /// 仅返回 `iam_tenant_permissions` 中已授予租户的权限（用于角色授权树等）。
     async fn list_tenant_pool_permissions(
         &self,
         tenant_id: &str,
@@ -130,11 +77,6 @@ pub trait IamRepository: Send + Sync {
         tenant_id: &str,
         ancestor_codes: &[String],
     ) -> Result<Vec<PermissionDto>, IamCoreError>;
-    async fn upsert_permission(
-        &self,
-        input: PermissionUpsertDto,
-    ) -> Result<PermissionDto, IamCoreError>;
-    async fn delete_permission(&self, code: &str) -> Result<(), IamCoreError>;
     async fn resolve_user_permissions(
         &self,
         tenant_id: &str,
@@ -152,6 +94,90 @@ pub trait IamRepository: Send + Sync {
         permission_code: &str,
     ) -> Result<bool, IamCoreError>;
     async fn list_http_route_policies(&self) -> Result<Vec<HttpRoutePolicy>, IamCoreError>;
+    async fn list_employees(
+        &self,
+        limit: i64,
+        offset: i64,
+        filter: &crate::dto::EmployeeListFilter,
+        tenant_id: Option<&str>,
+    ) -> Result<Vec<EmployeeDto>, IamCoreError>;
+    async fn get_employee(
+        &self,
+        id: &str,
+        tenant_id: Option<&str>,
+    ) -> Result<Option<EmployeeDto>, IamCoreError>;
+    async fn resolve_login_tenant_id_for_employee(
+        &self,
+        tenant_code: Option<&str>,
+    ) -> Result<String, IamCoreError>;
+    async fn find_employee_login_credential(
+        &self,
+        username: &str,
+        tenant_id: Option<&str>,
+        global_super_admin_only: bool,
+    ) -> Result<Option<EmployeeLoginCredential>, IamCoreError>;
+    async fn find_tenanted_employee_login_by_username(
+        &self,
+        username: &str,
+    ) -> Result<Option<EmployeeLoginCredential>, IamCoreError>;
+}
+#[async_trait]
+pub trait IamWriteRepository: Send + Sync {
+    async fn create_tenant(
+        &self,
+        owner_sub: &str,
+        input: TenantProvisionInput,
+    ) -> Result<TenantDto, IamCoreError>;
+    async fn update_tenant(
+        &self,
+        tenant_id: &str,
+        payload: &TenantUpdatePayload,
+    ) -> Result<TenantDto, IamCoreError>;
+    async fn delete_tenant(&self, tenant_id: &str) -> Result<(), IamCoreError>;
+    async fn grant_tenant_permissions(
+        &self,
+        tenant_id: &str,
+        permission_codes: &[String],
+    ) -> Result<(), IamCoreError>;
+    async fn create_role(
+        &self,
+        tenant_id: &str,
+        code: &str,
+        name: &str,
+        description: Option<&str>,
+    ) -> Result<RoleDto, IamCoreError>;
+    async fn update_role(
+        &self,
+        tenant_id: &str,
+        role_id: &str,
+        code: &str,
+        name: &str,
+        description: Option<&str>,
+    ) -> Result<RoleDto, IamCoreError>;
+    async fn delete_role(&self, tenant_id: &str, role_id: &str) -> Result<(), IamCoreError>;
+    async fn grant_role_permissions(
+        &self,
+        tenant_id: &str,
+        role_id: &str,
+        permission_codes: &[String],
+    ) -> Result<(), IamCoreError>;
+    async fn assign_user_role(
+        &self,
+        tenant_id: &str,
+        user_sub: &str,
+        role_id: &str,
+    ) -> Result<(), IamCoreError>;
+    async fn remove_user_role(
+        &self,
+        tenant_id: &str,
+        user_sub: &str,
+        role_id: &str,
+    ) -> Result<(), IamCoreError>;
+    async fn upsert_permission(
+        &self,
+        input: PermissionUpsertDto,
+    ) -> Result<PermissionDto, IamCoreError>;
+    async fn delete_permission(&self, code: &str) -> Result<(), IamCoreError>;
     async fn upsert_http_route_policy(
         &self,
         method: &str,
@@ -167,23 +193,6 @@ pub trait IamRepository: Send + Sync {
         method: &str,
         path_pattern: &str,
     ) -> Result<(), IamCoreError>;
-
-    // --- 员工账号（iam_employees）：CRUD + 登录凭据 ---
-
-    async fn list_employees(
-        &self,
-        limit: i64,
-        offset: i64,
-        filter: &crate::dto::EmployeeListFilter,
-        tenant_id: Option<&str>,
-    ) -> Result<Vec<EmployeeDto>, IamCoreError>;
-
-    async fn get_employee(
-        &self,
-        id: &str,
-        tenant_id: Option<&str>,
-    ) -> Result<Option<EmployeeDto>, IamCoreError>;
-
     async fn create_employee(
         &self,
         tenant_id: &str,
@@ -196,7 +205,6 @@ pub trait IamRepository: Send + Sync {
         email: Option<&str>,
         attrs: &serde_json::Value,
     ) -> Result<EmployeeDto, IamCoreError>;
-
     async fn update_employee(
         &self,
         id: &str,
@@ -208,27 +216,8 @@ pub trait IamRepository: Send + Sync {
         email: Option<&str>,
         attrs: Option<&serde_json::Value>,
     ) -> Result<Option<EmployeeDto>, IamCoreError>;
-
     async fn delete_employee(&self, id: &str, tenant_id: &str) -> Result<(), IamCoreError>;
-
-    async fn resolve_login_tenant_id_for_employee(
-        &self,
-        tenant_code: Option<&str>,
-    ) -> Result<String, IamCoreError>;
-
-    async fn find_employee_login_credential(
-        &self,
-        username: &str,
-        tenant_id: Option<&str>,
-        global_super_admin_only: bool,
-    ) -> Result<Option<EmployeeLoginCredential>, IamCoreError>;
-
-    /// 按用户名查找**租户内**员工登录凭证（`tenant_id IS NOT NULL`）。
-    /// - 0 行：`Ok(None)`
-    /// - 1 行：`Ok(Some)`
-    /// - 多行：用户名在不同租户重复，`Err(Validation)`，应要求调用方传 `tenant_code`
-    async fn find_tenanted_employee_login_by_username(
-        &self,
-        username: &str,
-    ) -> Result<Option<EmployeeLoginCredential>, IamCoreError>;
 }
+/// Composition-only bound; query handlers accept only the read port.
+pub trait IamRepository: IamReadRepository + IamWriteRepository {}
+impl<T: IamReadRepository + IamWriteRepository> IamRepository for T {}

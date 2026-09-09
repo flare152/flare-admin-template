@@ -1,5 +1,5 @@
 [package]
-name = "xiaozhou-admin"
+name = "flare-admin"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
@@ -8,6 +8,14 @@ default-run = "admin-api"
 [workspace]
 members = [
     ".",
+    "crates/flare-identity",
+    "crates/flare-kernel",
+    "crates/flare-persistence",
+    "crates/flare-dictionary",
+    "crates/flare-scheduler",
+    "crates/flare-audit",
+    "crates/flare-files",
+
     "crates/iam-core",
     "crates/iam-rbac-core",
     "crates/iam-rbac-sqlx",
@@ -38,7 +46,7 @@ iam-rbac-axum = { path = "crates/iam-rbac-axum" }
 [dependencies]
 anyhow.workspace = true
 async-trait.workspace = true
-axum.workspace = true
+axum = {workspace=true,features=["multipart"]}
 serde.workspace = true
 serde_json.workspace = true
 sqlx.workspace = true
@@ -47,10 +55,6 @@ tracing.workspace = true
 tracing-subscriber = { workspace = true, features = ["env-filter"] }
 tokio = { version = "1", features = ["full"] }
 tower-http = { workspace = true, features = ["trace", "request-id", "limit"] }
-tower = { workspace = true, features = ["util"] }
-chrono = { version = "0.4", features = ["serde"] }
-sha2 = "0.10"
-cron = "0.15"
 uuid = { version = "1", features = ["v4"] }
 dotenvy = "0.15"
 iam-core.workspace = true
@@ -58,8 +62,15 @@ iam-rbac-core.workspace = true
 iam-rbac-sqlx.workspace = true
 iam-rbac-axum.workspace = true
 
-[dev-dependencies]
-http-body-util = "0.1"
+flare-kernel = { path = "crates/flare-kernel" }
+flare-persistence = { path = "crates/flare-persistence" }
+flare-dictionary = { path = "crates/flare-dictionary" }
+flare-scheduler = { path = "crates/flare-scheduler" }
+flare-audit = { path = "crates/flare-audit" }
+flare-files = { path = "crates/flare-files" }
+
+flare-identity={path="crates/flare-identity"}
+
 
 [[bin]]
 name = "admin-api"

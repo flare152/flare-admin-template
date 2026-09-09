@@ -14,6 +14,7 @@ pub async fn ensure_permission<R: IamRepository>(
     act: &str,
 ) -> Result<(), IamCoreError> {
     service
+        .queries()
         .ensure_permission(tenant_id, user_sub, obj, act)
         .await
 }
@@ -25,6 +26,7 @@ pub async fn ensure_permission_by_code<R: IamRepository>(
     permission_code: &str,
 ) -> Result<(), IamCoreError> {
     service
+        .queries()
         .ensure_permission_by_code(tenant_id, user_sub, permission_code)
         .await
 }

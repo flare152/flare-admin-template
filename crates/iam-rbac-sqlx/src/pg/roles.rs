@@ -25,7 +25,7 @@ pub(crate) async fn create_role<C: PermissionCache>(
     }
     let row = sqlx::query(
         r#"
-            INSERT INTO iam_roles (tenant_id, code, name, description)
+            INSERT INTO flare_iam_roles (tenant_id, code, name, description)
             VALUES ($1, $2, $3, $4)
             RETURNING id::text AS id, tenant_id::text AS tenant_id, code, name, description
             "#,
@@ -54,7 +54,7 @@ pub(crate) async fn get_role<C: PermissionCache>(
     let row = sqlx::query(
         r#"
             SELECT id::text AS id, tenant_id::text AS tenant_id, code, name, description
-            FROM iam_roles
+            FROM flare_iam_roles
             WHERE id = $1 AND tenant_id = $2
             "#,
     )
@@ -88,7 +88,7 @@ pub(crate) async fn update_role<C: PermissionCache>(
     }
     let row = sqlx::query(
         r#"
-            UPDATE iam_roles
+            UPDATE flare_iam_roles
             SET code = $3, name = $4, description = $5, updated_at = ms_now()
             WHERE id = $1 AND tenant_id = $2
             RETURNING id::text AS id, tenant_id::text AS tenant_id, code, name, description
@@ -121,7 +121,7 @@ pub(crate) async fn delete_role<C: PermissionCache>(
     role_id: &str,
 ) -> Result<(), IamCoreError> {
     let in_tenant: bool = sqlx::query_scalar(
-        "SELECT EXISTS(SELECT 1 FROM iam_roles WHERE id = $1 AND tenant_id = $2)",
+        "SELECT EXISTS(SELECT 1 FROM flare_iam_roles WHERE id = $1 AND tenant_id = $2)",
     )
     .bind(role_id)
     .bind(tenant_id)
@@ -134,7 +134,7 @@ pub(crate) async fn delete_role<C: PermissionCache>(
         ));
     }
     helpers::invalidate_role_users_perm_cache(repo, role_id).await?;
-    sqlx::query("DELETE FROM iam_roles WHERE id = $1 AND tenant_id = $2")
+    sqlx::query("DELETE FROM flare_iam_roles WHERE id = $1 AND tenant_id = $2")
         .bind(role_id)
         .bind(tenant_id)
         .execute(repo.pool())
@@ -150,7 +150,7 @@ pub(crate) async fn list_roles<C: PermissionCache>(
     let rows = sqlx::query(
         r#"
             SELECT id::text AS id, tenant_id::text AS tenant_id, code, name, description
-            FROM iam_roles
+            FROM flare_iam_roles
             WHERE tenant_id = $1
             ORDER BY created_at DESC
             "#,
@@ -183,7 +183,7 @@ pub(crate) async fn grant_role_permissions<C: PermissionCache>(
         .await
         .map_err(|e| IamCoreError::ExternalService(format!("begin tx failed: {e}")))?;
     let role_tenant: String =
-        sqlx::query_scalar("SELECT tenant_id::text FROM iam_roles WHERE id = $1")
+        sqlx::query_scalar("SELECT tenant_id::text FROM flare_iam_roles WHERE id = $1")
             .bind(role_id)
             .fetch_optional(&mut *tx)
             .await
@@ -210,7 +210,7 @@ pub(crate) async fn grant_role_permissions<C: PermissionCache>(
         }
     }
 
-    sqlx::query("DELETE FROM iam_role_permissions WHERE role_id = $1")
+    sqlx::query("DELETE FROM flare_iam_role_permissions WHERE role_id = $1")
         .bind(role_id)
         .execute(&mut *tx)
         .await
@@ -221,10 +221,10 @@ pub(crate) async fn grant_role_permissions<C: PermissionCache>(
     for code in wanted.iter() {
         sqlx::query(
             r#"
-                INSERT INTO iam_role_permissions (role_id, permission_id)
+                INSERT INTO flare_iam_role_permissions (role_id, permission_id)
                 SELECT $1, p.id
-                FROM iam_permissions p
-                JOIN iam_tenant_permissions tp
+                FROM flare_iam_permissions p
+                JOIN flare_iam_tenant_permissions tp
                   ON tp.permission_id = p.id
                  AND tp.tenant_id = $3
                 WHERE lower(p.code) = $2
@@ -242,8 +242,8 @@ pub(crate) async fn grant_role_permissions<C: PermissionCache>(
     let granted: HashSet<String> = sqlx::query_scalar(
         r#"
             SELECT lower(p.code)
-            FROM iam_role_permissions rp
-            JOIN iam_permissions p ON p.id = rp.permission_id
+            FROM flare_iam_role_permissions rp
+            JOIN flare_iam_permissions p ON p.id = rp.permission_id
             WHERE rp.role_id = $1
             "#,
     )
@@ -273,7 +273,7 @@ pub(crate) async fn list_role_permission_codes<C: PermissionCache>(
     role_id: &str,
 ) -> Result<Vec<String>, IamCoreError> {
     let in_tenant: bool = sqlx::query_scalar(
-        "SELECT EXISTS(SELECT 1 FROM iam_roles WHERE id = $1 AND tenant_id = $2)",
+        "SELECT EXISTS(SELECT 1 FROM flare_iam_roles WHERE id = $1 AND tenant_id = $2)",
     )
     .bind(role_id)
     .bind(tenant_id)
@@ -289,10 +289,10 @@ pub(crate) async fn list_role_permission_codes<C: PermissionCache>(
     let rows = sqlx::query(
         r#"
             SELECT p.code
-            FROM iam_role_permissions rp
-            JOIN iam_roles r ON r.id = rp.role_id AND r.tenant_id = $2
-            JOIN iam_tenant_permissions tp ON tp.tenant_id = r.tenant_id AND tp.permission_id = rp.permission_id
-            JOIN iam_permissions p ON p.id = rp.permission_id
+            FROM flare_iam_role_permissions rp
+            JOIN flare_iam_roles r ON r.id = rp.role_id AND r.tenant_id = $2
+            JOIN flare_iam_tenant_permissions tp ON tp.tenant_id = r.tenant_id AND tp.permission_id = rp.permission_id
+            JOIN flare_iam_permissions p ON p.id = rp.permission_id
             WHERE rp.role_id = $1
             ORDER BY p.code ASC
             "#,

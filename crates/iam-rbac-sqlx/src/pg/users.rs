@@ -14,9 +14,9 @@ pub(crate) async fn assign_user_role<C: PermissionCache>(
 ) -> Result<(), IamCoreError> {
     let affected = sqlx::query(
         r#"
-            INSERT INTO iam_user_roles (tenant_id, user_sub, role_id)
+            INSERT INTO flare_iam_user_roles (tenant_id, user_sub, role_id)
             SELECT $1, $2, r.id
-            FROM iam_roles r
+            FROM flare_iam_roles r
             WHERE r.id = $3 AND r.tenant_id = $1
             ON CONFLICT (tenant_id, user_sub, role_id) DO NOTHING
             "#,
@@ -29,15 +29,14 @@ pub(crate) async fn assign_user_role<C: PermissionCache>(
     .map_err(|e| IamCoreError::ExternalService(format!("assign user role failed: {e}")))?
     .rows_affected();
     if affected == 0 {
-        let exists: Option<String> =
-            sqlx::query_scalar("SELECT id::text FROM iam_roles WHERE id = $1 AND tenant_id = $2")
-                .bind(role_id)
-                .bind(tenant_id)
-                .fetch_optional(repo.pool())
-                .await
-                .map_err(|e| {
-                    IamCoreError::ExternalService(format!("check role scope failed: {e}"))
-                })?;
+        let exists: Option<String> = sqlx::query_scalar(
+            "SELECT id::text FROM flare_iam_roles WHERE id = $1 AND tenant_id = $2",
+        )
+        .bind(role_id)
+        .bind(tenant_id)
+        .fetch_optional(repo.pool())
+        .await
+        .map_err(|e| IamCoreError::ExternalService(format!("check role scope failed: {e}")))?;
         if exists.is_none() {
             return Err(IamCoreError::Validation(
                 "role does not belong to tenant".into(),
@@ -57,7 +56,7 @@ pub(crate) async fn remove_user_role<C: PermissionCache>(
 ) -> Result<(), IamCoreError> {
     sqlx::query(
         r#"
-            DELETE FROM iam_user_roles
+            DELETE FROM flare_iam_user_roles
             WHERE tenant_id = $1 AND user_sub = $2 AND role_id = $3
             "#,
     )
@@ -79,8 +78,8 @@ pub(crate) async fn list_user_roles<C: PermissionCache>(
     let rows = sqlx::query(
         r#"
             SELECT r.id::text AS id, r.tenant_id::text AS tenant_id, r.code, r.name, r.description
-            FROM iam_user_roles ur
-            JOIN iam_roles r ON r.id = ur.role_id
+            FROM flare_iam_user_roles ur
+            JOIN flare_iam_roles r ON r.id = ur.role_id
             WHERE ur.tenant_id = $1 AND ur.user_sub = $2
             ORDER BY r.code ASC
             "#,
@@ -115,30 +114,30 @@ pub(crate) async fn resolve_user_permissions<C: PermissionCache>(
     }
 
     // 递归并入 parent_code 祖先（基集来自角色∩租户池或租户超级用户∩租户池；祖先可不在池内）。否则仅勾选子菜单时导航树无法挂载。
-    // `iam_tenant_superusers`：免角色绑定，基集为租户权限池内权限（平台级 RBAC 子树不在池内，见 tenant_permission_pool_forbidden_code）。
+    // `flare_iam_tenant_superusers`：免角色绑定，基集为租户权限池内权限（平台级 RBAC 子树不在池内，见 tenant_permission_pool_forbidden_code）。
     let rows = sqlx::query(
         r#"
             WITH RECURSIVE eff AS (
                 SELECT DISTINCT p.code, p.parent_code
-                FROM iam_user_roles ur
-                JOIN iam_role_permissions rp ON rp.role_id = ur.role_id
-                JOIN iam_tenant_permissions tp
+                FROM flare_iam_user_roles ur
+                JOIN flare_iam_role_permissions rp ON rp.role_id = ur.role_id
+                JOIN flare_iam_tenant_permissions tp
                   ON tp.tenant_id = ur.tenant_id
                  AND tp.permission_id = rp.permission_id
-                JOIN iam_permissions p ON p.id = rp.permission_id
+                JOIN flare_iam_permissions p ON p.id = rp.permission_id
                 WHERE ur.tenant_id = $1 AND ur.user_sub = $2
                 UNION
                 SELECT DISTINCT p.code, p.parent_code
-                FROM iam_tenant_superusers su
-                JOIN iam_tenant_permissions tp
+                FROM flare_iam_tenant_superusers su
+                JOIN flare_iam_tenant_permissions tp
                   ON tp.tenant_id = su.tenant_id
                  AND tp.tenant_id = $1
-                JOIN iam_permissions p ON p.id = tp.permission_id
+                JOIN flare_iam_permissions p ON p.id = tp.permission_id
                 WHERE su.tenant_id = $1 AND su.user_sub = $2
                 -- 沿 parent_code 向上补全祖先：不要求祖先在租户池内（否则只选子权限时缺父分组 `admin:rbac` 等，菜单树不显示）
                 UNION
                 SELECT p.code, p.parent_code
-                FROM iam_permissions p
+                FROM flare_iam_permissions p
                 JOIN eff e ON p.code = e.parent_code
                 WHERE e.parent_code IS NOT NULL AND btrim(e.parent_code) <> ''
             )
@@ -173,27 +172,27 @@ pub(crate) async fn resolve_user_permission_resources<C: PermissionCache>(
             WITH RECURSIVE eff AS (
                 SELECT DISTINCT p.code, p.name, p.description, p.resource_type, p.parent_code, p.route_name, p.route_path,
                        p.component_path, p.icon, p.sort_order, p.visible, p.api_method, p.api_path
-                FROM iam_user_roles ur
-                JOIN iam_role_permissions rp ON rp.role_id = ur.role_id
-                JOIN iam_tenant_permissions tp
+                FROM flare_iam_user_roles ur
+                JOIN flare_iam_role_permissions rp ON rp.role_id = ur.role_id
+                JOIN flare_iam_tenant_permissions tp
                   ON tp.tenant_id = ur.tenant_id
                  AND tp.permission_id = rp.permission_id
-                JOIN iam_permissions p ON p.id = rp.permission_id
+                JOIN flare_iam_permissions p ON p.id = rp.permission_id
                 WHERE ur.tenant_id = $1 AND ur.user_sub = $2
                 UNION
                 SELECT DISTINCT p.code, p.name, p.description, p.resource_type, p.parent_code, p.route_name, p.route_path,
                        p.component_path, p.icon, p.sort_order, p.visible, p.api_method, p.api_path
-                FROM iam_tenant_superusers su
-                JOIN iam_tenant_permissions tp
+                FROM flare_iam_tenant_superusers su
+                JOIN flare_iam_tenant_permissions tp
                   ON tp.tenant_id = su.tenant_id
                  AND tp.tenant_id = $1
-                JOIN iam_permissions p ON p.id = tp.permission_id
+                JOIN flare_iam_permissions p ON p.id = tp.permission_id
                 WHERE su.tenant_id = $1 AND su.user_sub = $2
                 UNION
-                -- 同上：祖先来自 iam_permissions，不必在租户池
+                -- 同上：祖先来自 flare_iam_permissions，不必在租户池
                 SELECT p.code, p.name, p.description, p.resource_type, p.parent_code, p.route_name, p.route_path,
                        p.component_path, p.icon, p.sort_order, p.visible, p.api_method, p.api_path
-                FROM iam_permissions p
+                FROM flare_iam_permissions p
                 JOIN eff e ON p.code = e.parent_code
                 WHERE e.parent_code IS NOT NULL AND btrim(e.parent_code) <> ''
             )

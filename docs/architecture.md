@@ -1,54 +1,69 @@
-# 架构与边界
+# Flare 架构与边界
 
-## 组织方式
+Flare 是模块化单体，采用 DDD + CQRS。领域模块作为独立 Cargo crate 发布/复用；命令和查询分离，当前共用 PostgreSQL，不引入消息总线、事件溯源或最终一致性作为必要依赖。
 
-使用单仓库 Cargo workspace + Vue 前端。IAM 维持独立 crate，应用宿主负责会话、统一权限入口、审计和系统模块。数据字典、任务、日志为模块化单体；没有为简单 CRUD 强制增加无行为的多层包装。复杂领域出现时，再分离 domain/application/infrastructure。
+## 分层与依赖
 
-依赖方向：
-- iam-core：ID、时间、错误、HTTP 契约、密码与 JWT。
-- iam-rbac-core：仓储/缓存接口、权限解析和租户/角色/员工用例。
-- iam-rbac-sqlx：PostgreSQL 实现。
-- iam-rbac-axum：HTTP 注册与参数处理。
-- src：组装以上模块，统一执行认证、授权和审计。
-- frontend：消费 API，不承担最终数据权限判断。
+```text
+HTTP / Worker 入口
+    ↓
+Application: CommandHandler / QueryHandler
+    ↓                       ↓
+Domain aggregate         ReadModel port
+    ↓                       ↓
+Repository port         PostgreSQL projection
+    ↑
+Infrastructure adapter
+```
 
-默认使用 NoOpPermissionCache，避免多实例缓存失效不一致。HTTP 策略每个受保护请求从数据库读取，立即生效；高吞吐场景再引入带版本号的策略快照与可靠失效通知。
+- domain：聚合、值对象与业务不变量，禁止 Axum、SQLx、基础设施引用。
+- application/commands：用例编排、聚合构造、事务仓储调用；写侧可读取数据完成业务校验。
+- application/queries：只依赖读取端口，返回面向界面的读模型，不持有写仓储。
+- infrastructure：SQLx、加密/JWT 适配、事务、持久化，向内实现端口。
+- src：装配根、HTTP 协议、授权/审计中间件、跨域概览读投影与首次启动配置。
+- HTTP 成功信封、状态码映射留在传输层，领域错误不依赖 HTTP。
+- 命令返回对象 ID/执行结果；需要完整页面数据时，HTTP 再调用查询处理器，不让仓储直接构造 HTTP 响应。
 
-## 身份与租户
+## Crate 边界
 
-平台账号 tenant_id 为 NULL；租户账号只能属于一个租户。用户名允许在不同租户重复，重名时登录必须提供 tenant_code。Token 固定 tenant_id，X-Tenant-Id 不覆盖身份。
+| Crate | 领域/职责 |
+| --- | --- |
+| flare-kernel | 独立错误类型、TenantId、分页契约 |
+| flare-persistence | SQLx 错误到领域错误的适配；只允许基础设施引用 |
+| flare-identity | 会话认证、登录限流、令牌轮换、个人资料；IAM 为账户能力的适配来源 |
+| iam-core | IAM 通用 ID、加密与独立错误；不依赖 Axum |
+| iam-rbac-core | 租户、角色、用户、权限；独立 IamReadRepository/IamWriteRepository 与 CommandHandler/QueryHandler |
+| iam-rbac-sqlx | IAM PostgreSQL 事务和查询 |
+| iam-rbac-axum | IAM HTTP 协议/响应契约、错误状态映射、路径策略与调用者提取 |
+| iam-rbac-redis | 可选权限缓存适配，默认不启用 |
+| flare-dictionary | Dictionary 聚合、编码/字典项规则、保存/删除命令、详情/列表/统计查询 |
+| flare-scheduler | Job 聚合、Cron、处理器注册端口、租约执行、任务/运行记录查询 |
+| flare-audit | 操作预登记、结果完成命令、只读日志查询 |
+| flare-files | FileName/FileAsset、文件上传/重命名/删除命令、元数据与内容查询 |
 
-每个请求同时检查 JWT 签名、服务端会话、员工状态、租户状态和 token/员工租户一致性。Token 含唯一 jti，数据库只存摘要。续签轮换旧 token；旧 token 立即撤销。账号停用、改密、变更租户通过数据库触发器删除会话。
+模块不能直接查询另一个业务模块的数据库表。跨模块调用在装配根中通过对方 application API 完成。例如 dictionary.statistics 处理器调用字典 QueryHandler。概览是明确的跨域只读 SQL 投影，位于 src/infrastructure/overview.rs。
 
-平台管理员管理租户/权限/员工，平台日志只展示平台范围。字典与任务要求租户账号；平台账号不隐式代入某个租户。新增租户自动创建初始管理员和基础权限池，平台可以缩小该池。普通员工实际权限受角色和租户权限池共同限制。
+调度领取时联查租户启停属于基础设施的身份有效性约束，不将 IAM 聚合引入任务领域。认证适配器同样负责屏蔽 IAM 的内部 DTO。
 
-数据隔离在服务端查询中显式加入 tenant_id；字典项通过复合外键保证不能跨租户关联。数据库不是 RLS 模式，新增业务 SQL 必须遵守同样约定。
+## 多租户与权限
 
-## 请求入口
+TenantId 从经服务端会话校验的 JWT Actor 构造；请求头不能切换租户。查询、更新、删除、聚合都显式约束 tenant_id。文件内容以 (tenant_id,file_id) 复合外键绑定元数据。平台管理账号使用 NULL tenant，只访问平台管理域；字典/任务/文件需要租户账号。
 
-1. 分配服务器生成的请求编号。
-2. 登录/续签走明确的公开端点；其余端点验证活跃会话。
-3. 读取当前路由策略，缺少匹配则拒绝。
-4. 按优先级与特异性选择策略；bypass 仅跳过权限码判断，不跳过宿主的会话认证。
-5. 非平台账号验证权限码。
-6. 执行业务处理。
-7. 写入操作结果与耗时，返回 X-Request-Id。
+每个路由必须存在策略，缺失即拒绝。角色权限不超过租户权限池；前端菜单和按钮只是体验层，后端每次请求重新校验。默认不缓存权限，撤权即时生效。
 
-写操作在 dispatch 前保存 pending 审计行，审计写入失败则不执行操作。处理结束更新状态。审计与业务事务不是同一事务：进程在业务提交后崩溃时，日志可能保留 status=0“待确认”，不能据此推断业务失败，需要用请求编号和业务记录核对。日志不保存请求体、Authorization、密码或数据库错误细节。
+## 事务与故障语义
 
-## 任务调度
+- 字典主表和选项整体更新在同一事务，更新主记录获得行锁，唯一约束防止租户内编码冲突。
+- 文件元数据和 BYTEA 内容同事务保存；删除通过外键级联原子清理内容，列表不读取二进制。单文件 10 MB，适合快速启动；大量/大体积文件应实现新的存储适配及可靠补偿流程。
+- 调度使用 FOR UPDATE SKIP LOCKED，租约 90 秒、执行上限 30 秒，以 run_id 作为 fencing token；过期运行记为 timed_out，失去租约的 worker 不能覆盖结果。
+- 调度不是业务副作用恰好一次保证。处理器需用 run_id 或业务唯一键实现幂等；崩溃后的外部副作用可能已发生。
+- 写请求在业务执行前预登记审计。预登记失败时拒绝写操作；响应结果回填失败会留下 status=0 待核查，不静默丢失意图记录。
+- 会话轮换在事务内删除旧令牌摘要、创建新摘要；密码/账号/租户变化通过校验和触发器撤销登录状态。
 
-- 6/7 段 Cron，时区 UTC。
-- 每个实例每秒轮询，FOR UPDATE SKIP LOCKED 原子领取一项任务。
-- 90 秒数据库租约；处理器最长执行 30 秒。
-- 每次领取产生唯一运行 ID；完成时使用 lease_token fencing 更新。
-- 超时/崩溃的运行记录标为 timed_out；已消耗的执行机会不会自动重放，之后按未来计划或手动触发执行。
-- 手动触发通过 run_requested 排队，可用于已暂停任务；已排队或租约生效时拒绝重复提交。
-- 每实例顺序执行，增加实例可提高并行度。
-- 不宣称 exactly-once。任务自身如涉及支付、发信等外部副作用，必须按业务键实现幂等，不能仅依赖租约。
-- 禁用租户不再领取新任务；已经开始的任务不会强制终止。
-- 租户/任务删除后执行历史保留，以供追溯。
+## 数据库命名与兼容
 
-## 从原项目抽取的变更
+活动业务表统一 flare_ 前缀：flare_iam_*、flare_dictionaries、flare_dictionary_items、flare_jobs、flare_job_runs、flare_operation_logs、flare_auth_sessions、flare_login_attempts、flare_files、flare_file_contents。
 
-移除客服 API、坐席 WebSocket、NATS、附件存储、客服门户字段和嵌入密钥；统一 rbac 命名；重建无重置动作的迁移；新增通用模块；动态路由在退出和菜单变化时清理。原客服仓库保持不变。
+0001–0004 是已提交的迁移历史，保持原校验和。0005 原地改名并修复撤销会话触发函数，不复制/清空数据；0006 增加文件领域和权限。SQL 通用时间/ID 函数保留兼容名称。运行时代码不再访问 sys_* 或无前缀 iam_* 表。
+
+CI 运行 scripts/check-architecture.py 约束依赖方向，单元测试验证不变量，scripts/smoke.py 验证真实 PostgreSQL/HTTP 行为。

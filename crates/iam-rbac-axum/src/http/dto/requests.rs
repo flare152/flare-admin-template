@@ -53,7 +53,7 @@ pub struct RbacPermissionUpsertBody {
 pub struct RbacRoutePolicyUpsertBody {
     pub method: String,
     pub path_pattern: String,
-    /// 绑定 `iam_permissions.id`（UUID）；与角色/租户分配的权限一致时鉴权通过。
+    /// 绑定 `flare_iam_permissions.id`（UUID）；与角色/租户分配的权限一致时鉴权通过。
     #[serde(default)]
     pub permission_id: Option<String>,
     pub obj: Option<String>,

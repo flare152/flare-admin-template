@@ -14,7 +14,7 @@ pub type ServiceFactory<S, R> = Arc<dyn Fn(&S) -> IamService<R> + Send + Sync>;
 pub struct RbacApiOptions<S, R: IamRepository> {
     pub service_factory: ServiceFactory<S, R>,
     pub caller_extractor: CallerExtractor,
-    /// 管理端 API 前缀，须与 `iam_http_route_policies.path_pattern` 使用的前缀一致（默认 `/api/v1/admin`）。
+    /// 管理端 API 前缀，须与 `flare_iam_http_route_policies.path_pattern` 使用的前缀一致（默认 `/api/v1/admin`）。
     /// 路由注册为 `{admin_api_base}/rbac/...`、`{admin_api_base}/me/...`。
     /// 策略 `path_pattern` 可与 `iam_rbac_axum::http_route_path_matches` 对齐：尾 `*` 前缀匹配，或含 `/*/`
     /// 的单路径段占位（如 `{base}/rbac/tenants/*/permissions`）。

@@ -1,114 +1,85 @@
-# 小舟管理后台模板
+# flare-admin-template
 
-独立的 Rust + Vue 管理后台开发基座。由原客服项目的 IAM、权限页面和基础组件抽取，移除了客服领域、消息队列、坐席实时连接和接入密钥依赖。
+Rust + Vue 的通用管理后台模板。以独立领域 crate、DDD + CQRS、可信租户上下文和真实数据库测试作为开发基线。
 
-## 已包含
+## 快速启动
+
+环境：Rust 1.94+、Node.js 22+、Python 3、运行中的 PostgreSQL 及 psql/createdb 客户端。
+
+```sh
+make setup     # 生成随机密钥、创建本地数据库、安装前端依赖；保留已有 .env
+make dev       # 后端 127.0.0.1:8088，自动迁移
+# 另开终端
+make web       # 前端 127.0.0.1:5188
+```
+
+访问 http://127.0.0.1:5188 。首次账号为 superAdmin（平台管理）和 admin（default 租户）；密码读取本地 .env 的 BOOTSTRAP_PASSWORD。重复启动不会重置密码。若 PostgreSQL 使用密码或远程主机，先按 .env.example 配置 DATABASE_URL。
+
+从模板生成独立项目：
+
+```sh
+python3 scripts/create-project.py ../my-admin --title 我的管理后台
+```
+
+排除密钥、Git 历史与构建产物，初始化独立仓库；新项目运行 make setup 即可开始。可复用模块保留 flare-* 命名。
+
+## 已实现
 
 | 模块 | 能力 |
 | --- | --- |
-| 身份认证 | 员工登录、租户识别、JWT + 服务端会话、提前续签、退出撤销、停用/改密撤销、登录限流 |
-| 多租户 | 平台租户管理、初始管理员、租户状态、权限池、JWT 固定租户、业务数据隔离 |
-| 用户与角色 | 员工资料、启停、密码重置、角色绑定、角色权限树 |
-| 权限 | 菜单/按钮/API、动态路由、HTTP 策略维护、缺少策略拒绝、变更实时生效 |
-| 数据字典 | 字典及字典项 CRUD、排序、启停、租户内编码唯一、按编码读取有效选项 |
-| 定时任务 | UTC Cron、注册处理器、启停、手动触发、数据库租约、30 秒超时、运行记录 |
-| 操作日志 | 登录及管理写操作、操作人、所属租户、HTTP 结果、耗时、请求编号；只读、不记录请求体 |
-| 管理前端 | 概览、动态菜单、主题、菜单搜索、通用列表、加载/错误/空状态 |
-| 工程 | Cargo workspace、增量 SQLx 迁移、环境配置、Docker Compose、CI、真实数据库冒烟测试 |
+| 身份与会话 | 登录、租户识别、限流、JWT 摘要会话、原子续签、退出/改密/停用撤销 |
+| IAM / 多租户 | 平台租户管理、初始管理员、员工角色、租户权限池、菜单/按钮/API 策略、动态路由 |
+| flare-dictionary | 字典/选项 CRUD、排序、启停、租户内编码唯一、按编码查询 |
+| flare-scheduler | UTC Cron、注册处理器、手动执行、租约领取、fencing、超时与运行记录 |
+| flare-audit | 写操作预登记、结果完成、操作者/租户/状态/耗时/请求编号查询 |
+| flare-files | 真实上传、分页检索、下载、重命名、删除、SHA-256、10 MB 限制、租户隔离 |
+| 管理前端 | Flare 折射光束登录页、响应式布局、密码显隐、动态菜单、主题、完整操作反馈 |
+| 工程 | Cargo workspace、依赖方向检查、不可变迁移、项目生成器、Makefile、Docker Compose、CI |
 
-技术栈：Rust Edition 2024 / Axum 0.8 / SQLx 0.8 / PostgreSQL；Vue 3 / TypeScript / Vite / Pinia / Naive UI。
-默认只需要 PostgreSQL。IAM 使用无缓存实现，授权变更立即可见；保留 Redis 适配 crate 作为可选扩展。
+默认只依赖 PostgreSQL；不强制 Redis/消息队列/对象存储。文件元数据与 BYTEA 内容在同一事务中保存。大量或大型文件可替换存储适配，扩展点见开发规范。
 
-## 本地启动
+## 项目结构
 
-环境：Rust 1.94+、Node.js 22+、PostgreSQL 15+（验证使用本机 PostgreSQL 18；CI 使用 17）。
-
-1. 创建独立数据库：
-
-```sh
-createdb xiaozhou_admin
-cp .env.example .env
+```text
+crates/
+  flare-kernel/        # 领域错误、TenantId、分页
+  flare-persistence/   # 仅基础设施使用的 SQLx 错误映射
+  flare-identity/      # 会话与身份应用
+  flare-dictionary/    # domain / application(commands,queries) / infrastructure
+  flare-scheduler/
+  flare-audit/
+  flare-files/
+  iam-core/            # 不依赖 Axum 的基础值对象、错误与密码学
+  iam-rbac-core/       # IAM 命令/查询处理器、独立读写仓储契约
+  iam-rbac-sqlx/
+  iam-rbac-axum/
+  iam-rbac-redis/       # 可选缓存适配
+src/
+  modules/             # 薄 HTTP 接口
+  auth.rs / guard.rs   # 身份入口、权限、审计
+  scheduler.rs         # 注册跨模块任务处理器
+  infrastructure/      # 初始化和概览读投影
+frontend/admin/
+migrations/            # 0005 命名迁移，0006 文件领域
+scripts/               # 初始化、项目生成、架构检查、真实 HTTP 测试
 ```
 
-2. 修改 `.env`：
-   - `DATABASE_URL`：本机 PostgreSQL 连接串。
-   - `JWT_SECRET`：独立随机值，至少 32 字节，可用 `openssl rand -hex 32` 生成。
-   - `BOOTSTRAP_PASSWORD`：首次初始化密码，至少 12 位。
-   - `BIND_ADDRESS`：默认 `127.0.0.1:8088`。
+活动数据表统一 flare_ 前缀；0001–0004 作为历史迁移保留原始内容，0005 原地升级已有表及触发器。不会重新灌入或清空现有数据。
 
-3. 启动后端；自动执行尚未应用的迁移：
+## 验证与部署
 
 ```sh
-cargo run --bin admin-api
-```
-
-4. 另开终端启动前端：
-
-```sh
-cd frontend/admin
-npm ci
-npm run dev
-```
-
-打开 http://localhost:5188 。
-
-首次初始化创建两个账号，密码均来自首次配置的 `BOOTSTRAP_PASSWORD`：
-- `superAdmin`：平台管理员，不绑定租户；用于租户和权限管理。
-- `admin`：默认租户管理员，租户编码 `default`；用于字典、任务、用户、角色、日志等。
-
-账号存在时不会重置密码。首次登录后可分别修改密码；改密撤销全部已有会话。模板不包含可直接登录的固定密码。
-
-## Docker
-
-配置 `.env` 中的 `POSTGRES_PASSWORD`、`JWT_SECRET`、`BOOTSTRAP_PASSWORD` 后：
-
-```sh
+make check   # 架构检查、fmt、严格 Clippy、前端格式与构建
+make test    # Rust 测试、编译、隔离数据库 HTTP 测试
 docker compose up --build -d
 ```
 
-访问 http://localhost:5188 。数据库和 API 不向宿主开放端口，前端通过 Nginx 同源访问 API。Compose 内数据库 URL 使用 `POSTGRES_PASSWORD`，不是本地的 `DATABASE_URL`。密码用于 URL 时须避免未编码的 URL 特殊字符。生产入口接入 HTTPS；部署、备份与升级见 [部署指南](docs/deployment.md)。
+Docker 需配置 .env 中 POSTGRES_PASSWORD、JWT_SECRET、BOOTSTRAP_PASSWORD；Web 绑定本机 5188，数据库/API 不暴露宿主端口。文件上传的 Nginx 与 API 限制已对齐。
 
-## 验证
-
-```sh
-cargo fmt --all --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-cargo build --bin admin-api
-python3 scripts/smoke.py
-cd frontend/admin
-npm run format:check
-npm run build
-```
-
-冒烟脚本需要本机 PostgreSQL 客户端和创建数据库权限；通过标准 `PGHOST/PGPORT/PGUSER/PGPASSWORD` 配置。脚本创建随机测试库并在结束时清理，不使用应用数据库。
-
-## 结构
-
-```text
-src/
-  auth.rs             # 登录、续签、会话撤销、个人资料
-  guard.rs            # 活跃账号验证、权限策略、请求编号、审计
-  config.rs           # 配置与账号初始化
-  scheduler.rs        # 数据库领取、租约与处理器执行
-  modules/
-    dictionary.rs
-    jobs.rs
-    logs.rs
-crates/iam-*/          # IAM 契约、应用服务、仓储和 HTTP 适配
-frontend/admin/src/
-  modules/iam/         # IAM 类型、API、授权辅助
-  views/              # 业务页面及 RBAC 页面
-  components/ListPage/
-migrations/           # 按版本执行，禁止升级时重灌授权
-docs/
-scripts/smoke.py
-```
-
-- [架构与边界](docs/architecture.md)
-- [新增模块规范](docs/module-guide.md)
-- [接口约定](docs/api-contract.md)
+- [架构与一致性语义](docs/architecture.md)
+- [新增模块与项目生成](docs/module-guide.md)
+- [API 契约](docs/api-contract.md)
 - [部署与运维](docs/deployment.md)
 - [验证记录](docs/verification.md)
 
-模板是可以运行和扩展的基础版本。任务处理器当前提供心跳和字典统计两个真实示例；不包含任意脚本执行、分布式工作流、SSO/MFA 或复杂行级数据权限。当前固定使用 UTC Cron，执行记录在界面按浏览器本地时区显示。
+任务执行采用租约协调，业务副作用仍需处理器自行幂等。默认提供心跳和字典统计示例；SSO/MFA、自动重试、对象存储、防篡改审计与大文件分片不在当前实现范围。

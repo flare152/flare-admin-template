@@ -22,6 +22,7 @@ pub async fn admin_me_permissions<S, R: IamRepository>(
     let caller = current_caller(&headers, &opts).await?;
     if is_global_super_admin(&caller) {
         let out = service
+            .queries()
             .resolve_global_super_admin_permission_codes()
             .await
             .map_err(map_iam_error)?;
@@ -29,6 +30,7 @@ pub async fn admin_me_permissions<S, R: IamRepository>(
     }
     let tenant_id = require_effective_tenant(&headers, &caller)?;
     let out = service
+        .queries()
         .resolve_user_permissions(&tenant_id, &caller.user_sub)
         .await
         .map_err(map_iam_error)?;
@@ -44,12 +46,14 @@ pub async fn admin_me_navigation<S, R: IamRepository>(
     let caller = current_caller(&headers, &opts).await?;
     let nav = if is_global_super_admin(&caller) {
         service
+            .queries()
             .resolve_global_super_admin_navigation()
             .await
             .map_err(map_iam_error)?
     } else {
         let tenant_id = effective_tenant_id(&headers, &caller);
         service
+            .queries()
             .resolve_user_navigation(tenant_id.as_deref(), &caller.user_sub)
             .await
             .map_err(map_iam_error)?

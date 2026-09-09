@@ -1,5 +1,5 @@
 //! RBAC 员工 JWT：`POST …/rbac/auth/login` 与 `POST …/rbac/auth/refresh`。
-//! 登录主体只来自 `iam_employees`，不耦合任何外部用户类型。
+//! 登录主体只来自 `flare_iam_employees`，不耦合任何外部用户类型。
 
 use std::sync::Arc;
 
@@ -14,7 +14,7 @@ use super::dto::{ApiResponse, RbacEmployeeAuthToken, RbacEmployeeLoginBody};
 use super::options::{RbacApiOptions, ServiceFactory};
 use crate::extract::{RbacJwtCaller, bearer_token_from_headers, caller_extractor_from_bearer};
 
-/// 将 `iam_employees` 登录与 access 滑动续签接到 Axum RBAC 路由树。
+/// 将 `flare_iam_employees` 登录与 access 滑动续签接到 Axum RBAC 路由树。
 #[async_trait]
 pub trait EmployeeAuthBridge<S: Send + Sync>: Send + Sync {
     async fn employee_login(
@@ -86,6 +86,7 @@ where
     ) -> Result<Json<ApiResponse<RbacEmployeeAuthToken>>, StatusCode> {
         let service = (self.service_factory)(state);
         let employee = service
+            .queries()
             .authenticate_employee(
                 &body.username,
                 &body.password,
@@ -93,7 +94,7 @@ where
                 self.global_super_admin_username.as_deref(),
             )
             .await
-            .map_err(|e| e.http_status())?;
+            .map_err(|e| crate::error::iam_status(&e))?;
 
         let is_global_super_admin = self
             .global_super_admin_username

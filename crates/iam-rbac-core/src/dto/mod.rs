@@ -13,7 +13,7 @@ pub struct TenantAdminMeta {
     pub note: Option<String>,
 }
 
-/// 管理员只读展示信息：来自租户内 `admin/super_admin` 角色绑定或 `iam_tenant_superusers`。
+/// 管理员只读展示信息：来自租户内 `admin/super_admin` 角色绑定或 `flare_iam_tenant_superusers`。
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct TenantAdminUserDto {
     pub user_sub: String,
@@ -45,7 +45,7 @@ pub struct TenantDto {
     pub settings_extra: serde_json::Value,
 }
 
-/// 创建租户时可选的首个管理员（写入 `iam_employees` 并绑定租户内角色）。
+/// 创建租户时可选的首个管理员（写入 `flare_iam_employees` 并绑定租户内角色）。
 #[derive(Debug, Clone, serde::Deserialize)]
 pub struct TenantInitialAdminPayload {
     pub username: String,
@@ -122,7 +122,7 @@ pub struct EmployeeListFilter {
     pub email: Option<String>,
 }
 
-/// RBAC 员工账号（`iam_employees`），JWT `sub` 通常等于 `id`；`attrs` 供应用扩展 JSON。
+/// RBAC 员工账号（`flare_iam_employees`），JWT `sub` 通常等于 `id`；`attrs` 供应用扩展 JSON。
 ///
 /// 头像 / 手机 / 邮箱为一等列；登录口令仅存哈希，API 仅返回是否已设置（`has_password`），不回传明文或哈希。
 #[derive(Debug, Clone, serde::Serialize)]

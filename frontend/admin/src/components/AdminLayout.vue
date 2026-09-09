@@ -9,6 +9,7 @@ import {
   BookOutline,
   TimeOutline,
   DocumentTextOutline,
+  FolderOpenOutline,
   KeyOutline,
   BusinessOutline,
   SearchOutline,
@@ -37,6 +38,7 @@ const menuIcons: Record<string, typeof GridOutline> = {
   'rbac-tenants': BusinessOutline,
   dictionaries: BookOutline,
   jobs: TimeOutline,
+  files: FolderOpenOutline,
   'operation-logs': DocumentTextOutline,
 };
 function build(nodes: AdminMenuNode[]): MenuOption[] {
@@ -82,7 +84,7 @@ async function signOut() {
       class="sidebar"
     >
       <div class="brand">
-        <span class="brand-symbol">舟</span>
+        <span class="brand-symbol">F</span>
         <div v-if="!collapsed">
           <strong>{{ appConfig.name }}</strong
           ><small>{{ appConfig.subtitle }}</small>
@@ -97,6 +99,11 @@ async function signOut() {
         :collapsed="collapsed"
         :collapsed-width="64"
         :default-expand-all="true"
+        @update:value="
+          (key: string) => {
+            if (router.hasRoute(key) && route.name !== key) router.push({ name: key });
+          }
+        "
       />
       <div v-if="!collapsed" class="sidebar-foot">管理中心 <span>v0.1</span></div>
     </n-layout-sider>

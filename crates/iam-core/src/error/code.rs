@@ -1,6 +1,5 @@
 //! 稳定错误码与类别（数值区间与语义对齐 flare-core-base `error::code`）。
 
-use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
@@ -79,20 +78,6 @@ impl IamErrorCode {
 
     pub const fn is_retryable(self) -> bool {
         matches!(self, Self::ServiceUnavailable)
-    }
-
-    /// 映射为 HTTP 状态码（与 flare 系「HTTP 语义码」习惯一致：`PermissionDenied` → 403 等）。
-    pub const fn http_status(self) -> StatusCode {
-        match self {
-            Self::AuthenticationFailed | Self::TokenInvalid | Self::TokenExpired => {
-                StatusCode::UNAUTHORIZED
-            }
-            Self::AuthenticationExpired => StatusCode::UNAUTHORIZED,
-            Self::PermissionDenied => StatusCode::FORBIDDEN,
-            Self::InvalidParameter | Self::BadRequest => StatusCode::BAD_REQUEST,
-            Self::ServiceUnavailable => StatusCode::SERVICE_UNAVAILABLE,
-            Self::InternalError | Self::DatabaseError => StatusCode::INTERNAL_SERVER_ERROR,
-        }
     }
 }
 

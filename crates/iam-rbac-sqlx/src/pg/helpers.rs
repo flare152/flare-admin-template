@@ -9,7 +9,7 @@ use super::SqlxIamRepository;
 
 pub(crate) const USER_PERMS_CACHE_TTL_SECS: usize = 300;
 
-/// 与 `resolve_user_permissions` 写入的 Redis key 一致；变更 `iam_user_roles` 后应对该 key 执行 `DEL`。
+/// 与 `resolve_user_permissions` 写入的 Redis key 一致；变更 `flare_iam_user_roles` 后应对该 key 执行 `DEL`。
 pub fn user_perm_cache_key(tenant_id: &str, user_sub: &str) -> String {
     format!("rbac:v1:tenant:{tenant_id}:user:{user_sub}:perms")
 }
@@ -30,7 +30,7 @@ pub(crate) async fn invalidate_role_users_perm_cache<C: PermissionCache>(
     let rows = sqlx::query(
         r#"
             SELECT tenant_id::text AS tenant_id, user_sub
-            FROM iam_user_roles
+            FROM flare_iam_user_roles
             WHERE role_id = $1
             "#,
     )
@@ -54,15 +54,15 @@ pub(crate) async fn invalidate_permission_users_cache_by_code<C: PermissionCache
     let rows = sqlx::query(
         r#"
             SELECT DISTINCT ur.tenant_id::text AS tenant_id, ur.user_sub
-            FROM iam_user_roles ur
-            JOIN iam_role_permissions rp ON rp.role_id = ur.role_id
-            JOIN iam_permissions p ON p.id = rp.permission_id
+            FROM flare_iam_user_roles ur
+            JOIN flare_iam_role_permissions rp ON rp.role_id = ur.role_id
+            JOIN flare_iam_permissions p ON p.id = rp.permission_id
             WHERE p.code = $1
             UNION
             SELECT DISTINCT su.tenant_id::text AS tenant_id, su.user_sub
-            FROM iam_tenant_superusers su
-            JOIN iam_tenant_permissions tp ON tp.tenant_id = su.tenant_id
-            JOIN iam_permissions p ON p.id = tp.permission_id
+            FROM flare_iam_tenant_superusers su
+            JOIN flare_iam_tenant_permissions tp ON tp.tenant_id = su.tenant_id
+            JOIN flare_iam_permissions p ON p.id = tp.permission_id
             WHERE p.code = $1
             "#,
     )
@@ -87,11 +87,11 @@ pub(crate) async fn invalidate_user_perm_cache_all_tenants<C: PermissionCache>(
     let rows = sqlx::query(
         r#"
             SELECT DISTINCT tenant_id::text AS tenant_id
-            FROM iam_user_roles
+            FROM flare_iam_user_roles
             WHERE user_sub = $1
             UNION
             SELECT DISTINCT tenant_id::text AS tenant_id
-            FROM iam_tenant_superusers
+            FROM flare_iam_tenant_superusers
             WHERE user_sub = $1
             "#,
     )
@@ -115,11 +115,11 @@ pub(crate) async fn invalidate_tenant_users_perm_cache<C: PermissionCache>(
     let rows = sqlx::query(
         r#"
             SELECT DISTINCT user_sub
-            FROM iam_user_roles
+            FROM flare_iam_user_roles
             WHERE tenant_id = $1
             UNION
             SELECT DISTINCT user_sub
-            FROM iam_tenant_superusers
+            FROM flare_iam_tenant_superusers
             WHERE tenant_id = $1
             "#,
     )
@@ -161,8 +161,8 @@ pub(crate) async fn load_permission_resources_map(
                            THEN TRIM(h.obj) || ':' || TRIM(h.act)
                        END
                    ) AS perm_key
-            FROM iam_http_route_policies h
-            LEFT JOIN iam_permissions p ON p.id = h.permission_id
+            FROM flare_iam_http_route_policies h
+            LEFT JOIN flare_iam_permissions p ON p.id = h.permission_id
             WHERE h.bypass = FALSE
             ORDER BY h.priority DESC, length(h.path_pattern) DESC, h.method ASC, h.path_pattern ASC
             "#,

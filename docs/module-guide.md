@@ -1,41 +1,50 @@
-# 新增业务模块
+# 新增模块规范
 
-以现有 dictionary 模块为完整 CRUD 示例。
+参考 crates/flare-dictionary 作为完整 CRUD 示例，参考 flare-files 学习事务性二进制管理。不要在 src/modules 中直接写 SQL。
 
-## 后端步骤
+## 创建后端模块
 
-1. 新建不可变迁移：表名带领域前缀，业务表必须有 tenant_id。ID 使用数字字符串，时间使用 ms_now()；为租户过滤和排序建立索引。
-2. 在 src/modules 新建模块文件，定义输入 DTO、验证规则、分页参数和接口处理器。读取租户必须通过 Actor::tenant()。
-3. 查询、详情、更新、删除、聚合均包含 tenant_id 条件。对象不存在与跨租户对象统一返回 404，不能先无作用域加载后再补过滤。
-4. 多表更新使用事务，涉及同一对象并发更新时使用行锁或版本号。
-5. 在 modules::router 注册路由。
-6. 增量迁移登记菜单、按钮权限和 HTTP 路由策略。默认拒绝未登记接口；不要通过宽泛 bypass 临时解决。
-7. 新增权限不会自动授予所有现有员工；通过权限池和角色授权显式开通。
+1. 在 crates/flare-<context> 创建 Cargo crate，加入 workspace。目录固定为 domain.rs、application/{mod,commands,queries}.rs、infrastructure.rs。
+2. domain 定义聚合与值对象，构造时验证规则。禁止引用 HTTP、数据库、其他模块基础设施。
+3. application/mod 定义写仓储与读取端口。CommandHandler 先构造/修改聚合，再调用仓储；QueryHandler 泛型只能依赖 ReadModel。
+4. infrastructure 实现端口。所有租户业务查询包含 tenant_id；多表写操作在单个事务内提交。唯一约束同时覆盖租户键。
+5. src/modules 仅提取请求、调用处理器、映射响应；模块装配使用 AppState 的依赖。不要将 PgPool/HTTP 响应传入 application/domain。
+6. 新增不可变 SQLx 迁移，使用 flare_<context>_<entity> 表名、字符串 ID、UTC 毫秒时间、租户索引。
+7. 同一迁移登记菜单、按钮及精确 HTTP 策略。新项目初始 admin 授权可以在种子中明确配置；升级不要重灌已有角色授权。
+8. 增加领域规则单测及隔离/事务集成测试。运行 make check 与 make test。
 
-## 前端步骤
+## 新建业务项目
 
-1. 为模块创建明确的 TS 类型与 API；使用 api/http.ts 的 http/unwrap。
-2. 创建页面，使用 Naive UI、ListPage 或现有 panel 结构；具备加载、空状态、失败恢复、分页与操作反馈。
-3. 操作按钮使用 auth.hasButton 或 v-perm-btn。前端隐藏按钮不是安全边界，后端仍须检查权限。
-4. 后端菜单 component_path 采用 views/ExampleView.vue，组件必须存在于前端构建产物；未知组件不会执行远程代码。
-5. API、路由、种子和页面使用同一套命名；项目不使用 rabc 拼写。
-6. 重要删除使用具体对象名及后果的确认框，保存失败保留输入。
+```sh
+python3 scripts/create-project.py ../my-admin --title 我的管理后台
+cd ../my-admin
+make setup
+make dev
+# 另一个终端
+make web
+```
 
-## 数据字典消费
+脚本创建新的本地 Git 仓库，拒绝覆盖目录；排除 .git、.env、构建产物和依赖目录。应用包名、存储命名空间、Compose 名称和默认开发库随项目名变化；可复用 flare-* crate 与数据表保留 Flare 命名。登录页视觉品牌可在 LoginView.vue 进一步定制。
 
-GET /api/v1/admin/system/dictionaries/by-code/common_status 返回字典及启用项。接口按 JWT 租户过滤；停用字典返回 404。调用者需要 admin:dictionaries 权限或为该消费场景登记独立的读取策略。
+## 前端
 
-## 注册定时处理器
+- 使用 Vue + TypeScript + Naive UI，以及现有列表/抽屉结构。
+- 页面包含加载、错误重试、空态、分页和提交反馈。保存失败保留输入。
+- 所有操作按钮使用 auth.hasButton / v-perm-btn；后端权限仍必须校验。
+- 菜单 component_path 对应 views/ExampleView.vue，组件必须在前端构建产物内。
+- IDs 始终用 string；UTC 毫秒按本地时区展示。
+- 新增文件相关请求沿用 api/http，multipart 不手动设置 boundary。
 
-在 scheduler::HANDLERS 和 execute 中登记静态处理器，同时维护 jobs::handlers 的显示名称。处理器只接收受控参数，携带 tenant_id 和 run_id；所有业务 SQL 限定租户。新增参数须自行验证并使用有类型的 DTO。
+## 注册任务处理器
 
-处理器最长 30 秒。长任务应该拆分为可恢复步骤或交给独立 worker；不要简单扩大租约掩盖工作流需求。测试故障、超时、重复领取和幂等。
+实现 flare_scheduler::application::TaskHandler，提供 code、label 和 execute(&Claim)。在 src/scheduler.rs 的 registry 注册；任务下拉列表与校验共用注册表，无需维护第二份硬编码列表。
+
+Claim 包含可信 TenantId、run_id、params。处理器调用其他模块的应用接口，不越界查询表、不执行用户提交的 shell/SQL。自定义参数解析为有类型 DTO 并验证。副作用以 run_id 或业务唯一键去重，最长执行 30 秒。
+
+## 文件存储扩展
+
+默认 PostgreSQL 元数据/内容两表保存，限 10 MB，下载固定 attachment + application/octet-stream + nosniff。文件名不能含路径/控制字符；租户无法读取他人文件。新的对象存储实现应保持 FileRepository/FileReadModel 应用契约，并设计暂存、提交失败清理、删除补偿，不能假定 SQL 与远程存储能够同事务提交。
 
 ## 最低验收
 
-- 未登录 401，无权限 403。
-- A 租户不能读取、修改、删除 B 的记录，不能通过请求头或参数改变作用域。
-- 唯一冲突 409；非法输入 400；失败事务无部分写入。
-- 授权/撤权无需重启生效。
-- 运行新库迁移及完整冒烟脚本。
-- 前端类型检查、格式化、构建通过。
+未登录 401、无权限 403、跨租户记录不可访问、非法输入 400、唯一冲突 409；写入失败无半成品；撤权即时生效；新库和既有数据库升级通过；领域/应用依赖检查、Rust 测试、前端构建通过。

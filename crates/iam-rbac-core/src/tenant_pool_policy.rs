@@ -1,6 +1,6 @@
 //! 租户权限池：禁止向下授予平台级 RBAC（租户管理、权限元数据、权限分配）。
 
-/// 不得出现在租户权限池 [`iam_tenant_permissions`] 的权限码及其子码。
+/// 不得出现在租户权限池 [`flare_iam_tenant_permissions`] 的权限码及其子码。
 pub fn tenant_permission_pool_forbidden_code(code: &str) -> bool {
     let c = code.trim().to_lowercase();
     matches!(

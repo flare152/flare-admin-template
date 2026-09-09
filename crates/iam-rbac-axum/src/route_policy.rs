@@ -1,4 +1,4 @@
-//! 内存中的 HTTP 路由策略表匹配逻辑（与 DB `iam_http_route_policies` 加载结构对应）。
+//! 内存中的 HTTP 路由策略表匹配逻辑（与 DB `flare_iam_http_route_policies` 加载结构对应）。
 //!
 //! - [`http_route_path_matches`]：单一 pattern 与真实 path 是否命中。
 //! - [`match_required_permission`]：在同一 method 下按 priority + 模式特异度选出唯一策略，得到待校验权限码或遗留 obj/act。

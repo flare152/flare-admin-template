@@ -45,10 +45,10 @@ watch(
 
 /** Naive 浅色 common 默认绿（见 naive-ui `_styles/common/light`） */
 const GREEN_COMMON = {
-  primaryColor: '#215e58',
-  primaryColorHover: '#32736d',
-  primaryColorPressed: '#194b46',
-  primaryColorSuppl: '#32736d',
+  primaryColor: '#315de5',
+  primaryColorHover: '#4b7cff',
+  primaryColorPressed: '#244abf',
+  primaryColorSuppl: '#4b7cff',
 } as const;
 
 /** 品牌蓝（与原先管理端一致） */

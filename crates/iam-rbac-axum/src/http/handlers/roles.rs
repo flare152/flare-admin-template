@@ -28,6 +28,7 @@ async fn mask_reserved_role<R: IamRepository>(
     caller: &RbacJwtCaller,
 ) -> Result<RoleDto, StatusCode> {
     let out = service
+        .queries()
         .get_role(tenant_id, role_id)
         .await
         .map_err(map_iam_error)?
@@ -52,6 +53,7 @@ pub async fn rbac_create_role<S, R: IamRepository>(
     }
     let tenant_id = resolve_managed_tenant(&headers, &caller, q.tenant_id.as_deref())?;
     let out = service
+        .commands()
         .create_role(
             &tenant_id,
             &body.code,
@@ -73,6 +75,7 @@ pub async fn rbac_list_roles<S, R: IamRepository>(
     let caller = current_caller(&headers, &opts).await?;
     let tenant_id = resolve_managed_tenant(&headers, &caller, q.tenant_id.as_deref())?;
     let mut out = service
+        .queries()
         .list_roles(&tenant_id)
         .await
         .map_err(map_iam_error)?;
@@ -112,6 +115,7 @@ pub async fn rbac_update_role<S, R: IamRepository>(
         return Err(StatusCode::FORBIDDEN);
     }
     let out = service
+        .commands()
         .update_role(
             &tenant_id,
             &id,
@@ -136,6 +140,7 @@ pub async fn rbac_delete_role<S, R: IamRepository>(
     let tenant_id = resolve_managed_tenant(&headers, &caller, q.tenant_id.as_deref())?;
     let _ = mask_reserved_role(&service, &tenant_id, &id, &caller).await?;
     service
+        .commands()
         .delete_role(&tenant_id, &id)
         .await
         .map_err(map_iam_error)?;
@@ -155,10 +160,12 @@ pub async fn rbac_grant_role_permissions<S, R: IamRepository>(
     let tenant_id = resolve_managed_tenant(&headers, &caller, q.tenant_id.as_deref())?;
     let _ = mask_reserved_role(&service, &tenant_id, &id, &caller).await?;
     service
+        .commands()
         .grant_role_permissions(&tenant_id, &id, &body.permission_codes)
         .await
         .map_err(map_iam_error)?;
     let out = service
+        .queries()
         .list_role_permission_codes(&tenant_id, &id)
         .await
         .map_err(map_iam_error)?;
@@ -177,6 +184,7 @@ pub async fn rbac_get_role_permissions<S, R: IamRepository>(
     let tenant_id = resolve_managed_tenant(&headers, &caller, q.tenant_id.as_deref())?;
     let _ = mask_reserved_role(&service, &tenant_id, &id, &caller).await?;
     let out = service
+        .queries()
         .list_role_permission_codes(&tenant_id, &id)
         .await
         .map_err(map_iam_error)?;

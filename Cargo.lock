@@ -118,6 +118,7 @@ dependencies = [
  "matchit",
  "memchr",
  "mime",
+ "multer",
  "percent-encoding",
  "pin-project-lite",
  "serde_core",
@@ -461,6 +462,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "encoding_rs"
+version = "0.8.35"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "75030f3c4f45dafd7586dd6780965a8c7e8e285a5ecb86713e63a79c5b2766f3"
+dependencies = [
+ "cfg-if",
+]
+
+[[package]]
 name = "equivalent"
 version = "1.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -515,6 +525,126 @@ name = "fixedbitset"
 version = "0.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0ce7134b9999ecaf8bcd65542e436736ef32ddca1b3e06094cb6ec5755203b80"
+
+[[package]]
+name = "flare-admin"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "axum",
+ "dotenvy",
+ "flare-audit",
+ "flare-dictionary",
+ "flare-files",
+ "flare-identity",
+ "flare-kernel",
+ "flare-persistence",
+ "flare-scheduler",
+ "iam-core",
+ "iam-rbac-axum",
+ "iam-rbac-core",
+ "iam-rbac-sqlx",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "thiserror 2.0.18",
+ "tokio",
+ "tower-http",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
+]
+
+[[package]]
+name = "flare-audit"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "flare-kernel",
+ "flare-persistence",
+ "serde",
+ "serde_json",
+ "sqlx",
+]
+
+[[package]]
+name = "flare-dictionary"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "flare-kernel",
+ "flare-persistence",
+ "serde",
+ "serde_json",
+ "sqlx",
+]
+
+[[package]]
+name = "flare-files"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "flare-kernel",
+ "flare-persistence",
+ "serde",
+ "serde_json",
+ "sha2",
+ "sqlx",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "flare-identity"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "flare-kernel",
+ "flare-persistence",
+ "iam-core",
+ "iam-rbac-core",
+ "iam-rbac-sqlx",
+ "serde",
+ "serde_json",
+ "sha2",
+ "sqlx",
+]
+
+[[package]]
+name = "flare-kernel"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "thiserror 2.0.18",
+]
+
+[[package]]
+name = "flare-persistence"
+version = "0.1.0"
+dependencies = [
+ "flare-kernel",
+ "sqlx",
+ "tracing",
+]
+
+[[package]]
+name = "flare-scheduler"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "cron",
+ "flare-kernel",
+ "flare-persistence",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "tracing",
+ "uuid",
+]
 
 [[package]]
 name = "flume"
@@ -831,7 +961,6 @@ name = "iam-core"
 version = "0.1.0"
 dependencies = [
  "argon2",
- "axum",
  "chrono",
  "jsonwebtoken",
  "serde",
@@ -845,6 +974,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "axum",
+ "chrono",
  "iam-core",
  "iam-rbac-core",
  "serde",
@@ -1190,6 +1320,23 @@ dependencies = [
  "libc",
  "wasi",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "multer"
+version = "3.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "83e87776546dc87511aa5ee218730c92b666d7264ab6ed41f9d215af9cd5224b"
+dependencies = [
+ "bytes",
+ "encoding_rs",
+ "futures-util",
+ "http",
+ "httparse",
+ "memchr",
+ "mime",
+ "spin 0.9.8",
+ "version_check",
 ]
 
 [[package]]
@@ -3099,34 +3246,6 @@ name = "writeable"
 version = "0.6.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1ffae5123b2d3fc086436f8834ae3ab053a283cfac8fe0a0b8eaae044768a4c4"
-
-[[package]]
-name = "xiaozhou-admin"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "async-trait",
- "axum",
- "chrono",
- "cron",
- "dotenvy",
- "http-body-util",
- "iam-core",
- "iam-rbac-axum",
- "iam-rbac-core",
- "iam-rbac-sqlx",
- "serde",
- "serde_json",
- "sha2",
- "sqlx",
- "thiserror 2.0.18",
- "tokio",
- "tower",
- "tower-http",
- "tracing",
- "tracing-subscriber",
- "uuid",
-]
 
 [[package]]
 name = "yoke"

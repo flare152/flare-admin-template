@@ -34,6 +34,7 @@ pub async fn rbac_list_employees<S, R: IamRepository>(
         email: q.email,
     };
     let out = service
+        .queries()
         .list_employees(limit, offset, &filter, Some(tenant_id.as_str()))
         .await
         .map_err(map_iam_error)?;
@@ -51,6 +52,7 @@ pub async fn rbac_get_employee<S, R: IamRepository>(
     let caller = current_caller(&headers, &opts).await?;
     let tenant_id = resolve_managed_tenant(&headers, &caller, q.tenant_id.as_deref())?;
     let u = service
+        .queries()
         .get_employee(&id, Some(tenant_id.as_str()))
         .await
         .map_err(map_iam_error)?
@@ -74,6 +76,7 @@ pub async fn rbac_create_employee<S, R: IamRepository>(
         body.attrs
     };
     let out = service
+        .commands()
         .create_employee(
             tenant_id.as_str(),
             &body.username,
@@ -97,6 +100,7 @@ pub async fn rbac_update_employee<S, R: IamRepository>(
 ) -> Result<Json<ApiResponse<EmployeeDto>>, StatusCode> {
     let service = (opts.service_factory)(&s);
     let out = service
+        .commands()
         .update_employee(
             &id,
             body.display_name.as_deref(),
@@ -124,6 +128,7 @@ pub async fn rbac_set_employee_password<S, R: IamRepository>(
     let caller = current_caller(&headers, &opts).await?;
     let tenant_id = resolve_managed_tenant(&headers, &caller, q.tenant_id.as_deref())?;
     let (employee, new_password) = service
+        .commands()
         .set_employee_password_for_tenant_admin(&id, tenant_id.as_str(), body.password.as_deref())
         .await
         .map_err(map_iam_error)?;
@@ -144,6 +149,7 @@ pub async fn rbac_delete_employee<S, R: IamRepository>(
     let caller = current_caller(&headers, &opts).await?;
     let tenant_id = resolve_managed_tenant(&headers, &caller, q.tenant_id.as_deref())?;
     service
+        .commands()
         .delete_employee_for_tenant_admin(&id, tenant_id.as_str())
         .await
         .map_err(map_iam_error)?;
@@ -163,6 +169,7 @@ pub async fn rbac_assign_employee_role<S, R: IamRepository>(
     let tenant_id = resolve_managed_tenant(&headers, &caller, q.tenant_id.as_deref())?;
 
     let role = service
+        .queries()
         .get_role(&tenant_id, &body.role_id)
         .await
         .map_err(map_iam_error)?
@@ -172,6 +179,7 @@ pub async fn rbac_assign_employee_role<S, R: IamRepository>(
     }
 
     service
+        .commands()
         .assign_user_role(&tenant_id, &employee_id, &body.role_id)
         .await
         .map_err(map_iam_error)?;
@@ -191,6 +199,7 @@ pub async fn rbac_remove_employee_role<S, R: IamRepository>(
     let tenant_id = resolve_managed_tenant(&headers, &caller, q.tenant_id.as_deref())?;
 
     let role = service
+        .queries()
         .get_role(&tenant_id, &body.role_id)
         .await
         .map_err(map_iam_error)?
@@ -200,6 +209,7 @@ pub async fn rbac_remove_employee_role<S, R: IamRepository>(
     }
 
     service
+        .commands()
         .remove_user_role(&tenant_id, &employee_id, &body.role_id)
         .await
         .map_err(map_iam_error)?;
@@ -217,6 +227,7 @@ pub async fn rbac_list_employee_roles<S, R: IamRepository>(
     let caller = current_caller(&headers, &opts).await?;
     let tenant_id = resolve_managed_tenant(&headers, &caller, q.tenant_id.as_deref())?;
     let mut out = service
+        .queries()
         .list_user_roles(&tenant_id, &employee_id)
         .await
         .map_err(map_iam_error)?;
@@ -237,6 +248,7 @@ pub async fn rbac_get_employee_permissions<S, R: IamRepository>(
     let caller = current_caller(&headers, &opts).await?;
     let tenant_id = resolve_managed_tenant(&headers, &caller, q.tenant_id.as_deref())?;
     let out = service
+        .queries()
         .resolve_user_permissions(&tenant_id, &employee_id)
         .await
         .map_err(map_iam_error)?;

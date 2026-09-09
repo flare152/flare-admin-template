@@ -8,7 +8,7 @@ use super::options::RbacApiOptions;
 
 pub fn map_iam_error(err: IamCoreError) -> StatusCode {
     let e: IamCoreError = err;
-    e.http_status()
+    crate::error::iam_status(&e)
 }
 
 pub async fn current_caller<S, R: IamRepository>(

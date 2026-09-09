@@ -2,7 +2,7 @@
 
 use axum::http::{HeaderMap, HeaderName, StatusCode};
 
-use crate::IamCoreError;
+use iam_core::IamCoreError;
 
 use super::known::X_TENANT_ID;
 

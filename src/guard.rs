@@ -1,8 +1,4 @@
-use crate::{
-    AppState,
-    auth::{bearer, fingerprint},
-    error::ApiError,
-};
+use crate::{AppState, auth::bearer, error::ApiError};
 use axum::{
     extract::{ConnectInfo, Request, State},
     http::{HeaderMap, StatusCode},
@@ -10,38 +6,10 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use iam_rbac_axum::route_policy::{MatchedRoutePermission, match_required_permission};
-use sqlx::Row;
-#[derive(Clone, Debug)]
-pub struct Actor {
-    pub id: String,
-    pub name: String,
-    pub tenant_id: Option<String>,
-    pub role: String,
-}
-impl Actor {
-    pub fn tenant(&self) -> Result<&str, ApiError> {
-        self.tenant_id
-            .as_deref()
-            .ok_or_else(|| ApiError::bad("请使用租户账号管理租户业务数据"))
-    }
-}
+
+pub use flare_identity::domain::Actor;
 pub async fn authenticate(s: &AppState, h: &HeaderMap) -> Result<Actor, ApiError> {
-    let token = bearer(h)?;
-    let c = s
-        .jwt
-        .validate(&token)
-        .map_err(|_| ApiError::unauthorized())?;
-    let row=sqlx::query("SELECT e.username,e.tenant_id FROM sys_auth_sessions a JOIN iam_employees e ON e.id=a.user_id LEFT JOIN iam_tenants t ON t.id=e.tenant_id WHERE a.token_hash=$1 AND a.user_id=$2 AND a.expires_at>ms_now() AND e.is_active AND (e.tenant_id IS NULL OR t.is_active)").bind(fingerprint(&token)).bind(&c.sub).fetch_optional(&s.pool).await?.ok_or_else(ApiError::unauthorized)?;
-    let tenant: Option<String> = row.get("tenant_id");
-    if tenant != c.tenant_id || (tenant.is_none() && c.role != "super_admin") {
-        return Err(ApiError::unauthorized());
-    }
-    Ok(Actor {
-        id: c.sub,
-        name: row.get("username"),
-        tenant_id: tenant,
-        role: c.role,
-    })
+    Ok(crate::auth::queries(s).authenticate(&bearer(h)?).await?)
 }
 pub async fn access(State(s): State<AppState>, mut req: Request, next: Next) -> Response {
     let method = req.method().clone();
@@ -84,6 +52,7 @@ pub async fn access(State(s): State<AppState>, mut req: Request, next: Next) -> 
                             if let Some(code) = code {
                                 if let Some(t) = &a.tenant_id
                                     && s.iam()
+                                        .queries()
                                         .ensure_permission_by_code(t, &a.id, &code)
                                         .await
                                         .is_err()
@@ -111,7 +80,21 @@ pub async fn access(State(s): State<AppState>, mut req: Request, next: Next) -> 
             .map(|v| v.0.ip().to_string())
             .unwrap_or_default();
         // Reserve a durable pending record before dispatch. Never store passwords or request bodies.
-        let saved=sqlx::query("INSERT INTO sys_operation_logs(request_id,tenant_id,actor_id,actor_name,method,path,ip,status,duration_ms) VALUES($1,$2,$3,$4,$5,$6,$7,0,0)").bind(&request_id).bind(a.and_then(|v|v.tenant_id.as_deref())).bind(a.map(|v|v.id.as_str())).bind(a.map(|v|v.name.as_str()).unwrap_or("anonymous")).bind(method.as_str()).bind(&path).bind(ip).execute(&s.pool).await;
+        let saved = flare_audit::application::commands::CommandHandler(
+            flare_audit::infrastructure::Postgres {
+                pool: s.pool.clone(),
+            },
+        )
+        .reserve(flare_audit::domain::Operation {
+            request_id: request_id.clone(),
+            tenant_id: a.and_then(|v| v.tenant_id.clone()),
+            actor_id: a.map(|v| v.id.clone()),
+            actor_name: a.map(|v| v.name.clone()).unwrap_or("anonymous".into()),
+            method: method.to_string(),
+            path: path.clone(),
+            ip,
+        })
+        .await;
         if let Err(e) = saved {
             return ApiError::from(e).into_response();
         }
@@ -126,7 +109,23 @@ pub async fn access(State(s): State<AppState>, mut req: Request, next: Next) -> 
             .extensions()
             .get::<Actor>()
             .or_else(|| actor.as_ref().ok());
-        if let Err(e)=sqlx::query("UPDATE sys_operation_logs SET status=$2,duration_ms=$3,actor_id=COALESCE($4,actor_id),actor_name=COALESCE($5,actor_name),tenant_id=COALESCE($6,tenant_id) WHERE request_id=$1").bind(&request_id).bind(response.status().as_u16() as i32).bind(start.elapsed().as_millis() as i64).bind(result_actor.map(|a|a.id.as_str())).bind(result_actor.map(|a|a.name.as_str())).bind(result_actor.and_then(|a|a.tenant_id.as_deref())).execute(&s.pool).await { tracing::error!(%request_id,error=%e,"audit result pending reconciliation"); }
+        if let Err(e) = flare_audit::application::commands::CommandHandler(
+            flare_audit::infrastructure::Postgres {
+                pool: s.pool.clone(),
+            },
+        )
+        .complete(flare_audit::domain::Completion {
+            request_id: request_id.clone(),
+            status: response.status().as_u16() as i32,
+            duration_ms: start.elapsed().as_millis() as i64,
+            actor_id: result_actor.map(|a| a.id.clone()),
+            actor_name: result_actor.map(|a| a.name.clone()),
+            tenant_id: result_actor.and_then(|a| a.tenant_id.clone()),
+        })
+        .await
+        {
+            tracing::error!(%request_id,error=%e,"audit result pending reconciliation");
+        }
     }
     response
         .headers_mut()

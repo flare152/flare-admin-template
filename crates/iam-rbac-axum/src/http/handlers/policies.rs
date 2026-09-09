@@ -16,6 +16,7 @@ pub async fn rbac_list_http_route_policies<S, R: IamRepository>(
 ) -> Result<Json<ApiResponse<Vec<HttpRoutePolicy>>>, StatusCode> {
     let service = (opts.service_factory)(&s);
     let out = service
+        .queries()
         .list_http_route_policies()
         .await
         .map_err(map_iam_error)?;
@@ -29,6 +30,7 @@ pub async fn rbac_upsert_http_route_policy<S, R: IamRepository>(
 ) -> Result<Json<ApiResponse<HttpRoutePolicy>>, StatusCode> {
     let service = (opts.service_factory)(&s);
     let out = service
+        .commands()
         .upsert_http_route_policy(
             &body.method,
             &body.path_pattern,
@@ -50,6 +52,7 @@ pub async fn rbac_delete_http_route_policy<S, R: IamRepository>(
 ) -> Result<Json<ApiResponse<&'static str>>, StatusCode> {
     let service = (opts.service_factory)(&s);
     service
+        .commands()
         .delete_http_route_policy(&q.method, &q.path_pattern)
         .await
         .map_err(map_iam_error)?;

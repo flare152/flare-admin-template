@@ -1,4 +1,5 @@
 pub mod dictionary;
+pub mod files;
 pub mod jobs;
 pub mod logs;
 use crate::AppState;
@@ -8,6 +9,20 @@ use axum::{
 };
 pub fn router() -> Router<AppState> {
     Router::new()
+        .route(
+            "/api/v1/admin/system/files",
+            get(files::list)
+                .post(files::upload)
+                .layer(axum::extract::DefaultBodyLimit::max(11 * 1024 * 1024)),
+        )
+        .route(
+            "/api/v1/admin/system/files/{id}",
+            axum::routing::put(files::rename).delete(files::delete),
+        )
+        .route(
+            "/api/v1/admin/system/files/{id}/download",
+            get(files::download),
+        )
         .route("/api/v1/admin/system/overview", get(logs::overview))
         .route(
             "/api/v1/admin/system/dictionaries",

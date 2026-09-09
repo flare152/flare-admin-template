@@ -74,9 +74,9 @@ COALESCE((
                r.code AS role_code,
                r.name AS role_name,
                'role' AS source
-        FROM iam_user_roles ur
-        JOIN iam_roles r ON r.id = ur.role_id
-        LEFT JOIN iam_employees e ON e.id = ur.user_sub
+        FROM flare_iam_user_roles ur
+        JOIN flare_iam_roles r ON r.id = ur.role_id
+        LEFT JOIN flare_iam_employees e ON e.id = ur.user_sub
         WHERE ur.tenant_id = t.id
           AND lower(r.code) IN ('admin', 'super_admin')
         UNION
@@ -87,8 +87,8 @@ COALESCE((
                NULL::text AS role_code,
                NULL::text AS role_name,
                'tenant_superuser' AS source
-        FROM iam_tenant_superusers su
-        LEFT JOIN iam_employees e ON e.id = su.user_sub
+        FROM flare_iam_tenant_superusers su
+        LEFT JOIN flare_iam_employees e ON e.id = su.user_sub
         WHERE su.tenant_id = t.id
     ) x
 ), '[]'::jsonb)
@@ -122,7 +122,7 @@ async fn insert_initial_admin(
     admin: &PreparedTenantInitialAdmin,
 ) -> Result<(), IamCoreError> {
     let role_id: Option<String> = sqlx::query_scalar(
-        "SELECT id::text FROM iam_roles WHERE tenant_id = $1 AND lower(code) = lower($2)",
+        "SELECT id::text FROM flare_iam_roles WHERE tenant_id = $1 AND lower(code) = lower($2)",
     )
     .bind(tenant_id)
     .bind(admin.role_code.trim())
@@ -137,7 +137,7 @@ async fn insert_initial_admin(
     })?;
     sqlx::query(
         r#"
-        INSERT INTO iam_employees (id, tenant_id, username, password_hash, display_name, avatar, phone, email, attrs, is_active)
+        INSERT INTO flare_iam_employees (id, tenant_id, username, password_hash, display_name, avatar, phone, email, attrs, is_active)
         VALUES ($1, $2, $3, $4, $5, NULL, $6, $7, $8::jsonb, TRUE)
         "#,
     )
@@ -162,7 +162,7 @@ async fn insert_initial_admin(
         IamCoreError::ExternalService(format!("create initial admin employee failed: {e}"))
     })?;
     sqlx::query(
-        "INSERT INTO iam_user_roles (tenant_id, user_sub, role_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
+        "INSERT INTO flare_iam_user_roles (tenant_id, user_sub, role_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
     )
     .bind(tenant_id)
     .bind(&admin.id)
@@ -176,7 +176,7 @@ async fn insert_initial_admin(
 pub(crate) async fn count_tenants<C: PermissionCache>(
     repo: &SqlxIamRepository<C>,
 ) -> Result<i64, IamCoreError> {
-    let c: i64 = sqlx::query_scalar("SELECT COUNT(*)::bigint FROM iam_tenants")
+    let c: i64 = sqlx::query_scalar("SELECT COUNT(*)::bigint FROM flare_iam_tenants")
         .fetch_one(repo.pool())
         .await
         .map_err(|e| IamCoreError::ExternalService(format!("count tenants failed: {e}")))?;
@@ -202,7 +202,7 @@ pub(crate) async fn create_tenant<C: PermissionCache>(
         .map_err(|e| IamCoreError::ExternalService(format!("begin tx failed: {e}")))?;
     let row = sqlx::query(
         r#"
-            INSERT INTO iam_tenants (code, name, settings)
+            INSERT INTO flare_iam_tenants (code, name, settings)
             VALUES ($1, $2, $3::jsonb)
             RETURNING id::text AS id, code, name, is_active,
                       COALESCE(settings, '{}'::jsonb) AS settings,
@@ -218,14 +218,14 @@ pub(crate) async fn create_tenant<C: PermissionCache>(
 
     let tenant_id: String = row.get("id");
     let super_admin_role_id: String = sqlx::query_scalar(
-        "INSERT INTO iam_roles (tenant_id, code, name, description) VALUES ($1,'super_admin','超级管理员','拥有租户全部权限') RETURNING id::text",
+        "INSERT INTO flare_iam_roles (tenant_id, code, name, description) VALUES ($1,'super_admin','超级管理员','拥有租户全部权限') RETURNING id::text",
     )
     .bind(&tenant_id)
     .fetch_one(&mut *tx)
     .await
     .map_err(|e| IamCoreError::ExternalService(format!("create super admin role failed: {e}")))?;
     let admin_role_id: String = sqlx::query_scalar(
-        "INSERT INTO iam_roles (tenant_id, code, name, description) VALUES ($1,'admin','管理员','管理员') RETURNING id::text",
+        "INSERT INTO flare_iam_roles (tenant_id, code, name, description) VALUES ($1,'admin','管理员','管理员') RETURNING id::text",
     )
     .bind(&tenant_id)
     .fetch_one(&mut *tx)
@@ -233,9 +233,9 @@ pub(crate) async fn create_tenant<C: PermissionCache>(
     .map_err(|e| IamCoreError::ExternalService(format!("create admin role failed: {e}")))?;
     sqlx::query(
         r#"
-            INSERT INTO iam_tenant_permissions (tenant_id, permission_id)
+            INSERT INTO flare_iam_tenant_permissions (tenant_id, permission_id)
             SELECT $1, p.id
-            FROM iam_permissions p
+            FROM flare_iam_permissions p
             WHERE NOT (
                   lower(p.code) = 'admin:rbac:tenants' OR lower(p.code) LIKE 'admin:rbac:tenants:%'
                OR lower(p.code) = 'admin:rbac:permissions' OR lower(p.code) LIKE 'admin:rbac:permissions:%'
@@ -253,9 +253,9 @@ pub(crate) async fn create_tenant<C: PermissionCache>(
 
     sqlx::query(
         r#"
-            INSERT INTO iam_role_permissions (role_id, permission_id)
+            INSERT INTO flare_iam_role_permissions (role_id, permission_id)
             SELECT $1, tp.permission_id
-            FROM iam_tenant_permissions tp
+            FROM flare_iam_tenant_permissions tp
             WHERE tp.tenant_id = $2
             ON CONFLICT DO NOTHING
             "#,
@@ -266,7 +266,7 @@ pub(crate) async fn create_tenant<C: PermissionCache>(
     .await
     .map_err(|e| IamCoreError::ExternalService(format!("seed super admin perms failed: {e}")))?;
 
-    sqlx::query("INSERT INTO iam_role_permissions(role_id,permission_id) SELECT $1,permission_id FROM iam_tenant_permissions WHERE tenant_id=$2 ON CONFLICT DO NOTHING")
+    sqlx::query("INSERT INTO flare_iam_role_permissions(role_id,permission_id) SELECT $1,permission_id FROM flare_iam_tenant_permissions WHERE tenant_id=$2 ON CONFLICT DO NOTHING")
         .bind(&admin_role_id).bind(&tenant_id).execute(&mut *tx).await
         .map_err(|e| IamCoreError::ExternalService(e.to_string()))?;
 
@@ -297,20 +297,20 @@ pub(crate) async fn list_tenants_by_user_sub<C: PermissionCache>(
             SELECT t.id::text AS id, t.code, t.name, t.is_active,
                    COALESCE(t.settings, '{{}}'::jsonb) AS settings,
                    {TENANT_ADMIN_USERS_SQL} AS tenant_admin_users
-            FROM iam_tenants t
+            FROM flare_iam_tenants t
             WHERE EXISTS (
                 SELECT 1
-                FROM iam_user_roles ur
+                FROM flare_iam_user_roles ur
                 WHERE ur.tenant_id = t.id AND ur.user_sub = $1
             )
             OR EXISTS (
                 SELECT 1
-                FROM iam_tenant_superusers su
+                FROM flare_iam_tenant_superusers su
                 WHERE su.tenant_id = t.id AND su.user_sub = $1
             )
             OR EXISTS (
                 SELECT 1
-                FROM iam_employees e
+                FROM flare_iam_employees e
                 WHERE e.id = $1 AND e.tenant_id IS NOT DISTINCT FROM t.id
             )
             ORDER BY t.created_at DESC
@@ -347,7 +347,7 @@ pub(crate) async fn list_all_tenants<C: PermissionCache>(
             SELECT t.id::text AS id, t.code, t.name, t.is_active,
                    COALESCE(t.settings, '{{}}'::jsonb) AS settings,
                    {TENANT_ADMIN_USERS_SQL} AS tenant_admin_users
-            FROM iam_tenants t
+            FROM flare_iam_tenants t
             ORDER BY t.created_at DESC
             "#
     );
@@ -382,7 +382,7 @@ pub(crate) async fn get_tenant<C: PermissionCache>(
             SELECT t.id::text AS id, t.code, t.name, t.is_active,
                    COALESCE(t.settings, '{{}}'::jsonb) AS settings,
                    {TENANT_ADMIN_USERS_SQL} AS tenant_admin_users
-            FROM iam_tenants t
+            FROM flare_iam_tenants t
             WHERE t.id = $1
             "#
     );
@@ -420,7 +420,7 @@ pub(crate) async fn update_tenant<C: PermissionCache>(
         tenant_parts_to_settings_blob(&payload.tenant_admin, &payload.settings_extra)?;
     let row = sqlx::query(
         r#"
-            UPDATE iam_tenants
+            UPDATE flare_iam_tenants
             SET code = $2, name = $3, is_active = $4,
                 settings = $5::jsonb, updated_at = ms_now()
             WHERE id = $1
@@ -454,7 +454,7 @@ pub(crate) async fn delete_tenant<C: PermissionCache>(
     repo: &SqlxIamRepository<C>,
     tenant_id: &str,
 ) -> Result<(), IamCoreError> {
-    sqlx::query("DELETE FROM iam_tenants WHERE id = $1")
+    sqlx::query("DELETE FROM flare_iam_tenants WHERE id = $1")
         .bind(tenant_id)
         .execute(repo.pool())
         .await
@@ -484,7 +484,7 @@ pub(crate) async fn grant_tenant_permissions<C: PermissionCache>(
         .begin()
         .await
         .map_err(|e| IamCoreError::ExternalService(format!("begin tx failed: {e}")))?;
-    sqlx::query("DELETE FROM iam_tenant_permissions WHERE tenant_id = $1")
+    sqlx::query("DELETE FROM flare_iam_tenant_permissions WHERE tenant_id = $1")
         .bind(tenant_id)
         .execute(&mut *tx)
         .await
@@ -494,9 +494,9 @@ pub(crate) async fn grant_tenant_permissions<C: PermissionCache>(
     for code in wanted.iter() {
         sqlx::query(
             r#"
-                INSERT INTO iam_tenant_permissions (tenant_id, permission_id)
+                INSERT INTO flare_iam_tenant_permissions (tenant_id, permission_id)
                 SELECT $1, p.id
-                FROM iam_permissions p
+                FROM flare_iam_permissions p
                 WHERE lower(p.code) = $2
                 ON CONFLICT DO NOTHING
                 "#,
@@ -511,13 +511,13 @@ pub(crate) async fn grant_tenant_permissions<C: PermissionCache>(
     }
     sqlx::query(
         r#"
-            DELETE FROM iam_role_permissions rp
-            USING iam_roles r
+            DELETE FROM flare_iam_role_permissions rp
+            USING flare_iam_roles r
             WHERE rp.role_id = r.id
               AND r.tenant_id = $1
               AND NOT EXISTS (
                   SELECT 1
-                  FROM iam_tenant_permissions tp
+                  FROM flare_iam_tenant_permissions tp
                   WHERE tp.tenant_id = $1
                     AND tp.permission_id = rp.permission_id
               )
@@ -530,10 +530,10 @@ pub(crate) async fn grant_tenant_permissions<C: PermissionCache>(
 
     sqlx::query(
         r#"
-            INSERT INTO iam_role_permissions (role_id, permission_id)
+            INSERT INTO flare_iam_role_permissions (role_id, permission_id)
             SELECT r.id, tp.permission_id
-            FROM iam_roles r
-            JOIN iam_tenant_permissions tp ON tp.tenant_id = r.tenant_id
+            FROM flare_iam_roles r
+            JOIN flare_iam_tenant_permissions tp ON tp.tenant_id = r.tenant_id
             WHERE r.tenant_id = $1
               AND lower(r.code) = 'super_admin'
             ON CONFLICT DO NOTHING
@@ -549,8 +549,8 @@ pub(crate) async fn grant_tenant_permissions<C: PermissionCache>(
     let granted: HashSet<String> = sqlx::query_scalar(
         r#"
             SELECT lower(p.code)
-            FROM iam_tenant_permissions tp
-            JOIN iam_permissions p ON p.id = tp.permission_id
+            FROM flare_iam_tenant_permissions tp
+            JOIN flare_iam_permissions p ON p.id = tp.permission_id
             WHERE tp.tenant_id = $1
             "#,
     )
@@ -581,8 +581,8 @@ pub(crate) async fn list_tenant_permission_codes<C: PermissionCache>(
     let rows = sqlx::query(
         r#"
             SELECT p.code
-            FROM iam_tenant_permissions tp
-            JOIN iam_permissions p ON p.id = tp.permission_id
+            FROM flare_iam_tenant_permissions tp
+            JOIN flare_iam_permissions p ON p.id = tp.permission_id
             WHERE tp.tenant_id = $1
             ORDER BY p.code ASC
             "#,

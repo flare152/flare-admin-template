@@ -18,6 +18,7 @@ use std::sync::Arc;
 #[derive(Clone)]
 pub struct AppState {
     pub pool: PgPool,
+    pub tasks: flare_scheduler::application::Registry,
     pub jwt: Arc<Hs256AccessJwt>,
 }
 impl AppState {
@@ -61,3 +62,5 @@ pub fn router(state: AppState) -> Router {
         .layer(middleware::from_fn(guard::normalize_error))
         .with_state(state)
 }
+
+pub mod infrastructure;

@@ -37,7 +37,7 @@ impl<R: IamRepository> Clone for RbacMiddlewareState<R> {
     }
 }
 
-/// 是否在任一可用租户上下文中具备 IAM **`super_admin`**（`iam_roles.code = super_admin`）。
+/// 是否在任一可用租户上下文中具备 IAM **`super_admin`**（`flare_iam_roles.code = super_admin`）。
 ///
 /// 若 `tenant_hint` 有值（JWT 内 `tenant_id`）则只查该租户；
 /// - 否则在 [`IamService::list_tenants_by_user_sub`] 结果上逐项探测（任一为 super_admin 即放行中间件层校验）。
@@ -48,16 +48,19 @@ async fn resolve_super_admin_bypass<R: IamRepository>(
 ) -> Result<bool, StatusCode> {
     if let Some(tid) = tenant_hint.filter(|s| !s.is_empty()) {
         return service
+            .queries()
             .user_is_super_admin(tid, user_sub)
             .await
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR);
     }
     let tenants = service
+        .queries()
         .list_tenants_by_user_sub(user_sub)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     for t in &tenants {
         if service
+            .queries()
             .user_is_super_admin(&t.id, user_sub)
             .await
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?

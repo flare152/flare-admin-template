@@ -9,10 +9,10 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::IamCoreError;
-use crate::IamLocalizedError;
+use iam_core::IamCoreError;
+use iam_core::IamLocalizedError;
 
-/// 错误响应中供前端做 i18n 的扩展载荷（`message_key` 对齐 [`crate::IamErrorCode::as_str`]）。
+/// 错误响应中供前端做 i18n 的扩展载荷（`message_key` 对齐 [`iam_core::IamErrorCode::as_str`]）。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApiErrorI18n {
     /// 前端词典 key（如 `INVALID_PARAMETER`）。
@@ -124,7 +124,7 @@ impl<T> ApiResponse<T> {
 
 impl<T> From<IamCoreError> for ApiResponse<T> {
     fn from(err: IamCoreError) -> Self {
-        let http_code = err.http_status().as_u16() as i32;
+        let http_code = crate::error::iam_status(&err).as_u16() as i32;
         let loc = err.to_localized();
         let reason_key = loc.code_str().to_string();
         let message = loc

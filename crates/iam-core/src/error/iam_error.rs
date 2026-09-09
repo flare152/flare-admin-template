@@ -1,6 +1,5 @@
 //! 统一错误根类型：简写变体 + flare 风格的 [`super::localized::IamLocalizedError`]。
 
-use axum::http::StatusCode;
 use thiserror::Error;
 
 use super::code::IamErrorCode;
@@ -26,18 +25,6 @@ pub enum IamCoreError {
 }
 
 impl IamCoreError {
-    /// 映射为 HTTP 状态码（Axum / 网关可直接使用）。
-    pub fn http_status(&self) -> StatusCode {
-        match self {
-            IamCoreError::Localized(l) => l.code.http_status(),
-            IamCoreError::Validation(_) => StatusCode::BAD_REQUEST,
-            IamCoreError::Unauthorized => StatusCode::UNAUTHORIZED,
-            IamCoreError::Cryptography(_) | IamCoreError::ExternalService(_) => {
-                StatusCode::INTERNAL_SERVER_ERROR
-            }
-        }
-    }
-
     /// 推断或读取稳定错误码（简写变体映射到与 flare 对齐的默认码）。
     pub fn error_code(&self) -> IamErrorCode {
         match self {

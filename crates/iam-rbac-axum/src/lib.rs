@@ -6,7 +6,7 @@
 //! |------|------|
 //! [`http`] | 管理端 RBAC JSON Handler、`RbacApiOptions`、路由注册 |
 //! [`extract`] | Bearer Token、`CallerExtractor` / `TokenToCaller`（JWT 内 `tenant_id`） |
-//! [`headers`] | 辅助函数；读取原始 `X-Tenant-Id` 见 [`iam_core::middleware::tenant_id_from_headers`]（**不得用于替代 JWT 租户做鉴权**） |
+//! [`headers`] | 辅助函数；读取原始 `X-Tenant-Id` 见 [`crate::header_utils::tenant_id_from_headers`]（**不得用于替代 JWT 租户做鉴权**） |
 //! [`middleware`] | `route_layer` RBAC（策略匹配 + super_admin 短路 + IAM） |
 //! [`route_policy`] | 请求路径与内存策略表匹配 |
 //! [`register`] | [`register_rbac`]（[`http::register_rbac_routes`] + [`middleware::rbac_middleware`]） |
@@ -35,3 +35,7 @@ pub use route_policy::{
 };
 
 pub use register::register_rbac;
+
+pub mod contract;
+pub mod error;
+pub mod header_utils;

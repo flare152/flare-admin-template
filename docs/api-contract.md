@@ -35,9 +35,14 @@ HTTP 400 为参数错误，401 为身份失效，403 为无权限，404 为不�
 | /system/jobs/{id}/run | POST | 排队执行一次 |
 | /system/jobs/{id}/runs | GET | 运行历史 |
 | /system/job-handlers | GET | 可选处理器 |
+| /system/files | GET/POST | 文件分页 / multipart 单文件上传（file 字段） |
+| /system/files/{id} | PUT/DELETE | 重命名 {name} / 删除元数据及内容 |
+| /system/files/{id}/download | GET | 受权限保护的二进制附件下载 |
 | /system/operation-logs | GET | 操作日志 |
 
 /health 为进程存活检查；/ready 检查数据库。
 
 日期值为 Unix 毫秒；浏览器负责展示时区。ID 以字符串传输，禁止转换为 JavaScript Number。
 字典整体编辑通过事务替换项目；任务参数必须为 8KB 以内 JSON 对象，处理器来自白名单。
+
+文件列表返回 id/name/size_bytes/sha256/created_by/created_at/updated_at，绝不包含二进制。上传限制为 1 字节至 10 MB。下载成功返回附件字节（该接口不使用 JSON 成功信封），错误仍为 JSON。服务端统一 application/octet-stream、attachment、nosniff、private no-store，文件名通过 UTF-8 filename* 编码。

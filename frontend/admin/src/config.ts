@@ -1,6 +1,6 @@
 export const appConfig = {
-  name: '小舟管理后台',
-  subtitle: 'XIAOZHOU ADMIN',
-  storagePrefix: 'xiaozhou_admin',
+  name: 'Flare 管理后台',
+  subtitle: 'FLARE ADMIN',
+  storagePrefix: 'flare_admin',
   homeRoute: 'overview',
 };

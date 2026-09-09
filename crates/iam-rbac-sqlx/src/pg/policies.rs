@@ -60,8 +60,8 @@ pub async fn load_http_route_policies(pool: &PgPool) -> Result<Vec<HttpRoutePoli
                COALESCE(h.act, '') AS act,
                h.bypass,
                h.priority
-        FROM iam_http_route_policies h
-        LEFT JOIN iam_permissions p ON p.id = h.permission_id
+        FROM flare_iam_http_route_policies h
+        LEFT JOIN flare_iam_permissions p ON p.id = h.permission_id
         ORDER BY h.priority DESC, length(h.path_pattern) DESC, h.method ASC, h.path_pattern ASC
         "#,
     )
@@ -119,7 +119,7 @@ pub(crate) async fn upsert_http_route_policy<C: PermissionCache>(
 
     let row = sqlx::query(
         r#"
-            INSERT INTO iam_http_route_policies (method, path_pattern, permission_id, obj, act, bypass, priority)
+            INSERT INTO flare_iam_http_route_policies (method, path_pattern, permission_id, obj, act, bypass, priority)
             VALUES ($1, $2, $3, $4, $5, $6, $7)
             ON CONFLICT (method, path_pattern) DO UPDATE
             SET permission_id = EXCLUDED.permission_id,
@@ -130,7 +130,7 @@ pub(crate) async fn upsert_http_route_policy<C: PermissionCache>(
                 updated_at = ms_now()
             RETURNING method, path_pattern,
                 permission_id::text AS permission_id,
-                (SELECT p.code FROM iam_permissions p WHERE p.id = iam_http_route_policies.permission_id) AS permission_code_from_join,
+                (SELECT p.code FROM flare_iam_permissions p WHERE p.id = flare_iam_http_route_policies.permission_id) AS permission_code_from_join,
                 COALESCE(obj, '') AS obj,
                 COALESCE(act, '') AS act,
                 bypass,
@@ -156,11 +156,13 @@ pub(crate) async fn delete_http_route_policy<C: PermissionCache>(
     method: &str,
     path_pattern: &str,
 ) -> Result<(), IamCoreError> {
-    sqlx::query("DELETE FROM iam_http_route_policies WHERE method = $1 AND path_pattern = $2")
-        .bind(method)
-        .bind(path_pattern)
-        .execute(repo.pool())
-        .await
-        .map_err(|e| IamCoreError::ExternalService(format!("delete route policy failed: {e}")))?;
+    sqlx::query(
+        "DELETE FROM flare_iam_http_route_policies WHERE method = $1 AND path_pattern = $2",
+    )
+    .bind(method)
+    .bind(path_pattern)
+    .execute(repo.pool())
+    .await
+    .map_err(|e| IamCoreError::ExternalService(format!("delete route policy failed: {e}")))?;
     Ok(())
 }

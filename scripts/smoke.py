@@ -5,7 +5,7 @@ PGHOST, PGPORT, PGUSER and PGPASSWORD follow libpq conventions.
 """
 import json, os, pathlib, secrets, socket, subprocess, time, urllib.request, urllib.error
 ROOT=pathlib.Path(__file__).resolve().parents[1]
-db="xiaozhou_test_"+secrets.token_hex(5)
+db="flare_test_"+secrets.token_hex(5)
 password=secrets.token_urlsafe(20)
 sock=socket.socket();sock.bind(("127.0.0.1",0));port=sock.getsockname()[1];sock.close()
 host=os.getenv("PGHOST","localhost");pgport=os.getenv("PGPORT","5432")
@@ -57,15 +57,52 @@ try:
     call("GET",base+"/system/dictionaries/"+d["id"],token=other,status=404)
     call("PUT",base+"/system/dictionaries/"+d["id"],dictionary,other,status=404)
     call("DELETE",base+"/system/dictionaries/"+d["id"],token=other,status=404)
+    # Real multipart bytes, transactional metadata/blob lifecycle and tenant isolation.
+    def file_request(method,path,data=None,token=admin,content_type=None,status=200):
+        global checks
+        headers={"Authorization":"Bearer "+token}
+        if content_type:headers["Content-Type"]=content_type
+        req=urllib.request.Request(f"http://127.0.0.1:{port}"+base+path,data=data,headers=headers,method=method)
+        try:
+            with urllib.request.urlopen(req,timeout=20) as response:code=response.status;raw=response.read();out_headers=response.headers
+        except urllib.error.HTTPError as e:code=e.code;raw=e.read();out_headers=e.headers
+        assert code==status,(method,path,code,raw[:500]);checks+=1
+        return raw,out_headers
+    def upload_file(name,content,status=200):
+        boundary="flare-smoke-boundary"
+        data=(f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{name}"\r\nContent-Type: application/octet-stream\r\n\r\n').encode()+content+(f'\r\n--{boundary}--\r\n').encode()
+        return file_request("POST","/system/files",data,content_type="multipart/form-data; boundary="+boundary,status=status)[0]
+    blob=b"Flare test file\n"*150000
+    f=json.loads(upload_file("验收文件.txt",blob))["data"]
+    import hashlib
+    assert f["sha256"]==hashlib.sha256(blob).hexdigest() and f["size_bytes"]==len(blob)
+    content,headers=file_request("GET","/system/files/"+f["id"]+"/download")
+    assert content==blob and "attachment" in headers["Content-Disposition"] and headers["X-Content-Type-Options"]=="nosniff"
+    assert call("GET",base+"/system/files",token=other)["total"]==0
+    file_request("GET","/system/files/"+f["id"]+"/download",token=other,status=404)
+    call("PUT",base+"/system/files/"+f["id"],{"name":"renamed.txt"},other,status=404)
+    call("DELETE",base+"/system/files/"+f["id"],token=other,status=404)
+    call("PUT",base+"/system/files/"+f["id"],{"name":"../unsafe"},admin,status=400)
+    renamed=call("PUT",base+"/system/files/"+f["id"],{"name":"重命名.txt"},admin)
+    assert renamed["name"]=="重命名.txt"
+    upload_file("empty.txt",b"",400)
+    upload_file("large.bin",b"x"*(10*1024*1024+1),400)
+    call("DELETE",base+"/system/files/"+f["id"],token=admin)
+    file_request("GET","/system/files/"+f["id"]+"/download",status=404)
+    orphan_count=subprocess.check_output(["psql","-d",db,"-tAc","SELECT count(*) FROM flare_file_contents"],text=True).strip()
+    assert orphan_count=="0"
     # Tenant headers cannot override signed identity.
     assert call("GET",base+"/system/dictionaries",token=other,headers={"X-Tenant-Id":"1000000000000000001"})["total"]==0
     call("POST",base+"/rbac/tenants",{"code":"forbidden","name":"拒绝"},admin,status=403)
     call("GET",base+"/rbac/employees?tenant_id="+tid,token=admin,status=403)
     # Live policy removal closes access without restarting the API.
-    subprocess.run(["psql","-d",db,"-v","ON_ERROR_STOP=1","-c","DELETE FROM iam_http_route_policies WHERE path_pattern='/api/v1/admin/system/overview'"],check=True,stdout=subprocess.DEVNULL)
+    subprocess.run(["psql","-d",db,"-v","ON_ERROR_STOP=1","-c","DELETE FROM flare_iam_http_route_policies WHERE path_pattern='/api/v1/admin/system/overview'"],check=True,stdout=subprocess.DEVNULL)
     call("GET",base+"/system/overview",token=admin,status=403)
     job=call("POST",base+"/system/jobs",{"name":"统计测试","handler":"dictionary.statistics","cron":"0 */5 * * * *","enabled":False,"params":{}},admin)
     call("POST",base+"/system/jobs",{"name":"无效","handler":"shell.exec","cron":"bad","params":{}},admin,status=400)
+    call("POST",base+"/system/jobs/"+job["id"]+"/run",{},other,status=404)
+    call("DELETE",base+"/system/jobs/"+job["id"],token=other,status=404)
+    call("PUT",base+"/system/jobs/"+job["id"],{"name":"不可越权","handler":"system.heartbeat","cron":"0 */5 * * * *","params":{}},other,status=404)
     # A second independent API/worker shares the same database.
     sock2=socket.socket();sock2.bind(("127.0.0.1",0));port2=sock2.getsockname()[1];sock2.close()
     second=subprocess.Popen([str(ROOT/"target/debug/admin-api")],cwd=ROOT,env={**env,"BIND_ADDRESS":f"127.0.0.1:{port2}"},stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
@@ -86,7 +123,7 @@ try:
     attributed=call("GET",base+"/system/operation-logs?keyword=auth/login",token=admin)
     assert any(r["actor_name"]=="admin" and r["status"]==200 for r in attributed["items"])
     assert call("GET",base+"/system/jobs/"+job["id"]+"/runs",token=other)["total"]==0
-    logs=call("GET",base+"/system/operation-logs",token=admin)
+    logs=call("GET",base+"/system/operation-logs?status=409",token=admin)
     assert any(r["status"]==409 for r in logs["items"]),logs
     assert password not in json.dumps(logs)
     # Revoke a role permission through the tenant pool and check immediately.
@@ -100,12 +137,15 @@ try:
     call("POST",base+"/auth/logout",{},refreshed)
     call("GET",base+"/me",token=refreshed,status=401)
     admin=login("admin","default")
-    call("PUT",base+"/me",{"display_name":"新名称","password":password+"x"},admin)
+    call("PUT",base+"/me",{"display_name":"新名称","password":" "+password+"x "},admin)
     call("GET",base+"/me",token=admin,status=401)
+    # Password bytes are preserved consistently by profile updates and login.
+    space_token=call("POST",base+"/rbac/auth/login",{"username":"admin","password":" "+password+"x ","tenant_code":"default"})["access_token"]
+    call("GET",base+"/me",token=space_token)
     # Tenant disable also invalidates existing access.
     call("PUT",base+"/rbac/tenants/"+tid,{"code":"tenant_b","name":"租户 B","is_active":False},platform)
     call("GET",base+"/me",token=other,status=401)
-    print(f"PASS: {checks} HTTP checks; tenant isolation, dictionaries, scheduler, audit, live RBAC and session revocation")
+    print(f"PASS: {checks} HTTP checks; tenant isolation, dictionaries, scheduler, files, audit, live RBAC and session revocation")
 finally:
     if second:
         second.terminate()

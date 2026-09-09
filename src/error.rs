@@ -56,7 +56,7 @@ impl From<sqlx::Error> for ApiError {
 }
 impl From<iam_core::IamCoreError> for ApiError {
     fn from(e: iam_core::IamCoreError) -> Self {
-        Self(e.http_status(), e.to_string())
+        Self(iam_rbac_axum::error::iam_status(&e), e.to_string())
     }
 }
 pub fn required(s: &str, name: &str, max: usize) -> Result<(), ApiError> {
@@ -66,4 +66,20 @@ pub fn required(s: &str, name: &str, max: usize) -> Result<(), ApiError> {
         )));
     }
     Ok(())
+}
+
+impl From<flare_kernel::Error> for ApiError {
+    fn from(e: flare_kernel::Error) -> Self {
+        use flare_kernel::Error::*;
+        let status = match &e {
+            Unauthorized => StatusCode::UNAUTHORIZED,
+            Forbidden => StatusCode::FORBIDDEN,
+            RateLimited => StatusCode::TOO_MANY_REQUESTS,
+            Validation(_) => StatusCode::BAD_REQUEST,
+            NotFound => StatusCode::NOT_FOUND,
+            Conflict(_) => StatusCode::CONFLICT,
+            Unavailable => StatusCode::SERVICE_UNAVAILABLE,
+        };
+        Self(status, e.to_string())
+    }
 }

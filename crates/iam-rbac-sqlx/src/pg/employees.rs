@@ -45,7 +45,7 @@ fn map_employee_dto(row: &sqlx::postgres::PgRow) -> EmployeeDto {
 const EMPLOYEE_SELECT: &str = r#"SELECT id, tenant_id::text AS tenant_id, username, display_name, avatar, phone, email,
            (length(trim(coalesce(password_hash, ''))) > 0) AS has_password,
            attrs, is_active, created_at, updated_at
-    FROM iam_employees"#;
+    FROM flare_iam_employees"#;
 
 pub(crate) async fn resolve_login_tenant_id_for_employee<C: PermissionCache>(
     repo: &SqlxIamRepository<C>,
@@ -54,7 +54,7 @@ pub(crate) async fn resolve_login_tenant_id_for_employee<C: PermissionCache>(
     if let Some(code) = tenant_code.map(str::trim).filter(|s| !s.is_empty()) {
         let id: Option<String> = sqlx::query_scalar(
             r#"
-            SELECT id::text FROM iam_tenants
+            SELECT id::text FROM flare_iam_tenants
             WHERE lower(code) = lower($1) AND is_active = TRUE
             LIMIT 1
             "#,
@@ -70,7 +70,7 @@ pub(crate) async fn resolve_login_tenant_id_for_employee<C: PermissionCache>(
     }
     let id: Option<String> = sqlx::query_scalar(
         r#"
-        SELECT id::text FROM iam_tenants
+        SELECT id::text FROM flare_iam_tenants
         WHERE lower(code) = 'default' AND is_active = TRUE
         ORDER BY created_at ASC
         LIMIT 1
@@ -112,7 +112,7 @@ pub(crate) async fn list_employees<C: PermissionCache>(
             SELECT e.id, e.tenant_id::text AS tenant_id, e.username, e.display_name, e.avatar, e.phone, e.email,
                    (length(trim(coalesce(e.password_hash, ''))) > 0) AS has_password,
                    e.attrs, e.is_active, e.created_at, e.updated_at
-            FROM iam_employees e
+            FROM flare_iam_employees e
             WHERE e.tenant_id = $1
               AND ($2::text IS NULL OR e.username ILIKE $2)
               AND ($3::text IS NULL OR e.display_name ILIKE $3)
@@ -137,7 +137,7 @@ pub(crate) async fn list_employees<C: PermissionCache>(
             SELECT id, tenant_id::text AS tenant_id, username, display_name, avatar, phone, email,
                    (length(trim(coalesce(password_hash, ''))) > 0) AS has_password,
                    attrs, is_active, created_at, updated_at
-            FROM iam_employees
+            FROM flare_iam_employees
             WHERE ($1::text IS NULL OR username ILIKE $1)
               AND ($2::text IS NULL OR display_name ILIKE $2)
               AND ($3::text IS NULL OR phone ILIKE $3)
@@ -170,7 +170,7 @@ pub(crate) async fn get_employee<C: PermissionCache>(
             SELECT e.id, e.tenant_id::text AS tenant_id, e.username, e.display_name, e.avatar, e.phone, e.email,
                    (length(trim(coalesce(e.password_hash, ''))) > 0) AS has_password,
                    e.attrs, e.is_active, e.created_at, e.updated_at
-            FROM iam_employees e
+            FROM flare_iam_employees e
             WHERE e.id = $1 AND e.tenant_id = $2
             "#,
         )
@@ -206,7 +206,7 @@ pub(crate) async fn find_employee_login_credential<C: PermissionCache>(
         sqlx::query(
             r#"
             SELECT id, username, password_hash, is_active, tenant_id::text AS tenant_id
-            FROM iam_employees
+            FROM flare_iam_employees
             WHERE lower(trim(username)) = lower(trim($1)) AND tenant_id IS NULL
             "#,
         )
@@ -223,7 +223,7 @@ pub(crate) async fn find_employee_login_credential<C: PermissionCache>(
         sqlx::query(
             r#"
             SELECT id, username, password_hash, is_active, tenant_id::text AS tenant_id
-            FROM iam_employees
+            FROM flare_iam_employees
             WHERE lower(trim(username)) = lower(trim($1)) AND tenant_id = $2
             "#,
         )
@@ -252,7 +252,7 @@ pub(crate) async fn find_tenanted_employee_login_by_username<C: PermissionCache>
     let rows = sqlx::query(
         r#"
         SELECT id, username, password_hash, is_active, tenant_id::text AS tenant_id
-        FROM iam_employees
+        FROM flare_iam_employees
         WHERE lower(trim(username)) = lower(trim($1)) AND tenant_id IS NOT NULL
         "#,
     )
@@ -294,7 +294,7 @@ pub(crate) async fn create_employee<C: PermissionCache>(
 ) -> Result<EmployeeDto, IamCoreError> {
     let row = sqlx::query(
         r#"
-        INSERT INTO iam_employees (tenant_id, id, username, password_hash, display_name, avatar, phone, email, attrs, is_active)
+        INSERT INTO flare_iam_employees (tenant_id, id, username, password_hash, display_name, avatar, phone, email, attrs, is_active)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, TRUE)
         RETURNING id, tenant_id::text AS tenant_id, username, display_name, avatar, phone, email,
                   (length(trim(coalesce(password_hash, ''))) > 0) AS has_password,
@@ -340,7 +340,7 @@ pub(crate) async fn update_employee<C: PermissionCache>(
 ) -> Result<Option<EmployeeDto>, IamCoreError> {
     let row = sqlx::query(
         r#"
-        UPDATE iam_employees
+        UPDATE flare_iam_employees
         SET
             display_name = COALESCE($2, display_name),
             password_hash = COALESCE($3, password_hash),
@@ -392,7 +392,7 @@ pub(crate) async fn delete_employee<C: PermissionCache>(
 
     sqlx::query(
         r#"
-        DELETE FROM iam_user_roles
+        DELETE FROM flare_iam_user_roles
         WHERE tenant_id = $1 AND user_sub = $2
         "#,
     )
@@ -404,7 +404,7 @@ pub(crate) async fn delete_employee<C: PermissionCache>(
 
     sqlx::query(
         r#"
-        DELETE FROM iam_tenant_superusers
+        DELETE FROM flare_iam_tenant_superusers
         WHERE tenant_id = $1 AND user_sub = $2
         "#,
     )
@@ -418,7 +418,7 @@ pub(crate) async fn delete_employee<C: PermissionCache>(
 
     let deleted = sqlx::query(
         r#"
-        DELETE FROM iam_employees
+        DELETE FROM flare_iam_employees
         WHERE id = $1 AND tenant_id = $2
         RETURNING id
         "#,

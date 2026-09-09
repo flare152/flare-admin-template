@@ -1,14 +1,14 @@
-name: xiaozhou-admin
+name: flare-admin
 services:
   postgres:
     image: postgres:17-alpine
     environment:
-      POSTGRES_DB: xiaozhou_admin
+      POSTGRES_DB: flare_admin
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     volumes:
       - database:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d xiaozhou_admin"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d flare_admin"]
       interval: 5s
       timeout: 3s
       retries: 15
@@ -17,7 +17,7 @@ services:
       context: .
       dockerfile: deploy/Dockerfile.api
     environment:
-      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/xiaozhou_admin
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/flare_admin
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       BOOTSTRAP_PASSWORD: ${BOOTSTRAP_PASSWORD:?Set BOOTSTRAP_PASSWORD in .env}
       BIND_ADDRESS: 0.0.0.0:8088

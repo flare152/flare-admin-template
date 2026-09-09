@@ -38,15 +38,23 @@ pub async fn rbac_create_tenant<S, R: IamRepository>(
     let service = (opts.service_factory)(&s);
     let caller = current_caller(&headers, &opts).await?;
     let sub = caller.user_sub.clone();
-    if service.count_tenants().await.map_err(map_iam_error)? > 0 && !is_global_super_admin(&caller)
+    if service
+        .queries()
+        .count_tenants()
+        .await
+        .map_err(map_iam_error)?
+        > 0
+        && !is_global_super_admin(&caller)
     {
         let tenant_id = effective_tenant_id(&headers, &caller).ok_or(StatusCode::FORBIDDEN)?;
         service
+            .queries()
             .ensure_permission(&tenant_id, &sub, OBJ_ADMIN_SETTINGS, ACT_WRITE)
             .await
             .map_err(|_| StatusCode::FORBIDDEN)?;
     }
     let out = service
+        .commands()
         .create_tenant(&sub, body)
         .await
         .map_err(map_iam_error)?;
@@ -61,9 +69,14 @@ pub async fn rbac_list_tenants<S, R: IamRepository>(
     let service = (opts.service_factory)(&s);
     let caller = current_caller(&headers, &opts).await?;
     let out = if is_global_super_admin(&caller) {
-        service.list_all_tenants().await.map_err(map_iam_error)?
+        service
+            .queries()
+            .list_all_tenants()
+            .await
+            .map_err(map_iam_error)?
     } else if let Some(tid) = effective_tenant_id(&headers, &caller) {
         service
+            .queries()
             .get_tenant(&tid)
             .await
             .map_err(map_iam_error)?
@@ -85,6 +98,7 @@ pub async fn rbac_get_tenant<S, R: IamRepository>(
     let caller = current_caller(&headers, &opts).await?;
     ensure_tenant_scope(&headers, &caller, &id)?;
     let out = service
+        .queries()
         .get_tenant(&id)
         .await
         .map_err(map_iam_error)?
@@ -103,6 +117,7 @@ pub async fn rbac_update_tenant<S, R: IamRepository>(
     let caller = current_caller(&headers, &opts).await?;
     ensure_tenant_scope(&headers, &caller, &id)?;
     let out = service
+        .commands()
         .update_tenant(&id, &body)
         .await
         .map_err(map_iam_error)?;
@@ -120,7 +135,11 @@ pub async fn rbac_delete_tenant<S, R: IamRepository>(
     if !is_global_super_admin(&caller) {
         return Err(StatusCode::FORBIDDEN);
     }
-    service.delete_tenant(&id).await.map_err(map_iam_error)?;
+    service
+        .commands()
+        .delete_tenant(&id)
+        .await
+        .map_err(map_iam_error)?;
     Ok(Json(ApiResponse::success("ok")))
 }
 
@@ -135,10 +154,12 @@ pub async fn rbac_grant_tenant_permissions<S, R: IamRepository>(
     let caller = current_caller(&headers, &opts).await?;
     ensure_tenant_scope(&headers, &caller, &id)?;
     service
+        .commands()
         .grant_tenant_permissions(&id, &body.permission_codes)
         .await
         .map_err(map_iam_error)?;
     let out = service
+        .queries()
         .list_tenant_permission_codes(&id)
         .await
         .map_err(map_iam_error)?;
@@ -155,6 +176,7 @@ pub async fn rbac_get_tenant_permissions<S, R: IamRepository>(
     let caller = current_caller(&headers, &opts).await?;
     ensure_tenant_scope(&headers, &caller, &id)?;
     let out = service
+        .queries()
         .list_tenant_permission_codes(&id)
         .await
         .map_err(map_iam_error)?;

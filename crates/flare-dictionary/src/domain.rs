@@ -1,0 +1,88 @@
+use flare_kernel::{Error, required};
+use serde::Deserialize;
+#[derive(Deserialize)]
+pub struct Item {
+    pub label: String,
+    pub value: String,
+    #[serde(default)]
+    pub sort_order: i32,
+    #[serde(default = "yes")]
+    pub is_active: bool,
+}
+fn yes() -> bool {
+    true
+}
+#[derive(Deserialize)]
+pub struct Input {
+    pub code: String,
+    pub name: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default = "yes")]
+    pub is_active: bool,
+    #[serde(default)]
+    pub items: Vec<Item>,
+}
+fn validate(b: &Input) -> Result<(), Error> {
+    required(&b.code, "字典编码", 64)?;
+    required(&b.name, "字典名称", 128)?;
+    if !b
+        .code
+        .bytes()
+        .all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
+    {
+        return Err(Error::bad("编码仅支持字母、数字、下划线和短横线"));
+    }
+    if b.items.len() > 200 || b.description.chars().count() > 1000 {
+        return Err(Error::bad("字典最多 200 项，说明最多 1000 字"));
+    }
+    let mut values = std::collections::HashSet::new();
+    for i in &b.items {
+        required(&i.label, "字典标签", 128)?;
+        required(&i.value, "字典值", 128)?;
+        if !values.insert(i.value.trim()) {
+            return Err(Error::bad("字典值不能重复"));
+        }
+    }
+    Ok(())
+}
+
+/// Only validated dictionaries may enter the write repository.
+pub struct Dictionary(Input);
+impl Dictionary {
+    pub fn create(input: Input) -> Result<Self, Error> {
+        validate(&input)?;
+        Ok(Self(input))
+    }
+    pub fn data(&self) -> &Input {
+        &self.0
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn rejects_duplicate_normalized_values() {
+        let b = Input {
+            code: "state".into(),
+            name: "状态".into(),
+            description: String::new(),
+            is_active: true,
+            items: vec![
+                Item {
+                    label: "a".into(),
+                    value: "x".into(),
+                    sort_order: 0,
+                    is_active: true,
+                },
+                Item {
+                    label: "b".into(),
+                    value: " x ".into(),
+                    sort_order: 1,
+                    is_active: true,
+                },
+            ],
+        };
+        assert!(Dictionary::create(b).is_err());
+    }
+}

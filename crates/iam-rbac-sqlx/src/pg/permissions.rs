@@ -11,7 +11,7 @@ use super::helpers;
 pub(crate) async fn list_all_permission_codes<C: PermissionCache>(
     repo: &SqlxIamRepository<C>,
 ) -> Result<Vec<PermissionCodeDto>, IamCoreError> {
-    let rows = sqlx::query("SELECT code FROM iam_permissions ORDER BY code ASC")
+    let rows = sqlx::query("SELECT code FROM flare_iam_permissions ORDER BY code ASC")
         .fetch_all(repo.pool())
         .await
         .map_err(|e| IamCoreError::ExternalService(format!("list permissions failed: {e}")))?;
@@ -32,7 +32,7 @@ pub(crate) async fn list_permissions<C: PermissionCache>(
         r#"
             SELECT code, name, description, resource_type, parent_code, route_name, route_path,
                    component_path, icon, sort_order, visible, api_method, api_path
-            FROM iam_permissions
+            FROM flare_iam_permissions
             ORDER BY sort_order ASC, code ASC
             "#,
     )
@@ -71,7 +71,7 @@ pub(crate) async fn list_permission_roots_page<C: PermissionCache>(
         let total: i64 = sqlx::query_scalar(
             r#"
                 SELECT COUNT(*)::bigint
-                FROM iam_permissions
+                FROM flare_iam_permissions
                 WHERE parent_code IS NULL OR parent_code = ''
                 "#,
         )
@@ -85,7 +85,7 @@ pub(crate) async fn list_permission_roots_page<C: PermissionCache>(
             r#"
                 SELECT code, name, description, resource_type, parent_code, route_name, route_path,
                        component_path, icon, sort_order, visible, api_method, api_path
-                FROM iam_permissions
+                FROM flare_iam_permissions
                 WHERE parent_code IS NULL OR parent_code = ''
                 ORDER BY sort_order ASC, code ASC
                 OFFSET $1
@@ -105,7 +105,7 @@ pub(crate) async fn list_permission_roots_page<C: PermissionCache>(
             r#"
                 WITH RECURSIVE matched AS (
                     SELECT code, parent_code
-                    FROM iam_permissions
+                    FROM flare_iam_permissions
                     WHERE ($1::text IS NULL OR resource_type = $1)
                       AND ($2::text IS NULL OR lower(name) LIKE $2)
                       AND ($3::text IS NULL OR lower(code) LIKE $3)
@@ -115,7 +115,7 @@ pub(crate) async fn list_permission_roots_page<C: PermissionCache>(
                     FROM matched
                     UNION ALL
                     SELECT p.code, p.parent_code
-                    FROM iam_permissions p
+                    FROM flare_iam_permissions p
                     JOIN ancestors a ON a.parent_code = p.code
                 ),
                 root_codes AS (
@@ -124,7 +124,7 @@ pub(crate) async fn list_permission_roots_page<C: PermissionCache>(
                     WHERE parent_code IS NULL OR parent_code = ''
                 )
                 SELECT COUNT(*)::bigint
-                FROM iam_permissions p
+                FROM flare_iam_permissions p
                 WHERE (p.parent_code IS NULL OR p.parent_code = '')
                   AND p.code IN (SELECT root_code FROM root_codes)
                 "#,
@@ -142,7 +142,7 @@ pub(crate) async fn list_permission_roots_page<C: PermissionCache>(
             r#"
                 WITH RECURSIVE matched AS (
                     SELECT code, parent_code
-                    FROM iam_permissions
+                    FROM flare_iam_permissions
                     WHERE ($1::text IS NULL OR resource_type = $1)
                       AND ($2::text IS NULL OR lower(name) LIKE $2)
                       AND ($3::text IS NULL OR lower(code) LIKE $3)
@@ -152,7 +152,7 @@ pub(crate) async fn list_permission_roots_page<C: PermissionCache>(
                     FROM matched
                     UNION ALL
                     SELECT p.code, p.parent_code
-                    FROM iam_permissions p
+                    FROM flare_iam_permissions p
                     JOIN ancestors a ON a.parent_code = p.code
                 ),
                 root_codes AS (
@@ -162,7 +162,7 @@ pub(crate) async fn list_permission_roots_page<C: PermissionCache>(
                 ),
                 paged AS (
                     SELECT p.code
-                    FROM iam_permissions p
+                    FROM flare_iam_permissions p
                     WHERE (p.parent_code IS NULL OR p.parent_code = '')
                       AND p.code IN (SELECT root_code FROM root_codes)
                     ORDER BY p.sort_order ASC, p.code ASC
@@ -171,7 +171,7 @@ pub(crate) async fn list_permission_roots_page<C: PermissionCache>(
                 )
                 SELECT p.code, p.name, p.description, p.resource_type, p.parent_code, p.route_name, p.route_path,
                        p.component_path, p.icon, p.sort_order, p.visible, p.api_method, p.api_path
-                FROM iam_permissions p
+                FROM flare_iam_permissions p
                 JOIN paged x ON x.code = p.code
                 ORDER BY p.sort_order ASC, p.code ASC
                 "#,
@@ -208,12 +208,12 @@ pub(crate) async fn list_permission_children_by_ancestor_codes<C: PermissionCach
             WITH RECURSIVE descendants AS (
                 SELECT p.code, p.name, p.description, p.resource_type, p.parent_code, p.route_name, p.route_path,
                        p.component_path, p.icon, p.sort_order, p.visible, p.api_method, p.api_path
-                FROM iam_permissions p
+                FROM flare_iam_permissions p
                 WHERE p.parent_code = ANY($1::text[])
                 UNION ALL
                 SELECT c.code, c.name, c.description, c.resource_type, c.parent_code, c.route_name, c.route_path,
                        c.component_path, c.icon, c.sort_order, c.visible, c.api_method, c.api_path
-                FROM iam_permissions c
+                FROM flare_iam_permissions c
                 JOIN descendants d ON c.parent_code = d.code
             )
             SELECT code, name, description, resource_type, parent_code, route_name, route_path,
@@ -299,7 +299,7 @@ pub(crate) async fn upsert_permission<C: PermissionCache>(
         .map_err(|e| IamCoreError::ExternalService(format!("begin tx failed: {e}")))?;
     let row = sqlx::query(
         r#"
-            INSERT INTO iam_permissions (
+            INSERT INTO flare_iam_permissions (
                 code, name, description, resource_type, parent_code, route_name, route_path,
                 component_path, icon, sort_order, visible, api_method, api_path
             )
@@ -344,7 +344,7 @@ pub(crate) async fn upsert_permission<C: PermissionCache>(
 
     if !api_resources.is_empty() {
         sqlx::query(
-            "DELETE FROM iam_http_route_policies WHERE permission_id = $1 AND bypass = FALSE",
+            "DELETE FROM flare_iam_http_route_policies WHERE permission_id = $1 AND bypass = FALSE",
         )
         .bind(&permission_row_id)
         .execute(&mut *tx)
@@ -368,7 +368,7 @@ pub(crate) async fn upsert_permission<C: PermissionCache>(
             }
             let inserted = sqlx::query(
                 r#"
-                    INSERT INTO iam_http_route_policies (method, path_pattern, permission_id, obj, act, bypass, priority)
+                    INSERT INTO flare_iam_http_route_policies (method, path_pattern, permission_id, obj, act, bypass, priority)
                     VALUES ($1, $2, $3, NULL, NULL, FALSE, $4)
                     ON CONFLICT (method, path_pattern) DO UPDATE
                     SET permission_id = EXCLUDED.permission_id,
@@ -397,7 +397,7 @@ pub(crate) async fn upsert_permission<C: PermissionCache>(
         let rr = sqlx::query(
             r#"
                 SELECT method, path_pattern, priority
-                FROM iam_http_route_policies
+                FROM flare_iam_http_route_policies
                 WHERE bypass = FALSE AND permission_id = $1
                 ORDER BY priority DESC, method ASC, path_pattern ASC
                 "#,
@@ -452,7 +452,7 @@ pub(crate) async fn delete_permission<C: PermissionCache>(
         .map_err(|e| IamCoreError::ExternalService(format!("begin tx failed: {e}")))?;
     if let Some((obj, act)) = helpers::permission_code_to_obj_act(code) {
         sqlx::query(
-            "DELETE FROM iam_http_route_policies WHERE bypass = FALSE AND permission_id IS NULL AND obj = $1 AND act = $2",
+            "DELETE FROM flare_iam_http_route_policies WHERE bypass = FALSE AND permission_id IS NULL AND obj = $1 AND act = $2",
         )
         .bind(obj)
         .bind(act)
@@ -460,7 +460,7 @@ pub(crate) async fn delete_permission<C: PermissionCache>(
         .await
         .map_err(|e| IamCoreError::ExternalService(format!("delete permission resources failed: {e}")))?;
     }
-    sqlx::query("DELETE FROM iam_permissions WHERE code = $1")
+    sqlx::query("DELETE FROM flare_iam_permissions WHERE code = $1")
         .bind(code)
         .execute(&mut *tx)
         .await
@@ -480,8 +480,8 @@ pub(crate) async fn list_tenant_pool_permissions<C: PermissionCache>(
         r#"
             SELECT p.code, p.name, p.description, p.resource_type, p.parent_code, p.route_name, p.route_path,
                    p.component_path, p.icon, p.sort_order, p.visible, p.api_method, p.api_path
-            FROM iam_permissions p
-            INNER JOIN iam_tenant_permissions tp ON tp.permission_id = p.id AND tp.tenant_id = $1
+            FROM flare_iam_permissions p
+            INNER JOIN flare_iam_tenant_permissions tp ON tp.permission_id = p.id AND tp.tenant_id = $1
             ORDER BY p.sort_order ASC, p.code ASC
             "#,
     )
@@ -517,8 +517,8 @@ pub(crate) async fn list_tenant_pool_permission_roots_page<C: PermissionCache>(
         let total: i64 = sqlx::query_scalar(
             r#"
                 SELECT COUNT(*)::bigint
-                FROM iam_permissions p
-                INNER JOIN iam_tenant_permissions tp ON tp.permission_id = p.id AND tp.tenant_id = $1
+                FROM flare_iam_permissions p
+                INNER JOIN flare_iam_tenant_permissions tp ON tp.permission_id = p.id AND tp.tenant_id = $1
                 WHERE p.parent_code IS NULL OR p.parent_code = ''
                 "#,
         )
@@ -533,8 +533,8 @@ pub(crate) async fn list_tenant_pool_permission_roots_page<C: PermissionCache>(
             r#"
                 SELECT p.code, p.name, p.description, p.resource_type, p.parent_code, p.route_name, p.route_path,
                        p.component_path, p.icon, p.sort_order, p.visible, p.api_method, p.api_path
-                FROM iam_permissions p
-                INNER JOIN iam_tenant_permissions tp ON tp.permission_id = p.id AND tp.tenant_id = $1
+                FROM flare_iam_permissions p
+                INNER JOIN flare_iam_tenant_permissions tp ON tp.permission_id = p.id AND tp.tenant_id = $1
                 WHERE p.parent_code IS NULL OR p.parent_code = ''
                 ORDER BY p.sort_order ASC, p.code ASC
                 OFFSET $2
@@ -555,8 +555,8 @@ pub(crate) async fn list_tenant_pool_permission_roots_page<C: PermissionCache>(
             r#"
                 WITH RECURSIVE matched AS (
                     SELECT p.code, p.parent_code
-                    FROM iam_permissions p
-                    INNER JOIN iam_tenant_permissions tp ON tp.permission_id = p.id AND tp.tenant_id = $1
+                    FROM flare_iam_permissions p
+                    INNER JOIN flare_iam_tenant_permissions tp ON tp.permission_id = p.id AND tp.tenant_id = $1
                     WHERE ($2::text IS NULL OR p.resource_type = $2)
                       AND ($3::text IS NULL
                            OR lower(p.name) LIKE $3
@@ -567,8 +567,8 @@ pub(crate) async fn list_tenant_pool_permission_roots_page<C: PermissionCache>(
                     SELECT code, parent_code FROM matched
                     UNION ALL
                     SELECT p.code, p.parent_code
-                    FROM iam_permissions p
-                    INNER JOIN iam_tenant_permissions tp ON tp.permission_id = p.id AND tp.tenant_id = $1
+                    FROM flare_iam_permissions p
+                    INNER JOIN flare_iam_tenant_permissions tp ON tp.permission_id = p.id AND tp.tenant_id = $1
                     JOIN ancestors a ON a.parent_code = p.code
                 ),
                 root_codes AS (
@@ -577,8 +577,8 @@ pub(crate) async fn list_tenant_pool_permission_roots_page<C: PermissionCache>(
                     WHERE parent_code IS NULL OR parent_code = ''
                 )
                 SELECT COUNT(*)::bigint
-                FROM iam_permissions p
-                INNER JOIN iam_tenant_permissions tp ON tp.permission_id = p.id AND tp.tenant_id = $1
+                FROM flare_iam_permissions p
+                INNER JOIN flare_iam_tenant_permissions tp ON tp.permission_id = p.id AND tp.tenant_id = $1
                 WHERE (p.parent_code IS NULL OR p.parent_code = '')
                   AND p.code IN (SELECT root_code FROM root_codes)
                 "#,
@@ -596,8 +596,8 @@ pub(crate) async fn list_tenant_pool_permission_roots_page<C: PermissionCache>(
             r#"
                 WITH RECURSIVE matched AS (
                     SELECT p.code, p.parent_code
-                    FROM iam_permissions p
-                    INNER JOIN iam_tenant_permissions tp ON tp.permission_id = p.id AND tp.tenant_id = $1
+                    FROM flare_iam_permissions p
+                    INNER JOIN flare_iam_tenant_permissions tp ON tp.permission_id = p.id AND tp.tenant_id = $1
                     WHERE ($2::text IS NULL OR p.resource_type = $2)
                       AND ($3::text IS NULL
                            OR lower(p.name) LIKE $3
@@ -608,8 +608,8 @@ pub(crate) async fn list_tenant_pool_permission_roots_page<C: PermissionCache>(
                     SELECT code, parent_code FROM matched
                     UNION ALL
                     SELECT p.code, p.parent_code
-                    FROM iam_permissions p
-                    INNER JOIN iam_tenant_permissions tp ON tp.permission_id = p.id AND tp.tenant_id = $1
+                    FROM flare_iam_permissions p
+                    INNER JOIN flare_iam_tenant_permissions tp ON tp.permission_id = p.id AND tp.tenant_id = $1
                     JOIN ancestors a ON a.parent_code = p.code
                 ),
                 root_codes AS (
@@ -619,8 +619,8 @@ pub(crate) async fn list_tenant_pool_permission_roots_page<C: PermissionCache>(
                 ),
                 paged AS (
                     SELECT p.code
-                    FROM iam_permissions p
-                    INNER JOIN iam_tenant_permissions tp ON tp.permission_id = p.id AND tp.tenant_id = $1
+                    FROM flare_iam_permissions p
+                    INNER JOIN flare_iam_tenant_permissions tp ON tp.permission_id = p.id AND tp.tenant_id = $1
                     WHERE (p.parent_code IS NULL OR p.parent_code = '')
                       AND p.code IN (SELECT root_code FROM root_codes)
                     ORDER BY p.sort_order ASC, p.code ASC
@@ -629,7 +629,7 @@ pub(crate) async fn list_tenant_pool_permission_roots_page<C: PermissionCache>(
                 )
                 SELECT p.code, p.name, p.description, p.resource_type, p.parent_code, p.route_name, p.route_path,
                        p.component_path, p.icon, p.sort_order, p.visible, p.api_method, p.api_path
-                FROM iam_permissions p
+                FROM flare_iam_permissions p
                 JOIN paged x ON x.code = p.code
                 ORDER BY p.sort_order ASC, p.code ASC
                 "#,
@@ -669,14 +669,14 @@ pub(crate) async fn list_tenant_pool_permission_children_by_ancestor_codes<C: Pe
             WITH RECURSIVE descendants AS (
                 SELECT p.code, p.name, p.description, p.resource_type, p.parent_code, p.route_name, p.route_path,
                        p.component_path, p.icon, p.sort_order, p.visible, p.api_method, p.api_path
-                FROM iam_permissions p
-                INNER JOIN iam_tenant_permissions tp ON tp.permission_id = p.id AND tp.tenant_id = $2
+                FROM flare_iam_permissions p
+                INNER JOIN flare_iam_tenant_permissions tp ON tp.permission_id = p.id AND tp.tenant_id = $2
                 WHERE p.parent_code = ANY($1::text[])
                 UNION ALL
                 SELECT c.code, c.name, c.description, c.resource_type, c.parent_code, c.route_name, c.route_path,
                        c.component_path, c.icon, c.sort_order, c.visible, c.api_method, c.api_path
-                FROM iam_permissions c
-                INNER JOIN iam_tenant_permissions tp2 ON tp2.permission_id = c.id AND tp2.tenant_id = $2
+                FROM flare_iam_permissions c
+                INNER JOIN flare_iam_tenant_permissions tp2 ON tp2.permission_id = c.id AND tp2.tenant_id = $2
                 JOIN descendants d ON c.parent_code = d.code
             )
             SELECT code, name, description, resource_type, parent_code, route_name, route_path,
