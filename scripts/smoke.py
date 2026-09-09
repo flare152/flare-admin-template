@@ -102,6 +102,8 @@ try:
         definition=json.loads(definition_file.read_text());spec=definition["definition"]
         resource=spec["resource"];endpoint=base+"/system/"+resource
         body={"code":"generated_test","name":"Generated record",**{f["name"]:{"string":"测试内容","integer":7,"boolean":True}[f["type"]] for f in spec["fields"]}}
+        if spec["name"] == "asset":
+            call("POST",endpoint,{**body,"quantity":-1},admin,status=400)
         call("GET",endpoint,status=401)
         call("GET",endpoint,token=without_grants,status=403)
         call("POST",endpoint,body,without_grants,status=403)

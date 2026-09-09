@@ -93,8 +93,8 @@ Docker 需配置 .env 中 POSTGRES_PASSWORD、JWT_SECRET、BOOTSTRAP_PASSWORD；
 从 JSON 定义生成租户 CRUD、DDD/CQRS crate、迁移、权限、类型化 API 与 Vue 页面：
 
 ```sh
-cargo run -p flare-codegen -- --spec examples/modules/asset.json
-cargo run -p flare-codegen -- --spec examples/modules/asset.json --write
+cargo run -p flare-codegen -- --spec examples/modules/article.json
+cargo run -p flare-codegen -- --spec examples/modules/article.json --write
 cargo check
 make fmt
 make check
@@ -106,3 +106,5 @@ make test
 - [代码生成使用说明](docs/code-generation.md)
 - [开发规范与质量门禁](docs/coding-standard.md)
 - `make test-codegen` 验证生成后的真实项目，而不只检查模板文本。
+
+完整示例：[资产管理](docs/asset-example.md)，包含生成源、独立业务 crate、业务校验与手动验收步骤。

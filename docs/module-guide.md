@@ -4,7 +4,7 @@
 
 ## 使用代码生成器
 
-标准租户 CRUD 可先运行 `cargo run -p flare-codegen -- --spec examples/modules/asset.json` 预览，再加 `--write` 生成完整前后端。详细字段、授权、版本控制与验收见 [代码生成](code-generation.md)。
+标准租户 CRUD 可先运行 `cargo run -p flare-codegen -- --spec examples/modules/article.json` 预览，再加 `--write` 生成完整前后端。详细字段、授权、版本控制与验收见 [代码生成](code-generation.md)。
 
 ## 创建后端模块
 

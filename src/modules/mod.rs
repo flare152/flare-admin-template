@@ -1,3 +1,4 @@
+pub mod asset;
 pub mod dictionary;
 pub mod files;
 pub mod jobs;
@@ -10,6 +11,7 @@ use axum::{
 };
 pub fn router() -> Router<AppState> {
     Router::new()
+        .merge(asset::router())
         .route(
             "/api/v1/admin/system/dictionary-categories",
             get(dictionary::categories).post(dictionary::create_category),

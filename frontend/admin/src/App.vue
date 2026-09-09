@@ -30,7 +30,7 @@ import {
 import { useUiStore } from '@/stores/ui';
 
 const ui = useUiStore();
-const { isDark, accentPreset } = storeToRefs(ui);
+const { isDark } = storeToRefs(ui);
 const theme = computed(() => (isDark.value ? darkTheme : null));
 
 watch(
@@ -43,20 +43,12 @@ watch(
   { immediate: true },
 );
 
-/** Naive 浅色 common 默认绿（见 naive-ui `_styles/common/light`） */
-const GREEN_COMMON = {
+/** Flare 品牌色；主题开关只改变明暗。 */
+const BRAND_COMMON = {
   primaryColor: '#315de5',
   primaryColorHover: '#4b7cff',
   primaryColorPressed: '#244abf',
   primaryColorSuppl: '#4b7cff',
-} as const;
-
-/** 品牌蓝（与原先管理端一致） */
-const BLUE_COMMON = {
-  primaryColor: '#2563eb',
-  primaryColorHover: '#1d4ed8',
-  primaryColorPressed: '#1e3a8a',
-  primaryColorSuppl: '#6366f1',
 } as const;
 
 const themeOverrides = computed<GlobalThemeOverrides>(() => ({
@@ -73,9 +65,7 @@ const themeOverrides = computed<GlobalThemeOverrides>(() => ({
         inputColor: '#101927',
         actionColor: '#1e2e45',
       }
-    : accentPreset.value === 'blue'
-      ? { ...BLUE_COMMON }
-      : { ...GREEN_COMMON },
+    : { ...BRAND_COMMON },
 }));
 </script>
 

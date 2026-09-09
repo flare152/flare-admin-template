@@ -8,6 +8,7 @@ default-run = "admin-api"
 [workspace]
 default-members = ["."]
 members = [
+    "crates/flare-asset",
     "crates/flare-codegen",
     ".",
     "crates/flare-settings",
@@ -47,6 +48,7 @@ iam-rbac-sqlx = { path = "crates/iam-rbac-sqlx" }
 iam-rbac-axum = { path = "crates/iam-rbac-axum" }
 
 [dependencies]
+flare-asset = { path = "crates/flare-asset" }
 flare-settings={path="crates/flare-settings"}
 anyhow.workspace = true
 async-trait.workspace = true

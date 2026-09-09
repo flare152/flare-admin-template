@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Build and exercise generated output in a disposable checkout and database."""
+import json
 import pathlib
 import subprocess
 import tempfile
@@ -22,7 +23,10 @@ def main():
             raise SystemExit('Run npm ci in frontend/admin before the generated-module check')
         (project / 'frontend/admin/node_modules').symlink_to(dependencies, target_is_directory=True)
         (project / 'target').symlink_to(ROOT / 'target', target_is_directory=True)
-        run(['cargo', 'run', '--offline', '-p', 'flare-codegen', '--', '--spec', 'examples/modules/asset.json', '--write', '--grant-admin'], project)
+        probe = json.loads((project / 'examples/modules/asset.json').read_text())
+        probe.update(name='codegen-probe', resource='codegen-probes', title='生成验收')
+        (project / 'probe-module.json').write_text(json.dumps(probe))
+        run(['cargo', 'run', '--offline', '-p', 'flare-codegen', '--', '--spec', 'probe-module.json', '--write', '--grant-admin'], project)
         # Also exercise a module without custom widgets and with default-deny grants.
         (project / 'empty-module.json').write_text('{"name":"category","resource":"categories","title":"分类","fields":[]}')
         run(['cargo', 'run', '--offline', '-p', 'flare-codegen', '--', '--spec', 'empty-module.json', '--write'], project)

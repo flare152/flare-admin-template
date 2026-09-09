@@ -1,8 +1,8 @@
 .PHONY: help setup dev web check test fmt generate generate-write test-codegen
 help:
 	@echo "setup / dev / web: local application"
-	@echo "generate SPEC=examples/modules/asset.json: preview a module"
-	@echo "generate-write SPEC=examples/modules/asset.json: generate (no role grants)"
+	@echo "generate SPEC=examples/modules/article.json: preview a module"
+	@echo "generate-write SPEC=examples/modules/article.json: generate (no role grants)"
 	@echo "fmt / check / test / test-codegen: quality gates"
 
 fmt:

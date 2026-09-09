@@ -1,0 +1,55 @@
+{
+  "definition": {
+    "fields": [
+      {
+        "label": "存放位置",
+        "max_length": 128,
+        "name": "location",
+        "type": "string"
+      },
+      {
+        "label": "保管人",
+        "max_length": 64,
+        "name": "custodian",
+        "type": "string"
+      },
+      {
+        "label": "备注",
+        "max_length": 500,
+        "name": "description",
+        "type": "string"
+      },
+      {
+        "label": "数量",
+        "max_length": null,
+        "name": "quantity",
+        "type": "integer"
+      },
+      {
+        "label": "启用",
+        "max_length": null,
+        "name": "is_active",
+        "type": "boolean"
+      }
+    ],
+    "name": "asset",
+    "resource": "assets",
+    "title": "资产管理"
+  },
+  "files": [
+    "crates/flare-asset/Cargo.toml",
+    "crates/flare-asset/src/application/commands.rs",
+    "crates/flare-asset/src/application/mod.rs",
+    "crates/flare-asset/src/application/queries.rs",
+    "crates/flare-asset/src/domain.rs",
+    "crates/flare-asset/src/infrastructure.rs",
+    "crates/flare-asset/src/lib.rs",
+    "frontend/admin/src/api/asset.ts",
+    "frontend/admin/src/views/AssetView.vue",
+    "migrations/0009_asset.sql",
+    "src/modules/asset.rs"
+  ],
+  "generator_version": 1,
+  "grant_admin": true,
+  "migration": "migrations/0009_asset.sql"
+}

@@ -564,6 +564,7 @@ dependencies = [
  "async-trait",
  "axum",
  "dotenvy",
+ "flare-asset",
  "flare-audit",
  "flare-dictionary",
  "flare-files",
@@ -585,6 +586,17 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "uuid",
+]
+
+[[package]]
+name = "flare-asset"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "flare-kernel",
+ "flare-persistence",
+ "serde",
+ "sqlx",
 ]
 
 [[package]]

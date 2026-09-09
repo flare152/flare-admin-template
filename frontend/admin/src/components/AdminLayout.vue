@@ -4,6 +4,7 @@ import { useRoute, useRouter, RouterLink } from 'vue-router';
 import { NIcon, useMessage, type MenuOption } from 'naive-ui';
 import {
   GridOutline,
+  CubeOutline,
   SettingsOutline,
   PeopleOutline,
   ShieldCheckmarkOutline,
@@ -38,6 +39,8 @@ const menuIcons: Record<string, typeof GridOutline> = {
   'rbac-permissions': KeyOutline,
   'rbac-tenants': BusinessOutline,
   'admin:system': SettingsOutline,
+  'admin:examples': CubeOutline,
+  assets: CubeOutline,
   'admin:rbac': ShieldCheckmarkOutline,
   settings: SettingsOutline,
   dictionaries: BookOutline,

@@ -9,8 +9,8 @@
 在 Flare 模板项目根目录：
 
 ```sh
-cargo run -p flare-codegen -- --spec examples/modules/asset.json
-cargo run -p flare-codegen -- --spec examples/modules/asset.json --write
+cargo run -p flare-codegen -- --spec examples/modules/article.json
+cargo run -p flare-codegen -- --spec examples/modules/article.json --write
 ```
 
 独立安装到本机后，可对兼容的 Flare 项目使用：

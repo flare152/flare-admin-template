@@ -45,8 +45,8 @@
           <slot name="actions-extra" />
         </div>
       </div>
-      <div ref="bodyRef" class="list-page__table-body">
-        <n-spin :show="loading"><slot name="table" :max-height="tableMaxHeight" /></n-spin>
+      <div class="list-page__table-body">
+        <n-spin :show="loading"><slot name="table" /></n-spin>
       </div>
       <footer v-if="hasSlot('pagination')" class="list-page__pagination" aria-label="分页">
         <slot name="pagination" />
@@ -55,22 +55,17 @@
   </div>
 </template>
 <script setup lang="ts">
-import { Comment, Fragment, Text, onMounted, onUnmounted, ref, useSlots, type VNode } from 'vue';
-import type { RouteLocationRaw } from 'vue-router';
+import { Comment, Fragment, Text, ref, useSlots, type VNode } from 'vue';
 import { NButton, NAlert, NIcon, NSpin } from 'naive-ui';
 import { ChevronDownOutline, ChevronUpOutline } from '@vicons/ionicons5';
-export type ListPageBreadcrumb = { label: string; to?: RouteLocationRaw };
 const props = withDefaults(
   defineProps<{
-    /** Navigation belongs to AdminLayout; retained for source compatibility. */
-    breadcrumbs?: ListPageBreadcrumb[];
     loading?: boolean;
     error?: string;
     searchExpandable?: boolean;
     defaultSearchExpanded?: boolean;
     searchLabel?: string;
     resetLabel?: string;
-    tableMinHeight?: number;
   }>(),
   {
     loading: false,
@@ -83,8 +78,6 @@ const props = withDefaults(
 );
 const emit = defineEmits<{ search: []; reset: [] }>();
 const slots = useSlots(),
-  bodyRef = ref<HTMLElement | null>(null),
-  tableMaxHeight = ref(0),
   searchExpanded = ref(props.defaultSearchExpanded);
 // Called during render so v-if permissions remain reactive. Empty fragments/comments do not create an action bar.
 function visible(nodes: VNode[]): boolean {
@@ -99,19 +92,6 @@ function visible(nodes: VNode[]): boolean {
 function hasSlot(name: string) {
   return visible(slots[name]?.() ?? []);
 }
-let observer: ResizeObserver | undefined;
-onMounted(() => {
-  observer = new ResizeObserver(() => {
-    const body = bodyRef.value;
-    if (body)
-      tableMaxHeight.value = Math.max(
-        0,
-        body.clientHeight - (body.querySelector('thead')?.getBoundingClientRect().height ?? 48),
-      );
-  });
-  if (bodyRef.value) observer.observe(bodyRef.value);
-});
-onUnmounted(() => observer?.disconnect());
 </script>
 <style scoped>
 .list-page {

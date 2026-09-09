@@ -4,16 +4,15 @@
 
 ## 三步开始
 
-复制 `examples/modules/asset.json`，修改名称、路由资源、页面标题与字段：
+模板已内置完整的 [资产管理示例](asset-example.md)，`asset.json` 是其生成源，不可再次覆盖生成。新增模块可复制尚未生成的 `examples/modules/article.json`，修改名称、资源与字段；示例：
 
 ```json
 {
-  "name": "asset",
-  "resource": "assets",
-  "title": "资产管理",
+  "name": "article",
+  "resource": "articles",
+  "title": "内容管理",
   "fields": [
-    {"name": "description", "label": "说明", "type": "string", "max_length": 500},
-    {"name": "quantity", "label": "数量", "type": "integer"},
+    {"name": "content", "label": "正文", "type": "string", "max_length": 2000},
     {"name": "is_active", "label": "启用", "type": "boolean"}
   ]
 }
@@ -22,8 +21,8 @@
 先预览，确认文件清单后写入：
 
 ```sh
-cargo run -p flare-codegen -- --spec examples/modules/asset.json
-cargo run -p flare-codegen -- --spec examples/modules/asset.json --write
+cargo run -p flare-codegen -- --spec examples/modules/article.json
+cargo run -p flare-codegen -- --spec examples/modules/article.json --write
 cargo check
 make fmt
 make check
@@ -35,6 +34,8 @@ make test
 也可使用 `make generate SPEC=...` 与 `make generate-write SPEC=...`。目标项目可通过 `--root /absolute/path/to/project` 指定。
 
 ## 生成内容
+
+以下以已经落地的资产模块说明产物：
 
 | 产物 | 约定 |
 | --- | --- |

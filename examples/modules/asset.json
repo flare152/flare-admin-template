@@ -4,8 +4,20 @@
   "title": "资产管理",
   "fields": [
     {
+      "name": "location",
+      "label": "存放位置",
+      "type": "string",
+      "max_length": 128
+    },
+    {
+      "name": "custodian",
+      "label": "保管人",
+      "type": "string",
+      "max_length": 64
+    },
+    {
       "name": "description",
-      "label": "说明",
+      "label": "备注",
       "type": "string",
       "max_length": 500
     },
