@@ -25,6 +25,8 @@ pub struct Input {
     pub name_i18n: Translations,
     #[serde(default)]
     pub description: String,
+    #[serde(default)]
+    pub description_i18n: Translations,
     #[serde(default = "yes")]
     pub is_active: bool,
     #[serde(default)]
@@ -37,6 +39,7 @@ fn validate(b: &Input) -> Result<(), Error> {
     required(&b.code, "字典编码", 64)?;
     required(&b.name, "字典名称", 128)?;
     validate_translations(&b.name_i18n, 128)?;
+    validate_translations(&b.description_i18n, 1000)?;
     if !b
         .code
         .bytes()
@@ -81,6 +84,7 @@ mod tests {
             name: "状态".into(),
             name_i18n: Default::default(),
             description: String::new(),
+            description_i18n: Default::default(),
             is_active: true,
             items: vec![
                 Item {

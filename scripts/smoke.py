@@ -52,7 +52,7 @@ try:
     assert failure["message"]=="Incorrect account or password."
     call("GET",base+"/system/dictionaries",status=401)
     assert call("GET",base+"/system/dictionaries?page=1&page_size=20&keyword=&uncategorized=false",token=admin)["total"]==1
-    dictionary={"code":"order_status","name":"订单状态","name_i18n":{"en-US":"Order status"},"description":"smoke","is_active":True,"items":[{"label":"待处理","label_i18n":{"en-US":"Pending"},"value":"pending","sort_order":0,"is_active":True}]}
+    dictionary={"code":"order_status","name":"订单状态","name_i18n":{"en-US":"Order status"},"description":"订单处理流程","description_i18n":{"en-US":"Order processing workflow","ja-JP":"注文処理"},"is_active":True,"items":[{"label":"待处理","label_i18n":{"en-US":"Pending"},"value":"pending","sort_order":0,"is_active":True}]}
     d=call("POST",base+"/system/dictionaries",dictionary,admin)
     call("POST",base+"/system/dictionaries",dictionary,admin,status=409)
     got=call("GET",base+"/system/dictionaries/by-code/order_status",token=admin)
@@ -70,7 +70,7 @@ try:
     # Category CRUD, tenant boundaries, safe deletion, and business selector contract.
     category_path=base+"/system/dictionary-categories"
     option_path=base+"/system/dictionary-options/order_status"
-    group={"code":"orders","name":"订单业务","sort_order":2}
+    group={"code":"orders","name":"订单业务","name_i18n":{"en-US":"Orders"},"sort_order":2}
     cid=call("POST",category_path,group,admin)
     call("POST",category_path,group,admin,status=409)
     call("POST",category_path,{**group,"code":"bad/code"},admin,status=400)
@@ -96,6 +96,29 @@ try:
     assert call("GET",option_path,token=without_grants,headers={"Accept-Language":"en-GB"})[0]["label"]=="Pending"
     assert call("GET",option_path,token=without_grants,headers={"Accept-Language":"fr"})[0]["label"]=="待处理"
     assert got["name_i18n"]["en-US"]=="Order status"
+    assert got["description_i18n"]==dictionary["description_i18n"]
+    assert call("GET",category_path,token=admin)[0]["name_i18n"]==group["name_i18n"]
+    translated_search=base+"/system/dictionaries?keyword="+quote("Order status")
+    found=call("GET",translated_search,token=admin)
+    assert found["total"]==1 and found["items"][0]["id"]==d["id"]
+    assert call("GET",translated_search+"&category_id="+cid,token=admin)["total"]==1
+    assert call("GET",translated_search+"&uncategorized=true",token=admin)["total"]==0
+    assert call("GET",translated_search,token=other)["total"]==0
+    for translations in [{"en-US":"x","en-us":"y"},{"en-US":"x"*1001}]:
+        failure=call("PUT",base+"/system/dictionaries/"+d["id"],{**dictionary,"description_i18n":translations},admin,status=400,envelope=True)
+        assert failure["error"]["business_code"]=="error.localization.invalid"
+    other_dict={**dictionary,"category_id":None,"items":[{"label":"另一个租户","label_i18n":{"en-US":"Tenant B pending"},"value":"pending"}]}
+    other_saved=call("POST",base+"/system/dictionaries",other_dict,other)
+    assert call("GET",option_path,token=other,headers={"Accept-Language":"en-US"})[0]["label"]=="Tenant B pending"
+    assert call("GET",option_path,token=admin,headers={"Accept-Language":"en-US"})[0]["label"]=="Pending"
+    call("DELETE",base+"/system/dictionaries/"+other_saved["id"],token=other)
+    fallback_dict={**dictionary,"items":[{**dictionary["items"][0],"label_i18n":{"en":"Awaiting review"}}]}
+    call("PUT",base+"/system/dictionaries/"+d["id"],fallback_dict,admin)
+    option=call("GET",option_path,token=without_grants,headers={"Accept-Language":"en-US"})[0]
+    assert option["label"]=="Awaiting review" and option["value"]=="pending"
+    call("PUT",base+"/system/dictionaries/"+d["id"],dictionary,admin)
+    assert call("GET",base+"/system/dictionaries/"+d["id"],token=admin)["description_i18n"]==dictionary["description_i18n"]
+
     invalid_translation={**dictionary,"name_i18n":{"en-US":""}}
     failure=call("POST",base+"/system/dictionaries",invalid_translation,admin,status=400,headers={"Accept-Language":"en-US"},envelope=True)
     assert failure["error"]["message_key"]=="error.localization.invalid"

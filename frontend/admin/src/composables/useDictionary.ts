@@ -1,9 +1,11 @@
-import { t, locale } from '@/i18n';
+import { locale, type Translations } from '@/i18n';
+import { errorMessage } from '@/api/errors';
 import { ref, watch, toValue, onScopeDispose, type MaybeRefOrGetter } from 'vue';
 import { systemGet } from '@/api/system';
 import { useAuthStore } from '@/stores/auth';
 export interface DictionaryOption {
   label: string;
+  label_i18n?: Translations;
   value: string;
 }
 /** Per-instance state: no dictionary data is shared across sessions or tenants. */
@@ -27,8 +29,7 @@ export function useDictionary(code: MaybeRefOrGetter<string>) {
       );
       if (current === sequence) options.value = rows;
     } catch (e) {
-      if (current === sequence)
-        error.value = e instanceof Error ? e.message : t('请求失败，请重试');
+      if (current === sequence) error.value = errorMessage(e);
     } finally {
       if (current === sequence) loading.value = false;
     }

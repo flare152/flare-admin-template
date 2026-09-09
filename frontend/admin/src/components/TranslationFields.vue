@@ -3,8 +3,14 @@ import { computed } from 'vue';
 import { NCollapse, NCollapseItem, NFormItem, NInput } from 'naive-ui';
 import { languages, t, type Translations } from '@/i18n';
 const props = withDefaults(
-  defineProps<{ value?: Translations | null; maxLength?: number; disabled?: boolean }>(),
-  { maxLength: 128, disabled: false },
+  defineProps<{
+    value?: Translations | null;
+    maxLength?: number;
+    disabled?: boolean;
+    label?: string;
+    multiline?: boolean;
+  }>(),
+  { maxLength: 128, disabled: false, multiline: false },
 );
 const emit = defineEmits<{ 'update:value': [value: Translations] }>();
 const locales = computed(() => [
@@ -19,7 +25,7 @@ function update(locale: string, value: string) {
 </script>
 <template>
   <n-collapse class="translation-fields">
-    <n-collapse-item :title="t('i18n.translations')" name="translations">
+    <n-collapse-item :title="label || t('i18n.translations')" name="translations">
       <n-form-item
         v-for="language in locales"
         :key="language"
@@ -30,7 +36,9 @@ function update(locale: string, value: string) {
           :value="value?.[language] || ''"
           :maxlength="maxLength"
           :disabled="disabled"
-          :aria-label="language"
+          :aria-label="label ? label + ' · ' + language : language"
+          :type="multiline ? 'textarea' : 'text'"
+          :autosize="multiline ? { minRows: 2, maxRows: 4 } : undefined"
           :placeholder="t('i18n.defaultFallback')"
           @update:value="update(language, $event)"
         />

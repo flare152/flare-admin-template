@@ -746,5 +746,9 @@
   "i18n.inheritedValue": "继承默认（{value}）",
   "error.validation.length": "{field}长度须在 {min} 到 {max} 个字符之间",
   "error.validation.code": "编码仅支持字母、数字、下划线和短横线",
-  "error.network.timeout": "请求超时，请稍后重试"
+  "error.network.timeout": "请求超时，请稍后重试",
+  "dictionary.nameTranslations": "字典名称翻译",
+  "dictionary.optionTranslations": "选项标签翻译",
+  "dictionary.categoryTranslations": "分类名称翻译",
+  "dictionary.descriptionTranslations": "字典说明翻译"
 }

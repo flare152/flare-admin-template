@@ -1,9 +1,12 @@
-use crate::{Error, Result};
+use crate::{Result, fault::Fault};
 use std::collections::BTreeMap;
 pub type Translations = BTreeMap<String, String>;
 
 pub fn validate_translations(values: &Translations, max: usize) -> Result<()> {
-    if values.len() > 20
+    let unique_locales: std::collections::HashSet<_> =
+        values.keys().map(|key| key.to_ascii_lowercase()).collect();
+    if unique_locales.len() != values.len()
+        || values.len() > 20
         || values.iter().any(|(locale, text)| {
             locale.len() > 35
                 || locale.len() < 2
@@ -14,9 +17,7 @@ pub fn validate_translations(values: &Translations, max: usize) -> Result<()> {
                 || text.chars().count() > max
         })
     {
-        return Err(Error::bad(
-            "多语言配置无效：最多 20 种语言，语言代码和文本长度须合法",
-        ));
+        return Err(Fault::validation("error.localization.invalid").into());
     }
     Ok(())
 }
@@ -47,5 +48,20 @@ mod tests {
             validate_translations(&BTreeMap::from([("en/US".into(), "x".into())]), 128).is_err()
         );
         assert!(validate_translations(&BTreeMap::from([("en".into(), "".into())]), 128).is_err());
+        assert!(
+            validate_translations(
+                &BTreeMap::from([("en-US".into(), "A".into()), ("en-us".into(), "B".into())]),
+                128
+            )
+            .is_err()
+        );
+        assert_eq!(
+            translated(
+                &BTreeMap::from([("en".into(), "Base".into())]),
+                "en-US",
+                "默认"
+            ),
+            "Base"
+        );
     }
 }

@@ -49,6 +49,7 @@ const blank = () => ({
   name_i18n: {} as Record<string, string> | undefined,
   category_id: null as string | null,
   description: '',
+  description_i18n: {} as Record<string, string> | undefined,
   is_active: true,
   items: [] as Dictionary['items'],
 });
@@ -148,7 +149,7 @@ async function save() {
 function remove(row: Dictionary) {
   dialog.warning({
     title: t('删除字典'),
-    content: t('删除“') + row.name + t('”及其全部字典项？'),
+    content: t('删除“') + localizedText(row.name, row.name_i18n) + t('”及其全部字典项？'),
     positiveText: t('删除'),
     negativeText: t('取消'),
     onPositiveClick: async () => {
@@ -198,7 +199,10 @@ async function saveCategory() {
 function deleteCategory(row: DictionaryCategory) {
   dialog.warning({
     title: t('删除分类'),
-    content: t('删除“') + row.name + t('”？有字典的分类需先将字典移到其他分类。'),
+    content:
+      t('删除“') +
+      localizedText(row.name, row.name_i18n) +
+      t('”？有字典的分类需先将字典移到其他分类。'),
     positiveText: t('删除'),
     negativeText: t('取消'),
     onPositiveClick: async () => {
@@ -412,6 +416,12 @@ onMounted(load);
     style="width: min(440px, 94vw)"
   >
     <template v-if="preview">
+      <p
+        v-if="preview.description || Object.keys(preview.description_i18n ?? {}).length"
+        class="preview-description"
+      >
+        {{ localizedText(preview.description, preview.description_i18n) }}
+      </p>
       <p class="preview-description">{{ t('仅预览启用选项，不会修改字典。') }}</p>
       <DictionarySelect
         v-if="preview.is_active"
@@ -441,7 +451,11 @@ onMounted(load);
               :placeholder="t('例如 order_status')"
               maxlength="64" /></n-form-item-gi
         ></n-grid>
-        <TranslationFields v-model:value="form.name_i18n" :disabled="!canEdit || saving" />
+        <TranslationFields
+          v-model:value="form.name_i18n"
+          :label="t('dictionary.nameTranslations')"
+          :disabled="!canEdit || saving"
+        />
         <n-form-item :label="t('所属分类')"
           ><n-select
             v-model:value="form.category_id"
@@ -458,6 +472,13 @@ onMounted(load);
             :autosize="{ minRows: 2, maxRows: 4 }"
             :placeholder="t('说明字典的用途与选项约定')"
         /></n-form-item>
+        <TranslationFields
+          v-model:value="form.description_i18n"
+          :label="t('dictionary.descriptionTranslations')"
+          :max-length="1000"
+          multiline
+          :disabled="!canEdit || saving"
+        />
         <n-form-item :label="t('启用字典')"
           ><n-switch v-model:value="form.is_active"
         /></n-form-item>
@@ -480,7 +501,11 @@ onMounted(load);
                 :placeholder="t('如 待处理')"
                 maxlength="128"
                 :aria-label="t('字典标签')"
-              /><TranslationFields v-model:value="item.label_i18n" :disabled="!canEdit || saving" />
+              /><TranslationFields
+                v-model:value="item.label_i18n"
+                :label="t('dictionary.optionTranslations')"
+                :disabled="!canEdit || saving"
+              />
             </div>
             <n-input
               v-model:value="item.value"
@@ -546,6 +571,7 @@ onMounted(load);
           :placeholder="t('例如 订单与交易')" /></n-form-item
       ><TranslationFields
         v-model:value="categoryForm.name_i18n"
+        :label="t('dictionary.categoryTranslations')"
         :disabled="categorySaving" /><n-form-item :label="t('分类编码')" required
         ><n-input
           v-model:value="categoryForm.code"

@@ -28,6 +28,7 @@ export interface Dictionary {
   code: string;
   name: string;
   description: string;
+  description_i18n?: Record<string, string>;
   is_active: boolean;
   item_count?: number;
   items: DictionaryItem[];

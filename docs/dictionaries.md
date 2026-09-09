@@ -9,11 +9,12 @@
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue';
+import { t } from '@/i18n';
 import DictionarySelect from '@/components/DictionarySelect.vue';
 const status = ref<string | string[] | null>(null);
 </script>
 <template>
-  <DictionarySelect v-model:value="status" dictionary-code="common_status" placeholder="请选择状态" />
+  <DictionarySelect v-model:value="status" dictionary-code="common_status" :placeholder="t('请选择状态')" />
 </template>
 ```
 
@@ -45,3 +46,42 @@ const { options, loading, error, reload, labelOf } = useDictionary('common_statu
 字典和分类的 `name_i18n`、字典项的 `label_i18n` 保存可选翻译对象，例如 `{"en-US":"Common status"}`。默认 name/label 始终保留。保存为完整替换语义，更新时应携带需要保留的翻译；未传对象等同空对象。后台编辑器自动读取、维护翻译。
 
 `DictionarySelect` 和 `useDictionary` 自动响应语言变化，显示本地化标签，存储值保持不变。接口先匹配完整语言标签，再匹配基础语言，缺失时使用默认标签。参见 [国际化](internationalization.md)。
+
+
+## 国际化落地规则
+
+字典内容由租户维护，使用数据库翻译字段，不放入前端静态语言包。编码和值是业务契约，任何语言下都不变。
+
+| 内容 | 默认字段 | 翻译字段 |
+| --- | --- | --- |
+| 分类名称 | name | name_i18n |
+| 字典名称 | name | name_i18n |
+| 字典说明 | description | description_i18n |
+| 选项标签 | label | label_i18n |
+| 编码、选项存储值 | code、value | 不翻译 |
+
+后台进入“系统管理 → 数据字典”，编辑字典后展开“字典名称翻译”“字典说明翻译”“选项标签翻译”。分类编辑中展开“分类名称翻译”。默认文字必填（说明可空），目标语言可留空；空白输入删除该翻译，显示时回退默认值。
+
+示例保存内容：
+
+~~~json
+{
+  "code": "order_status",
+  "name": "订单状态",
+  "name_i18n": {"en-US": "Order status"},
+  "description": "订单处理流程",
+  "description_i18n": {"en-US": "Order processing workflow"},
+  "is_active": true,
+  "items": [
+    {"label": "待处理", "label_i18n": {"en-US": "Pending"}, "value": "pending", "sort_order": 0, "is_active": true}
+  ]
+}
+~~~
+
+中文选择器显示“待处理”，英文显示“Pending”，提交内容始终为 pending。列表通过 useDictionary().labelOf(value) 展示，表单使用 DictionarySelect，页面不自行翻译值。管理列表支持搜索默认名称、编码和各语言名称，并保持分类过滤、分页总数一致；详情返回完整原始字段和翻译，避免切换语言后把翻译覆盖回默认文字。
+
+后端仅返回启用选项。完整语言标签优先，其次基础语言，再回退默认文字。en-US/en-us 这样的大小写重复键会被拒绝，避免前后端选择不同译文。每个翻译对象最多 20 种语言；名称和选项最多 128 字符，说明最多 1000 字符。
+
+迁移 0012 只新增说明翻译字段，不改写已有数据。所有翻译与字典本体一起按 tenant_id 保存，查询和公共选项接口仍使用当前 Actor；同编码可在不同租户拥有不同译文。前端按组件实例保存结果，语言、账号、租户或编码变化后重新读取，并丢弃旧请求结果。
+
+后续增加语言：注册前端语言包及组件库语言，扩展服务端语言协商，然后为字典填写对应语言字段。已保存但尚未注册为界面语言的翻译仍保留在编辑器中，不会静默丢失。完整步骤见 [国际化](internationalization.md)。

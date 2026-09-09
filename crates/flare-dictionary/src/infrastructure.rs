@@ -22,7 +22,7 @@ impl DictionaryRepository for Postgres {
             .await
             .map_err(flare_persistence::map_error)?;
         let id = if let Some(id) = id {
-            let count=sqlx::query("UPDATE flare_dictionaries SET code=$3,name=$4,description=$5,is_active=$6,category_id=$7,name_i18n=$8,updated_at=ms_now() WHERE tenant_id=$1 AND id=$2")
+            let count=sqlx::query("UPDATE flare_dictionaries SET code=$3,name=$4,description=$5,is_active=$6,category_id=$7,name_i18n=$8,description_i18n=$9,updated_at=ms_now() WHERE tenant_id=$1 AND id=$2")
             .bind(t)
             .bind(&id)
             .bind(b.code.trim())
@@ -31,6 +31,7 @@ impl DictionaryRepository for Postgres {
             .bind(b.is_active)
             .bind(&b.category_id)
             .bind(serde_json::json!(b.name_i18n))
+            .bind(serde_json::json!(b.description_i18n))
             .execute(&mut *tx)
             .await
             .map_err(flare_persistence::map_error)?.rows_affected();
@@ -39,7 +40,7 @@ impl DictionaryRepository for Postgres {
             }
             id
         } else {
-            sqlx::query_scalar("INSERT INTO flare_dictionaries(tenant_id,code,name,description,is_active,category_id,name_i18n) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id")
+            sqlx::query_scalar("INSERT INTO flare_dictionaries(tenant_id,code,name,description,is_active,category_id,name_i18n,description_i18n) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id")
             .bind(t)
             .bind(b.code.trim())
             .bind(b.name.trim())
@@ -47,6 +48,7 @@ impl DictionaryRepository for Postgres {
             .bind(b.is_active)
             .bind(&b.category_id)
             .bind(serde_json::json!(b.name_i18n))
+            .bind(serde_json::json!(b.description_i18n))
             .fetch_one(&mut *tx)
             .await
             .map_err(flare_persistence::map_error)?
@@ -99,7 +101,7 @@ impl DictionaryReadModel for Postgres {
         }
         .bounds();
         let q = format!("%{}%", p.keyword.unwrap_or_default());
-        let total:i64=sqlx::query_scalar("SELECT count(*) FROM flare_dictionaries WHERE tenant_id=$1 AND (name ILIKE $2 OR code ILIKE $2) AND ($3::text IS NULL OR category_id=$3) AND (NOT $4 OR category_id IS NULL)")
+        let total:i64=sqlx::query_scalar("SELECT count(*) FROM flare_dictionaries WHERE tenant_id=$1 AND (name ILIKE $2 OR code ILIKE $2 OR EXISTS (SELECT 1 FROM jsonb_each_text(name_i18n) tr WHERE tr.value ILIKE $2)) AND ($3::text IS NULL OR category_id=$3) AND (NOT $4 OR category_id IS NULL)")
             .bind(t)
             .bind(&q)
             .bind(&p.category_id)
@@ -107,7 +109,7 @@ impl DictionaryReadModel for Postgres {
             .fetch_one(&self.pool)
             .await
             .map_err(flare_persistence::map_error)?;
-        let items:Vec<Value>=sqlx::query_scalar("SELECT to_jsonb(d) || jsonb_build_object('item_count',(SELECT count(*) FROM flare_dictionary_items i WHERE i.tenant_id=d.tenant_id AND i.dictionary_id=d.id)) FROM flare_dictionaries d WHERE tenant_id=$1 AND (name ILIKE $2 OR code ILIKE $2) AND ($3::text IS NULL OR category_id=$3) AND (NOT $4 OR category_id IS NULL) ORDER BY created_at DESC,id DESC LIMIT $5 OFFSET $6")
+        let items:Vec<Value>=sqlx::query_scalar("SELECT to_jsonb(d) || jsonb_build_object('item_count',(SELECT count(*) FROM flare_dictionary_items i WHERE i.tenant_id=d.tenant_id AND i.dictionary_id=d.id)) FROM flare_dictionaries d WHERE tenant_id=$1 AND (name ILIKE $2 OR code ILIKE $2 OR EXISTS (SELECT 1 FROM jsonb_each_text(name_i18n) tr WHERE tr.value ILIKE $2)) AND ($3::text IS NULL OR category_id=$3) AND (NOT $4 OR category_id IS NULL) ORDER BY created_at DESC,id DESC LIMIT $5 OFFSET $6")
             .bind(t)
             .bind(q)
             .bind(&p.category_id)
