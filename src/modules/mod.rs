@@ -11,6 +11,18 @@ use axum::{
 pub fn router() -> Router<AppState> {
     Router::new()
         .route(
+            "/api/v1/admin/system/dictionary-categories",
+            get(dictionary::categories).post(dictionary::create_category),
+        )
+        .route(
+            "/api/v1/admin/system/dictionary-categories/{id}",
+            axum::routing::put(dictionary::update_category).delete(dictionary::delete_category),
+        )
+        .route(
+            "/api/v1/admin/system/dictionary-options/{code}",
+            get(dictionary::options),
+        )
+        .route(
             "/api/v1/admin/system/settings",
             get(settings::get).put(settings::save),
         )

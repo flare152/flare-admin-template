@@ -46,6 +46,7 @@ try:
     nav=call("GET",base+"/me/navigation",token=admin)
     assert "admin:dictionaries" in nav["permission_codes"]
     call("GET",base+"/system/dictionaries",status=401)
+    assert call("GET",base+"/system/dictionaries?page=1&page_size=20&keyword=&uncategorized=false",token=admin)["total"]==1
     dictionary={"code":"order_status","name":"订单状态","description":"smoke","is_active":True,"items":[{"label":"待处理","value":"pending","sort_order":0,"is_active":True}]}
     d=call("POST",base+"/system/dictionaries",dictionary,admin)
     call("POST",base+"/system/dictionaries",dictionary,admin,status=409)
@@ -58,9 +59,44 @@ try:
     call("POST",base+"/rbac/auth/login",{"username":"admin","password":password,"platform":True},status=422)
     # Tenant superusers intentionally bypass role grants; use a role-less account for 403 tests.
     generated_definitions=sorted((ROOT/".flare/modules").glob("*.json"))
-    if generated_definitions:
-        subprocess.run(["psql","-d",db,"-v","ON_ERROR_STOP=1","-c","INSERT INTO flare_iam_employees(id,tenant_id,username,password_hash,display_name) SELECT nextval('sq_global_numeric_id')::text,tenant_id,'without_grants',password_hash,'无权限账号' FROM flare_iam_employees WHERE id='1000000000000000002'"],check=True,stdout=subprocess.DEVNULL)
-        without_grants=login("without_grants")
+    # A role-less business user can read options but cannot administer dictionaries.
+    subprocess.run(["psql","-d",db,"-v","ON_ERROR_STOP=1","-c","INSERT INTO flare_iam_employees(id,tenant_id,username,password_hash,display_name) SELECT nextval('sq_global_numeric_id')::text,tenant_id,'without_grants',password_hash,'无权限账号' FROM flare_iam_employees WHERE id='1000000000000000002'"],check=True,stdout=subprocess.DEVNULL)
+    without_grants=login("without_grants")
+    # Category CRUD, tenant boundaries, safe deletion, and business selector contract.
+    category_path=base+"/system/dictionary-categories"
+    option_path=base+"/system/dictionary-options/order_status"
+    group={"code":"orders","name":"订单业务","sort_order":2}
+    cid=call("POST",category_path,group,admin)
+    call("POST",category_path,group,admin,status=409)
+    call("POST",category_path,{**group,"code":"bad/code"},admin,status=400)
+    call("GET",category_path,status=401)
+    call("GET",category_path,token=without_grants,status=403)
+    call("POST",category_path,group,without_grants,status=403)
+    call("PUT",category_path+"/"+cid,group,other,status=404)
+    call("DELETE",category_path+"/"+cid,token=other,status=404)
+    assert call("GET",category_path,token=other)==[]
+    dictionary["category_id"]=cid
+    dictionary["items"].append({"label":"隐藏","value":"hidden","is_active":False})
+    call("PUT",base+"/system/dictionaries/"+d["id"],dictionary,admin)
+    assert call("GET",category_path,token=admin)[0]["dictionary_count"]==1
+    call("DELETE",category_path+"/"+cid,token=admin,status=409)
+    assert call("GET",base+"/system/dictionaries?category_id="+cid,token=admin)["total"]==1
+    assert call("GET",base+"/system/dictionaries?uncategorized=true",token=admin)["total"]==1
+    call("GET",base+"/system/dictionaries?category_id="+cid+"&uncategorized=true",token=admin,status=400)
+    call("POST",base+"/system/dictionaries",dictionary,other,status=400)
+    call("GET",option_path,status=401)
+    call("GET",option_path,token=other,status=404)
+    call("GET",option_path,token=platform,status=400)
+    assert call("GET",option_path,token=without_grants)==[{"label":"待处理","value":"pending"}]
+    call("PUT",base+"/system/dictionaries/"+d["id"],{**dictionary,"is_active":False},admin)
+    call("GET",option_path,token=without_grants,status=404)
+    dictionary["category_id"]=None
+    call("PUT",base+"/system/dictionaries/"+d["id"],dictionary,admin)
+    call("PUT",category_path+"/"+cid,{**group,"name":"新名称"},admin)
+    assert call("GET",category_path,token=admin)[0]["name"]=="新名称"
+    call("DELETE",category_path+"/"+cid,token=admin)
+    assert call("GET",category_path,token=admin)==[]
+    assert any(n["label"]=="系统管理" and any(c["route_name"]=="dictionaries" for c in n.get("children",[])) for n in nav["menus"])
     # Every generated module participates in the same end-to-end contract suite.
     for definition_file in generated_definitions:
         definition=json.loads(definition_file.read_text());spec=definition["definition"]

@@ -11,7 +11,15 @@ export interface DictionaryItem {
   sort_order: number;
   is_active: boolean;
 }
+export interface DictionaryCategory {
+  id: string;
+  code: string;
+  name: string;
+  sort_order: number;
+  dictionary_count: number;
+}
 export interface Dictionary {
+  category_id: string | null;
   id: string;
   code: string;
   name: string;

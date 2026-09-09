@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, h, ref } from 'vue';
+import { computed, h, ref, watch } from 'vue';
 import { useRoute, useRouter, RouterLink } from 'vue-router';
 import { NIcon, useMessage, type MenuOption } from 'naive-ui';
 import {
   GridOutline,
+  SettingsOutline,
   PeopleOutline,
   ShieldCheckmarkOutline,
   BookOutline,
@@ -36,6 +37,9 @@ const menuIcons: Record<string, typeof GridOutline> = {
   'rbac-roles': ShieldCheckmarkOutline,
   'rbac-permissions': KeyOutline,
   'rbac-tenants': BusinessOutline,
+  'admin:system': SettingsOutline,
+  'admin:rbac': ShieldCheckmarkOutline,
+  settings: SettingsOutline,
   dictionaries: BookOutline,
   jobs: TimeOutline,
   files: FolderOpenOutline,
@@ -44,7 +48,7 @@ const menuIcons: Record<string, typeof GridOutline> = {
 function build(nodes: AdminMenuNode[]): MenuOption[] {
   return nodes.map((n) => ({
     key: n.route_name || n.key,
-    icon: () => h(NIcon, { component: menuIcons[n.route_name || ''] || GridOutline }),
+    icon: () => h(NIcon, { component: menuIcons[n.route_name || n.key] || GridOutline }),
     label: n.route_name
       ? () => h(RouterLink, { to: { name: n.route_name! } }, () => n.label)
       : n.label,
@@ -58,6 +62,22 @@ function flatten(nodes: AdminMenuNode[]): AdminMenuNode[] {
 const all = computed(() => flatten(auth.menuTree));
 const title = computed(
   () => all.value.find((n) => n.route_name === route.name)?.label || '个人资料',
+);
+const section = computed(
+  () =>
+    auth.menuTree.find((n) => flatten(n.children || []).some((c) => c.route_name === route.name))
+      ?.label || '管理中心',
+);
+const expanded = ref<string[]>([]);
+watch(
+  [() => route.name, () => auth.menuTree],
+  () => {
+    const parent = auth.menuTree.find((n) =>
+      flatten(n.children || []).some((c) => c.route_name === route.name),
+    );
+    if (parent && !expanded.value.includes(parent.key)) expanded.value.push(parent.key);
+  },
+  { immediate: true },
 );
 const hits = computed(() =>
   all.value.filter((n) => n.route_name && n.label.includes(search.value)),
@@ -100,19 +120,20 @@ async function signOut() {
               : '平台管理空间'
         }}
       </div>
+      <div v-if="!collapsed" class="navigation-caption">工作空间导航</div>
       <n-menu
         :options="menus"
         :value="String(route.name || '')"
         :collapsed="collapsed"
         :collapsed-width="64"
-        :default-expand-all="true"
+        v-model:expanded-keys="expanded"
         @update:value="
           (key: string) => {
             if (router.hasRoute(key) && route.name !== key) router.push({ name: key });
           }
         "
       />
-      <div v-if="!collapsed" class="sidebar-foot">管理中心 <span>v0.1</span></div>
+      <div v-if="!collapsed" class="sidebar-foot">Flare Console <span>v0.1</span></div>
     </n-layout-sider>
     <n-layout class="main-layout">
       <n-layout-header bordered class="topbar">
@@ -120,7 +141,7 @@ async function signOut() {
           <n-button quaternary circle aria-label="折叠菜单" @click="collapsed = !collapsed"
             ><n-icon :component="MenuOutline" /></n-button
           ><span class="breadcrumb"
-            >管理中心 <span>/</span> <strong>{{ title }}</strong></span
+            >{{ section }} <span>/</span> <strong>{{ title }}</strong></span
           >
         </div>
         <n-space align="center"

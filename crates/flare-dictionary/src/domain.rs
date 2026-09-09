@@ -14,6 +14,8 @@ fn yes() -> bool {
 }
 #[derive(Deserialize)]
 pub struct Input {
+    #[serde(default)]
+    pub category_id: Option<String>,
     pub code: String,
     pub name: String,
     #[serde(default)]
@@ -24,6 +26,9 @@ pub struct Input {
     pub items: Vec<Item>,
 }
 fn validate(b: &Input) -> Result<(), Error> {
+    if let Some(id) = &b.category_id {
+        flare_kernel::TenantId::new(id)?;
+    }
     required(&b.code, "字典编码", 64)?;
     required(&b.name, "字典名称", 128)?;
     if !b
@@ -64,6 +69,7 @@ mod tests {
     #[test]
     fn rejects_duplicate_normalized_values() {
         let b = Input {
+            category_id: None,
             code: "state".into(),
             name: "状态".into(),
             description: String::new(),
@@ -84,5 +90,32 @@ mod tests {
             ],
         };
         assert!(Dictionary::create(b).is_err());
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CategoryInput {
+    pub code: String,
+    pub name: String,
+    #[serde(default)]
+    pub sort_order: i32,
+}
+pub struct Category(CategoryInput);
+impl Category {
+    pub fn create(input: CategoryInput) -> Result<Self, Error> {
+        required(&input.code, "分类编码", 64)?;
+        required(&input.name, "分类名称", 128)?;
+        if !input
+            .code
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
+        {
+            return Err(Error::bad("分类编码仅支持字母、数字、下划线和短横线"));
+        }
+        Ok(Self(input))
+    }
+    pub fn data(&self) -> &CategoryInput {
+        &self.0
     }
 }

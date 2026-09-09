@@ -9,13 +9,14 @@ use axum::{
 };
 use flare_dictionary::{
     application::{
+        DictionaryFilter,
         commands::{CommandHandler, SaveDictionary},
         queries::QueryHandler,
     },
-    domain::Input,
+    domain::{CategoryInput, Input},
     infrastructure::Postgres,
 };
-use flare_kernel::{Page, TenantId};
+use flare_kernel::TenantId;
 fn repo(s: &AppState) -> Postgres {
     Postgres {
         pool: s.pool.clone(),
@@ -24,7 +25,7 @@ fn repo(s: &AppState) -> Postgres {
 pub async fn list(
     State(s): State<AppState>,
     Extension(a): Extension<Actor>,
-    Query(p): Query<Page>,
+    Query(p): Query<DictionaryFilter>,
 ) -> ApiResult {
     ok(QueryHandler(repo(&s))
         .list(&TenantId::new(a.tenant()?)?, p)
@@ -83,4 +84,54 @@ pub async fn delete(
         .delete(&TenantId::new(a.tenant()?)?, &id)
         .await?;
     ok(serde_json::json!("ok"))
+}
+
+pub async fn categories(State(s): State<AppState>, Extension(a): Extension<Actor>) -> ApiResult {
+    ok(QueryHandler(repo(&s))
+        .categories(&TenantId::new(a.tenant()?)?)
+        .await?)
+}
+pub async fn create_category(
+    State(s): State<AppState>,
+    Extension(a): Extension<Actor>,
+    Json(b): Json<CategoryInput>,
+) -> ApiResult {
+    ok(serde_json::json!(
+        CommandHandler(repo(&s))
+            .save_category(&TenantId::new(a.tenant()?)?, None, b)
+            .await?
+    ))
+}
+pub async fn update_category(
+    State(s): State<AppState>,
+    Extension(a): Extension<Actor>,
+    Path(id): Path<String>,
+    Json(b): Json<CategoryInput>,
+) -> ApiResult {
+    ok(serde_json::json!(
+        CommandHandler(repo(&s))
+            .save_category(&TenantId::new(a.tenant()?)?, Some(id), b)
+            .await?
+    ))
+}
+pub async fn delete_category(
+    State(s): State<AppState>,
+    Extension(a): Extension<Actor>,
+    Path(id): Path<String>,
+) -> ApiResult {
+    CommandHandler(repo(&s))
+        .delete_category(&TenantId::new(a.tenant()?)?, &id)
+        .await?;
+    ok(serde_json::json!("ok"))
+}
+pub async fn options(
+    State(s): State<AppState>,
+    Extension(a): Extension<Actor>,
+    Path(code): Path<String>,
+) -> ApiResult {
+    ok(serde_json::json!(
+        QueryHandler(repo(&s))
+            .options(&TenantId::new(a.tenant()?)?, &code)
+            .await?
+    ))
 }

@@ -60,7 +60,22 @@ const BLUE_COMMON = {
 } as const;
 
 const themeOverrides = computed<GlobalThemeOverrides>(() => ({
-  common: accentPreset.value === 'blue' ? { ...BLUE_COMMON } : { ...GREEN_COMMON },
+  common: isDark.value
+    ? {
+        primaryColor: '#8fa7ff',
+        primaryColorHover: '#aec0ff',
+        primaryColorPressed: '#708bea',
+        primaryColorSuppl: '#8fa7ff',
+        bodyColor: '#101927',
+        cardColor: '#172236',
+        modalColor: '#172236',
+        tableColor: '#172236',
+        inputColor: '#101927',
+        actionColor: '#1e2e45',
+      }
+    : accentPreset.value === 'blue'
+      ? { ...BLUE_COMMON }
+      : { ...GREEN_COMMON },
 }));
 </script>
 

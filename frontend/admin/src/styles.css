@@ -243,3 +243,123 @@ input {
     gap: 3px !important;
   }
 }
+
+/* Flare console: cool ink, quiet surfaces, precise blue navigation. */
+.app-layout {
+  --console-ink: #172b4d;
+  --console-muted: #6b7c93;
+  --console-line: #e3e9f2;
+  --console-surface: #fff;
+  --console-soft: #f3f6fa;
+  --console-blue: #365df5;
+}
+.admin-theme-dark .app-layout {
+  --console-ink: #e2eaf6;
+  --console-muted: #a2b0c5;
+  --console-line: #2b3c55;
+  --console-surface: #172236;
+  --console-soft: #101927;
+  --console-blue: #8fa7ff;
+}
+.content {
+  padding: 32px;
+  background: var(--console-soft) !important;
+}
+.main-layout {
+  min-width: 0;
+}
+.brand {
+  height: 84px;
+}
+.brand strong {
+  letter-spacing: 0.2px;
+  color: var(--console-ink);
+}
+.brand-symbol {
+  border-radius: 11px 11px 11px 3px;
+  box-shadow: 0 4px 12px #365df526;
+}
+.brand small {
+  color: var(--console-muted);
+}
+.navigation-caption {
+  padding: 5px 24px 6px;
+  color: var(--console-muted);
+  font-size: 10px;
+  letter-spacing: 1.5px;
+}
+.workspace-label {
+  margin-bottom: 20px;
+}
+.sidebar .n-menu {
+  padding-bottom: 64px;
+}
+.sidebar .n-menu-item-content {
+  border-radius: 7px;
+}
+.sidebar .n-menu-item-content--selected::before {
+  border-left: 3px solid var(--console-blue);
+}
+.sidebar-foot {
+  border-top: 1px solid var(--console-line);
+  padding-top: 16px;
+  background: var(--console-surface);
+}
+.topbar {
+  padding: 0 28px;
+}
+.page-heading h1 {
+  color: var(--console-ink);
+  font-family: 'Avenir Next', 'PingFang SC', sans-serif;
+  font-weight: 650;
+  font-size: 26px;
+  letter-spacing: -0.6px;
+}
+.page-heading p {
+  color: var(--console-muted);
+  line-height: 1.7;
+}
+.panel {
+  border-color: var(--console-line);
+  border-radius: 12px;
+  background: var(--console-surface);
+  box-shadow: 0 2px 6px #172b4d03;
+}
+.toolbar,
+.pagination {
+  border-color: var(--console-line);
+}
+@media (max-width: 800px) {
+  .content {
+    padding: 18px;
+  }
+  .topbar {
+    padding: 0 10px;
+  }
+}
+@media (max-width: 600px) {
+  .content {
+    padding: 16px 12px;
+  }
+  .page-heading h1 {
+    font-size: 23px;
+  }
+}
+
+.sidebar > .n-layout-scroll-container {
+  display: flex;
+  flex-direction: column;
+}
+.sidebar .n-menu {
+  flex: 1;
+  padding-bottom: 12px;
+}
+.sidebar-foot {
+  position: static;
+  margin: 16px 24px 20px;
+  flex-shrink: 0;
+}
+
+html.admin-theme-dark {
+  color-scheme: dark;
+}

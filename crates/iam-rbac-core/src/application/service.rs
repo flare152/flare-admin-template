@@ -6,7 +6,11 @@ pub fn global_super_admin_effective_permission_code_allowed(code: &str) -> bool 
     const PERMS: &str = "admin:rbac:permissions";
 
     let c = code.trim();
-    if c.starts_with("admin:settings") || c == "admin:overview" || c == "admin:logs" {
+    if c.starts_with("admin:settings")
+        || c == "admin:system"
+        || c == "admin:overview"
+        || c == "admin:logs"
+    {
         return true;
     }
     if c == GROUP {

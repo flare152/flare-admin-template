@@ -39,6 +39,8 @@ make web
 - IDs 始终用 string；UTC 毫秒按本地时区展示。
 - 新增文件相关请求沿用 api/http，multipart 不手动设置 boundary。
 
+业务表单需要枚举选项时，使用 [DictionarySelect 与 useDictionary](dictionaries.md)，无需重复请求或硬编码选项。
+
 ## 注册任务处理器
 
 实现 flare_scheduler::application::TaskHandler，提供 code、label 和 execute(&Claim)。在 src/scheduler.rs 的 registry 注册；任务下拉列表与校验共用注册表，无需维护第二份硬编码列表。

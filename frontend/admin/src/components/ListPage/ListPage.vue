@@ -181,7 +181,7 @@ onUnmounted(() => {
 .list-page__toolbar {
   flex-shrink: 0;
   padding: 12px 16px 4px;
-  background: #fafbfc;
+  background: var(--console-soft, #fafbfc);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -190,7 +190,7 @@ onUnmounted(() => {
 .list-page__search-hint {
   font-size: 13px;
   line-height: 1.5;
-  color: #64748b;
+  color: var(--console-muted, #64748b);
 }
 
 .list-page__search-main {
@@ -249,7 +249,7 @@ onUnmounted(() => {
 
 .list-page__actions--with-search {
   padding-top: 8px;
-  border-top: 1px solid #e6eaf0;
+  border-top: 1px solid var(--console-line, #e6eaf0);
 }
 
 .list-page__actions-left,
@@ -276,9 +276,9 @@ onUnmounted(() => {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  border: 1px solid #e6eaf0;
-  border-radius: 8px;
-  background: #ffffff;
+  border: 1px solid var(--console-line, #e6eaf0);
+  border-radius: 12px;
+  background: var(--console-surface, #ffffff);
   overflow: hidden;
 }
 
@@ -300,7 +300,7 @@ onUnmounted(() => {
   flex-wrap: wrap;
   gap: 8px;
   padding: 10px 16px;
-  border-top: 1px solid #e6eaf0;
-  background: #ffffff;
+  border-top: 1px solid var(--console-line, #e6eaf0);
+  background: var(--console-surface, #ffffff);
 }
 </style>
