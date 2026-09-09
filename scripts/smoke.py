@@ -56,6 +56,35 @@ try:
     other=login("admin","tenant_b")
     assert call("GET",base+"/me",token=other)["tenant_id"]==tid
     call("POST",base+"/rbac/auth/login",{"username":"admin","password":password,"platform":True},status=422)
+    # Tenant superusers intentionally bypass role grants; use a role-less account for 403 tests.
+    generated_definitions=sorted((ROOT/".flare/modules").glob("*.json"))
+    if generated_definitions:
+        subprocess.run(["psql","-d",db,"-v","ON_ERROR_STOP=1","-c","INSERT INTO flare_iam_employees(id,tenant_id,username,password_hash,display_name) SELECT nextval('sq_global_numeric_id')::text,tenant_id,'without_grants',password_hash,'无权限账号' FROM flare_iam_employees WHERE id='1000000000000000002'"],check=True,stdout=subprocess.DEVNULL)
+        without_grants=login("without_grants")
+    # Every generated module participates in the same end-to-end contract suite.
+    for definition_file in generated_definitions:
+        definition=json.loads(definition_file.read_text());spec=definition["definition"]
+        resource=spec["resource"];endpoint=base+"/system/"+resource
+        body={"code":"generated_test","name":"Generated record",**{f["name"]:{"string":"测试内容","integer":7,"boolean":True}[f["type"]] for f in spec["fields"]}}
+        call("GET",endpoint,status=401)
+        call("GET",endpoint,token=without_grants,status=403)
+        call("POST",endpoint,body,without_grants,status=403)
+        created=call("POST",endpoint,body,admin)
+        assert isinstance(created["id"],str) and created["revision"]==1
+        call("POST",endpoint,body,admin,status=409)
+        invalid={**body,"code":"../bad"};call("POST",endpoint,invalid,admin,status=400)
+        call("GET",endpoint+"/"+created["id"],token=other,status=404)
+        call("PUT",endpoint+"/"+created["id"],{"input":body,"revision":1},other,status=404)
+        call("DELETE",endpoint+"/"+created["id"]+"?revision=1",token=other,status=404)
+        assert call("GET",endpoint,token=other)["total"]==0
+        updated=call("PUT",endpoint+"/"+created["id"],{"input":{**body,"name":"Updated"},"revision":1},admin)
+        assert updated["revision"]==2 and updated["name"]=="Updated"
+        call("PUT",endpoint+"/"+created["id"],{"input":body,"revision":1},admin,status=409)
+        call("DELETE",endpoint+"/"+created["id"]+"?revision=1",token=admin,status=409)
+        assert call("GET",endpoint+"?keyword=generated_test",token=admin)["total"]==1
+        assert call("GET",endpoint+"?keyword=%25",token=admin)["total"]==0
+        call("DELETE",endpoint+"/"+created["id"]+"?revision=2",token=admin)
+        call("GET",endpoint+"/"+created["id"],token=admin,status=404)
     # Configuration inheritance, domain isolation and one-time captcha enforcement.
     settings_path=base+"/system/settings"
     snapshot=call("GET",settings_path,token=admin)["snapshot"]

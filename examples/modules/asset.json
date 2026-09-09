@@ -1,0 +1,23 @@
+{
+  "name": "asset",
+  "resource": "assets",
+  "title": "资产管理",
+  "fields": [
+    {
+      "name": "description",
+      "label": "说明",
+      "type": "string",
+      "max_length": 500
+    },
+    {
+      "name": "quantity",
+      "label": "数量",
+      "type": "integer"
+    },
+    {
+      "name": "is_active",
+      "label": "启用",
+      "type": "boolean"
+    }
+  ]
+}

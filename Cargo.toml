@@ -6,7 +6,9 @@ license = "MIT"
 default-run = "admin-api"
 
 [workspace]
+default-members = ["."]
 members = [
+    "crates/flare-codegen",
     ".",
     "crates/flare-settings",
     "crates/flare-identity",

@@ -1,0 +1,155 @@
+use crate::{Error, Result};
+use serde::{Deserialize, Serialize};
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModuleSpec {
+    pub name: String,
+    pub resource: String,
+    pub title: String,
+    #[serde(default)]
+    pub fields: Vec<Field>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Field {
+    pub name: String,
+    pub label: String,
+    #[serde(rename = "type")]
+    pub kind: FieldType,
+    pub max_length: Option<usize>,
+}
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum FieldType {
+    String,
+    Integer,
+    Boolean,
+}
+const RESERVED: &str = "as break const continue crate else enum extern false fn for if impl in let loop match mod move mut pub ref return self static struct super trait true type unsafe use where while async await dyn abstract become box do final macro override priv typeof unsized virtual yield try gen select from table column constraint primary foreign references unique check default order group by limit offset insert update delete create drop alter join inner outer left right full union user current_user null all distinct case when then end asc desc index values returning";
+fn identifier(value: &str, separator: char, max: usize) -> bool {
+    !value.is_empty()
+        && value.len() <= max
+        && !RESERVED.split_whitespace().any(|r| r == value)
+        && value.split(separator).all(|part| {
+            !part.is_empty()
+                && part
+                    .bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+        })
+        && value.as_bytes()[0].is_ascii_lowercase()
+}
+fn label(value: &str) -> bool {
+    !value.trim().is_empty()
+        && value.chars().count() <= 64
+        && !value.chars().any(char::is_control)
+        && !value.contains("@@")
+}
+impl ModuleSpec {
+    pub fn from_json(text: &str) -> Result<Self> {
+        let spec: Self = serde_json::from_str(text)?;
+        spec.validate()?;
+        Ok(spec)
+    }
+    pub fn validate(&self) -> Result<()> {
+        if !identifier(&self.name, '-', 36)
+            || !identifier(&self.resource, '-', 40)
+            || !label(&self.title)
+        {
+            return Err(Error("Invalid name, resource or title".into()));
+        }
+        if [
+            "Input",
+            "Postgres",
+            "Error",
+            "Result",
+            "Page",
+            "TenantId",
+            "CommandHandler",
+            "QueryHandler",
+            "Record",
+            "RecordPage",
+        ]
+        .contains(&self.entity().as_str())
+        {
+            return Err(Error("Module name conflicts with a generated type".into()));
+        }
+        if self.fields.len() > 20 {
+            return Err(Error("At most 20 custom fields are supported".into()));
+        }
+        let mut seen = std::collections::HashSet::from([
+            "id",
+            "tenant_id",
+            "code",
+            "name",
+            "revision",
+            "created_at",
+            "updated_at",
+        ]);
+        for f in &self.fields {
+            if !identifier(&f.name, '_', 40) || !seen.insert(&f.name) || !label(&f.label) {
+                return Err(Error(format!(
+                    "Invalid, duplicate or reserved field: {}",
+                    f.name
+                )));
+            }
+            match f.kind {
+                FieldType::String if !(1..=4000).contains(&f.max_length.unwrap_or(255)) => {
+                    return Err(Error("max_length must be in 1..4000".into()));
+                }
+                FieldType::Integer | FieldType::Boolean if f.max_length.is_some() => {
+                    return Err(Error("max_length applies only to string fields".into()));
+                }
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+    pub fn entity(&self) -> String {
+        self.name
+            .split('-')
+            .map(|part| {
+                let mut chars = part.chars();
+                chars.next().unwrap_or_default().to_uppercase().to_string() + chars.as_str()
+            })
+            .collect()
+    }
+    pub fn snake(&self) -> String {
+        self.name.replace('-', "_")
+    }
+    pub fn table(&self) -> String {
+        format!("flare_{}", self.resource.replace('-', "_"))
+    }
+}
+impl Field {
+    pub fn rust_type(&self) -> &str {
+        match self.kind {
+            FieldType::String => "String",
+            FieldType::Integer => "i32",
+            FieldType::Boolean => "bool",
+        }
+    }
+    pub fn ts_type(&self) -> &str {
+        match self.kind {
+            FieldType::String => "string",
+            FieldType::Integer => "number",
+            FieldType::Boolean => "boolean",
+        }
+    }
+    pub fn rust_default(&self) -> &str {
+        match self.kind {
+            FieldType::String => "String::new()",
+            FieldType::Integer => "0",
+            FieldType::Boolean => "false",
+        }
+    }
+    pub fn js_default(&self) -> &str {
+        match self.kind {
+            FieldType::String => "''",
+            FieldType::Integer => "0",
+            FieldType::Boolean => "false",
+        }
+    }
+    pub fn max(&self) -> usize {
+        self.max_length.unwrap_or(255)
+    }
+}

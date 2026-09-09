@@ -1,4 +1,22 @@
-.PHONY: setup dev web check test
+.PHONY: help setup dev web check test fmt generate generate-write test-codegen
+help:
+	@echo "setup / dev / web: local application"
+	@echo "generate SPEC=examples/modules/asset.json: preview a module"
+	@echo "generate-write SPEC=examples/modules/asset.json: generate (no role grants)"
+	@echo "fmt / check / test / test-codegen: quality gates"
+
+fmt:
+	cargo fmt --all
+	cd frontend/admin && npm run format
+generate:
+	cargo run -p flare-codegen -- --spec "$(SPEC)"
+generate-write:
+	cargo run -p flare-codegen -- --spec "$(SPEC)" --write
+test-codegen:
+	cargo test -p flare-codegen --locked
+	python3 scripts/test-generated-module.py
+	cargo build --locked --bin admin-api
+
 setup:
 	python3 scripts/setup.py
 dev:
@@ -6,6 +24,7 @@ dev:
 web:
 	cd frontend/admin && npm run dev
 check:
+	cargo test -p flare-codegen --locked
 	python3 scripts/check-architecture.py
 	cargo fmt --all --check
 	cargo clippy --workspace --all-targets -- -D warnings

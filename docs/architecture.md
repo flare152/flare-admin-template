@@ -28,6 +28,7 @@ Infrastructure adapter
 
 | Crate | 领域/职责 |
 | --- | --- |
+| flare-codegen | 按需使用的开发工具：schema、只读生成计划、文件写端口、嵌入式模板；不属于后台运行时依赖 |
 | flare-kernel | 独立错误类型、TenantId、分页契约 |
 | flare-persistence | SQLx 错误到领域错误的适配；只允许基础设施引用 |
 | flare-identity | 会话认证、登录限流、令牌轮换、个人资料；IAM 为账户能力的适配来源 |
@@ -70,3 +71,7 @@ TenantId 从经服务端会话校验的 JWT Actor 构造；请求头不能切换
 CI 运行 scripts/check-architecture.py 约束依赖方向，单元测试验证不变量，scripts/smoke.py 验证真实 PostgreSQL/HTTP 行为。
 
 登录入口、验证码与两种部署模式详见 [登录与配置](login-and-settings.md)。
+
+## 生成代码的边界
+
+生成器采用普通模板输出独立业务 crate，不引入泛型 CRUD 框架替代领域建模。生成的查询使用专用读模型，命令先验证聚合，更新与删除使用 revision；HTTP、数据库、前端各自持有明确契约。架构检查自动发现新业务 crate，`.flare/modules` 保存可验证的装配清单。详见 [开发规范](coding-standard.md)。

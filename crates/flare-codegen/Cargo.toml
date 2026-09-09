@@ -1,0 +1,16 @@
+[package]
+name = "flare-codegen"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+readme = "README.md"
+license = "MIT"
+description = "Opt-in DDD/CQRS admin module generator"
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+[[bin]]
+name = "flare-codegen"
+path = "src/main.rs"

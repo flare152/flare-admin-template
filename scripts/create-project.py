@@ -28,6 +28,9 @@ p=target/"frontend/admin/index.html";p.write_text(p.read_text().replace("Flare ç
 p=target/"compose.yaml";p.write_text(p.read_text().replace("name: flare-admin","name: "+name))
 # setup generates a project-specific local database, avoiding reuse of the template database.
 p=target/"scripts/setup.py";p.write_text(p.read_text().replace("@localhost/flare_admin","@localhost/"+name.replace("-","_")))
+formatter=source/"frontend/admin/node_modules/.bin/prettier"
+if formatter.exists():
+    subprocess.run([str(formatter),"--config",str(source/"frontend/admin/.prettierrc.json"),"--write",str(target/"frontend/admin/src/config.ts")],check=True,stdout=subprocess.DEVNULL)
 subprocess.run(["git","init","-b","codex/main",str(target)],check=True,stdout=subprocess.DEVNULL)
 print("Created",target)
 print("Next: cd",target,"&& make setup")

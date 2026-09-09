@@ -87,3 +87,22 @@ Docker 需配置 .env 中 POSTGRES_PASSWORD、JWT_SECRET、BOOTSTRAP_PASSWORD；
 ### 单应用、多租户与登录验证码
 
 设置 `APP_MODE=single` 使用单应用模式，`APP_MODE=multi` 使用域名识别租户。登录无需填写租户编码；在“系统配置”中设置品牌与图形验证码，可按租户覆盖默认配置。完整部署与接口说明见 [登录与系统配置](docs/login-and-settings.md)。
+
+### 快速生成业务代码
+
+从 JSON 定义生成租户 CRUD、DDD/CQRS crate、迁移、权限、类型化 API 与 Vue 页面：
+
+```sh
+cargo run -p flare-codegen -- --spec examples/modules/asset.json
+cargo run -p flare-codegen -- --spec examples/modules/asset.json --write
+cargo check
+make fmt
+make check
+make test
+```
+
+默认预览、不覆盖文件、不修改已有角色授权。可显式添加 `--grant-admin` 用于快速开发验证。支持 string / integer / boolean 字段，内置租户隔离与 revision 乐观锁。
+
+- [代码生成使用说明](docs/code-generation.md)
+- [开发规范与质量门禁](docs/coding-standard.md)
+- `make test-codegen` 验证生成后的真实项目，而不只检查模板文本。

@@ -30,6 +30,7 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/admin/package-lock.json
+      - run: cargo test -p flare-codegen --locked
       - run: python3 scripts/check-architecture.py
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
@@ -38,3 +39,4 @@ jobs:
       - run: python3 scripts/smoke.py
       - run: npm ci && npm run format:check && npm run build
         working-directory: frontend/admin
+      - run: python3 scripts/test-generated-module.py

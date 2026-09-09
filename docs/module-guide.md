@@ -2,6 +2,10 @@
 
 参考 crates/flare-dictionary 作为完整 CRUD 示例，参考 flare-files 学习事务性二进制管理。不要在 src/modules 中直接写 SQL。
 
+## 使用代码生成器
+
+标准租户 CRUD 可先运行 `cargo run -p flare-codegen -- --spec examples/modules/asset.json` 预览，再加 `--write` 生成完整前后端。详细字段、授权、版本控制与验收见 [代码生成](code-generation.md)。
+
 ## 创建后端模块
 
 1. 在 crates/flare-<context> 创建 Cargo crate，加入 workspace。目录固定为 domain.rs、application/{mod,commands,queries}.rs、infrastructure.rs。
