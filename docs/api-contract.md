@@ -11,7 +11,7 @@ HTTP 400 为参数错误，401 为身份失效，403 为无权限，404 为不�
 
 | 路径 | 方法 | 用途 |
 | --- | --- | --- |
-| /rbac/auth/login | POST | username/password/platform/captcha_id/captcha_answer（租户由域名识别） |
+| /rbac/auth/login | POST | username/password/captcha_id/captcha_answer（租户由域名识别） |
 | /rbac/auth/refresh | POST | 轮换 access token |
 | /auth/options | GET | 当前入口登录配置 |
 | /auth/captcha | POST | 签发一次性图形验证码 |

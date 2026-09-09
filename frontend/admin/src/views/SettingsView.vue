@@ -195,6 +195,9 @@ onMounted(async () => {
           <p class="setting-note">
             开启后，账号密码登录必须通过图形验证码验证。验证码有效期 2 分钟，仅可使用一次。
           </p>
+          <p v-if="auth.appMode === 'multi'" class="setting-note">
+            平台与默认应用共用主入口，任一开启验证码则主入口统一验证；独立租户域名使用各自配置。
+          </p>
           <n-space
             ><n-button
               v-if="auth.hasButton('admin:settings:update')"

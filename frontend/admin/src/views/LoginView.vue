@@ -22,7 +22,6 @@ async function submit() {
   busy.value = true;
   try {
     const out = await login(username.value.trim(), password.value, {
-      platform: platform.value,
       captcha_id: challenge.value?.id,
       captcha_answer: answer.value,
     });
@@ -38,7 +37,6 @@ async function submit() {
     busy.value = false;
   }
 }
-const platform = ref(router.currentRoute.value.query.platform === '1');
 const options = ref<LoginOptions>();
 const challenge = ref<Challenge>();
 const answer = ref('');
@@ -53,7 +51,7 @@ async function refreshCaptcha() {
   challenge.value = undefined;
   answer.value = '';
   try {
-    challenge.value = await issueCaptcha(platform.value);
+    challenge.value = await issueCaptcha();
     deadline = Date.now() + challenge.value.expires_in * 1000;
     remaining.value = challenge.value.expires_in;
   } catch (e) {
@@ -66,7 +64,7 @@ async function loadOptions() {
   loading.value = true;
   options.value = undefined;
   try {
-    options.value = await loginOptions(platform.value);
+    options.value = await loginOptions();
     document.title = options.value.settings.site_name;
     if (options.value.settings.captcha_enabled) await refreshCaptcha();
     else {
@@ -78,13 +76,6 @@ async function loadOptions() {
   } finally {
     loading.value = false;
   }
-}
-async function switchEntry() {
-  platform.value = !platform.value;
-  error.value = '';
-  password.value = '';
-  await router.replace({ name: 'login', query: platform.value ? { platform: '1' } : {} });
-  await loadOptions();
 }
 onMounted(() => {
   void loadOptions();
@@ -185,14 +176,8 @@ onBeforeUnmount(() => clearInterval(timer));
       </div>
       <div class="access-content">
         <span class="access-eyebrow">{{ options?.settings.site_name || 'FLARE ADMIN' }}</span>
-        <h2>{{ platform ? '平台管理登录' : options?.settings.login_title || '登录工作台' }}</h2>
-        <p class="access-hint">
-          {{
-            platform
-              ? '使用平台管理员账号管理租户与系统默认配置。'
-              : options?.settings.login_description || '正在获取登录配置…'
-          }}
-        </p>
+        <h2>{{ options?.settings.login_title || '登录工作台' }}</h2>
+        <p class="access-hint">{{ options?.settings.login_description || '正在获取登录配置…' }}</p>
         <form @submit.prevent="submit" class="access-form">
           <div class="field">
             <label for="flare-username">账号<span>ACCOUNT</span></label
@@ -299,14 +284,6 @@ onBeforeUnmount(() => clearInterval(timer));
         <p class="access-help">账号无法使用？请联系管理员。</p>
         <button v-if="!options && !loading" class="entry-link" @click="loadOptions">
           重新加载登录配置
-        </button>
-        <button
-          v-if="options?.platform_available"
-          class="entry-link"
-          :disabled="busy || loading"
-          @click="switchEntry"
-        >
-          {{ platform ? '返回应用登录' : '平台管理员入口' }} <span aria-hidden="true">→</span>
         </button>
       </div>
       <footer class="panel-footer">

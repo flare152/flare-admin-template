@@ -5,7 +5,7 @@ use crate::{
 };
 use axum::{
     Json,
-    extract::{ConnectInfo, Extension, Query, State},
+    extract::{ConnectInfo, Extension, State},
     http::HeaderMap,
     response::{IntoResponse, Response},
 };
@@ -45,7 +45,7 @@ pub async fn login(
     headers: HeaderMap,
     Json(b): Json<Login>,
 ) -> Result<Response, ApiError> {
-    let (policy, _) = login_policy(&s, &headers, b.platform).await?;
+    let (policy, _) = login_policy(&s, &headers).await?;
     let result = commands(&s).login(b, policy).await?;
     let mut response =
         ok(json!({"access_token":result.token,"token_type":"Bearer","expires_in":3600}))?
@@ -100,46 +100,48 @@ pub fn host(h: &HeaderMap) -> Result<String, ApiError> {
         raw.parse().map_err(|_| ApiError::bad("访问域名无效"))?;
     Ok(flare_settings::domain::normalize_host(authority.host())?)
 }
-#[derive(Default, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Entry {
-    #[serde(default)]
-    pub platform: bool,
-}
 async fn login_policy(
     s: &AppState,
     h: &HeaderMap,
-    platform: bool,
 ) -> Result<(LoginPolicy, flare_settings::domain::Effective), ApiError> {
     let host = host(h)?;
-    let (tenant_id, tenant_code) = if platform {
-        if s.deployment.mode != flare_settings::domain::AppMode::Multi
-            || !s.deployment.entry_hosts.contains(&host)
-        {
-            return Err(ApiError::forbidden());
+    let allow_platform = s.deployment.mode == flare_settings::domain::AppMode::Multi
+        && s.deployment.entry_hosts.contains(&host);
+    let realm = match settings(s).realm(&host, &s.deployment).await {
+        Ok(realm) => realm,
+        Err(flare_kernel::Error::Forbidden) if allow_platform => {
+            // A disabled default workspace must not lock platform operators out of recovery.
+            let effective = settings(s).get(None).await?.effective;
+            return Ok((
+                LoginPolicy {
+                    tenant_id: None,
+                    tenant_code: None,
+                    allow_platform: true,
+                    captcha_enabled: effective.captcha_enabled,
+                },
+                effective,
+            ));
         }
-        (None, None)
-    } else {
-        let r = settings(s).realm(&host, &s.deployment).await?;
-        (Some(r.tenant_id), Some(r.tenant_code))
+        Err(error) => return Err(error.into()),
     };
-    let effective = settings(s).get(tenant_id.as_deref()).await?.effective;
+    let mut effective = settings(s).get(Some(&realm.tenant_id)).await?.effective;
+    // The shared entry must satisfy both accepted account scopes before credentials are checked.
+    if allow_platform {
+        effective.captcha_enabled |= settings(s).get(None).await?.effective.captcha_enabled;
+    }
     Ok((
         LoginPolicy {
-            tenant_id,
-            tenant_code,
+            tenant_id: Some(realm.tenant_id),
+            tenant_code: Some(realm.tenant_code),
+            allow_platform,
             captcha_enabled: effective.captcha_enabled,
         },
         effective,
     ))
 }
-pub async fn options(
-    State(s): State<AppState>,
-    Query(entry): Query<Entry>,
-    h: HeaderMap,
-) -> Result<Response, ApiError> {
-    let (_, effective) = login_policy(&s, &h, entry.platform).await?;
-    let mut response=ok(json!({"mode":s.deployment.mode,"settings":effective,"platform_available":s.deployment.mode==flare_settings::domain::AppMode::Multi&&s.deployment.entry_hosts.contains(&host(&h)?)}))?.into_response();
+pub async fn options(State(s): State<AppState>, h: HeaderMap) -> Result<Response, ApiError> {
+    let (_, effective) = login_policy(&s, &h).await?;
+    let mut response = ok(json!({"mode":s.deployment.mode,"settings":effective}))?.into_response();
     response
         .headers_mut()
         .insert("cache-control", "no-store".parse().unwrap());
@@ -149,9 +151,8 @@ pub async fn captcha(
     State(s): State<AppState>,
     ConnectInfo(peer): ConnectInfo<std::net::SocketAddr>,
     h: HeaderMap,
-    Json(entry): Json<Entry>,
 ) -> Result<Response, ApiError> {
-    let (policy, _) = login_policy(&s, &h, entry.platform).await?;
+    let (policy, _) = login_policy(&s, &h).await?;
     let mut response = ok(commands(&s)
         .issue_captcha(policy, &peer.ip().to_string())
         .await?)?

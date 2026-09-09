@@ -48,7 +48,9 @@ impl<R: IdentityRepository, Q: IdentityReadModel, J: TokenProvider, C: CaptchaPr
                 .await?;
         }
         let actor = self.read.credentials(&input).await?;
-        if actor.tenant_id != policy.tenant_id {
+        if actor.tenant_id != policy.tenant_id
+            && !(policy.allow_platform && actor.tenant_id.is_none() && actor.role == "super_admin")
+        {
             return Err(Error::Unauthorized);
         }
         let token = self.tokens.issue(&actor)?;

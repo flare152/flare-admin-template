@@ -20,8 +20,6 @@ pub struct Login {
     pub password: String,
     #[serde(skip)]
     pub tenant_code: Option<String>,
-    #[serde(default)]
-    pub platform: bool,
     pub captcha_id: Option<String>,
     pub captcha_answer: Option<String>,
 }
@@ -78,6 +76,7 @@ pub fn validate_identity(actor: &Actor, claims: &Claims) -> Result<()> {
 }
 
 pub struct LoginPolicy {
+    pub allow_platform: bool,
     pub tenant_id: Option<String>,
     pub tenant_code: Option<String>,
     pub captcha_enabled: bool,

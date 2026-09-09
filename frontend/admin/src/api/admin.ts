@@ -34,7 +34,7 @@ export interface AdminNavigation {
 export const login = (
   username: string,
   password: string,
-  verification: { platform?: boolean; captcha_id?: string; captcha_answer?: string } = {},
+  verification: { captcha_id?: string; captcha_answer?: string } = {},
 ) =>
   unwrap(
     http.post<ApiResponse<AuthToken>>('/api/v1/admin/rbac/auth/login', {
@@ -52,7 +52,6 @@ export const revokeSession = () => http.post('/api/v1/admin/auth/logout');
 
 export interface LoginOptions {
   mode: 'single' | 'multi';
-  platform_available: boolean;
   settings: {
     site_name: string;
     login_title: string;
@@ -65,18 +64,13 @@ export interface Challenge {
   image: string;
   expires_in: number;
 }
-export const loginOptions = (platform = false) =>
+export const loginOptions = () =>
   unwrap(
     http.get<ApiResponse<LoginOptions>>('/api/v1/admin/auth/options', {
-      params: { platform },
       skipAuthRefresh: true,
     }),
   );
-export const issueCaptcha = (platform = false) =>
+export const issueCaptcha = () =>
   unwrap(
-    http.post<ApiResponse<Challenge>>(
-      '/api/v1/admin/auth/captcha',
-      { platform },
-      { skipAuthRefresh: true },
-    ),
+    http.post<ApiResponse<Challenge>>('/api/v1/admin/auth/captcha', {}, { skipAuthRefresh: true }),
   );

@@ -30,7 +30,7 @@ def call(method,path,body=None,token=None,status=200,headers=None):
     if code==200 and "code" in data:assert data["code"]==200,data
     return data.get("data",data)
 def login(name,tenant=None):
-    return call("POST","/api/v1/admin/rbac/auth/login",{"username":name,"password":password,"platform":name=="superAdmin"},headers={"Host":"b.example.test"} if tenant=="tenant_b" else None)["access_token"]
+    return call("POST","/api/v1/admin/rbac/auth/login",{"username":name,"password":password},headers={"Host":"b.example.test"} if tenant=="tenant_b" else None)["access_token"]
 base="/api/v1/admin"
 try:
     subprocess.run(["createdb",db],check=True)
@@ -55,6 +55,7 @@ try:
     call("PUT",base+"/system/domains",[{"hostname":"b.example.test","tenant_id":tid}],platform)
     other=login("admin","tenant_b")
     assert call("GET",base+"/me",token=other)["tenant_id"]==tid
+    call("POST",base+"/rbac/auth/login",{"username":"admin","password":password,"platform":True},status=422)
     # Configuration inheritance, domain isolation and one-time captcha enforcement.
     settings_path=base+"/system/settings"
     snapshot=call("GET",settings_path,token=admin)["snapshot"]
@@ -62,7 +63,7 @@ try:
     call("GET",base+"/auth/options",headers={"Host":"unknown.example.test"},status=404)
     call("POST",base+"/rbac/auth/login",{"username":"admin","password":password,"tenant_code":"default"},status=422)
     call("GET",base+"/me",token=admin,headers={"Host":"b.example.test"},status=403)
-    call("POST",base+"/rbac/auth/login",{"username":"superAdmin","password":password,"platform":True},headers={"Host":"b.example.test"},status=403)
+    call("POST",base+"/rbac/auth/login",{"username":"superAdmin","password":password},headers={"Host":"b.example.test"},status=401)
     global_before=call("GET",settings_path,token=platform)["snapshot"]
     global_after=call("PUT",settings_path,{"overrides":{"captcha_enabled":True,"site_name":"Global Flare"},"revision":global_before["revision"]},platform)["snapshot"]
     call("PUT",settings_path,{"overrides":{},"revision":global_before["revision"]},platform,status=409)
@@ -89,6 +90,9 @@ try:
     call("POST",base+"/rbac/auth/login",fixture(expired=True),status=400)
     call("POST",base+"/rbac/auth/login",fixture(tid),status=400)
     body=fixture();call("POST",base+"/rbac/auth/login",body)
+    platform_body=fixture();platform_body["username"]="superAdmin"
+    call("POST",base+"/rbac/auth/login",platform_body)
+    call("POST",base+"/rbac/auth/login",{"username":"superAdmin","password":password},status=400)
     call("POST",base+"/rbac/auth/login",body,status=400)
     call("PUT",settings_path,{"overrides":global_before["overrides"],"revision":global_after["revision"]},platform)
     assert not call("GET",base+"/auth/options")["settings"]["captcha_enabled"]
@@ -190,18 +194,21 @@ try:
     else:raise RuntimeError("Single application failed to start")
     original_port=port;port=port2
     options=call("GET",base+"/auth/options")
-    assert options["mode"]=="single" and not options["platform_available"]
+    assert options["mode"]=="single" and "platform_available" not in options
     call("GET",base+"/me",token=other,status=403)
     call("GET",base+"/me",token=platform,status=403)
     call("GET",base+"/rbac/tenants",token=space_token,status=403)
     call("GET",base+"/auth/options",headers={"Host":"b.example.test"},status=404)
-    call("POST",base+"/rbac/auth/login",{"username":"superAdmin","password":password,"platform":True},status=403)
+    call("POST",base+"/rbac/auth/login",{"username":"superAdmin","password":password},status=401)
     single=call("POST",base+"/rbac/auth/login",{"username":"admin","password":" "+password+"x "})["access_token"]
     assert call("GET",base+"/me",token=single)["app_mode"]=="single"
     port=original_port
     # Tenant disable also invalidates existing access.
     call("PUT",base+"/rbac/tenants/"+tid,{"code":"tenant_b","name":"租户 B","is_active":False},platform)
     call("GET",base+"/me",token=other,status=401)
+    call("PUT",base+"/rbac/tenants/1000000000000000001",{"code":"default","name":"默认租户","is_active":False},platform)
+    login("superAdmin")
+    call("POST",base+"/rbac/auth/login",{"username":"admin","password":" "+password+"x "},status=401)
     print(f"PASS: {checks} HTTP checks; tenant isolation, dictionaries, scheduler, files, audit, live RBAC and session revocation")
 finally:
     if second:

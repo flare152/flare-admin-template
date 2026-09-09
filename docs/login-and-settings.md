@@ -14,7 +14,7 @@ APP_ENTRY_HOSTS=localhost,127.0.0.1,admin.example.com
 
 单应用模式使用默认工作空间的 `admin` 账号。禁止平台账号登录、其他租户会话、独立租户域名及租户管理接口。内部保留 tenant_id 作为隔离键，方便以后切换为多租户，切换模式不复制或合并任何数据。
 
-多租户设置 `APP_MODE=multi`。主入口使用默认工作空间；点击登录页的“平台管理员入口”（`/login?platform=1`），使用 `superAdmin` 管理租户、系统默认配置和域名。平台入口只能在 APP_ENTRY_HOSTS 中的域名使用。进入“系统配置 → 租户登录域名”，绑定域名和租户。不同租户可使用同名账号，凭据始终在解析出的租户中校验。
+多租户设置 `APP_MODE=multi`。主入口使用默认工作空间；平台账号 `superAdmin` 与应用账号共用 `/login` 的同一个表单，不需要切换入口或选择身份。后端校验凭据后确定身份和权限；平台账号只能在 APP_ENTRY_HOSTS 中的主入口使用。进入“系统配置 → 租户登录域名”，绑定域名和租户。不同租户可使用同名账号，凭据始终在解析出的租户中校验。
 
 域名需在 DNS/hosts 中指向部署入口，反向代理保留原始 Host。端口不属于绑定内容。未知域名拒绝访问；停用租户不会回退到默认工作空间。应用不接受 X-Tenant-Id 或 X-Forwarded-Host 切换登录范围。受信任的主入口允许既有租户会话访问，数据仍按会话隔离；独立租户域名同时限制会话租户一致。
 
@@ -26,13 +26,13 @@ APP_ENTRY_HOSTS=localhost,127.0.0.1,admin.example.com
 
 生效顺序为内置默认值 → 系统默认值 → 租户覆盖。`null` 表示继承；显式 `false` 可以覆盖系统的 `true`。租户管理员只能编辑当前租户，平台管理员可以选择系统默认或目标租户。配置保存使用 revision 乐观锁，并登记操作日志。单应用仍使用默认工作空间的设置，未来切换模式可继续复用。
 
-系统配置中的验证码为“账号密码 + 图形验证码”，不是短信/邮箱免密码登录。默认关闭，在配置页可开启。开启后登录 POST 每次读取当前配置，即使客户端删除验证码字段也无法绕过。
+系统配置中的验证码为“账号密码 + 图形验证码”，不是短信/邮箱免密码登录。默认关闭，在配置页可开启。开启后登录 POST 每次读取当前配置，即使客户端删除验证码字段也无法绕过。共用主入口同时允许平台和默认应用账号，因此只要系统默认或默认应用任一开启验证码，所有账号都必须验证，且不按输入账号暴露身份配置。独立租户域名仍按自己的最终配置处理，单应用模式只按默认应用配置处理。
 
 ## 验证码与接口
 
-- `GET /api/v1/admin/auth/options?platform=false`：当前入口公开品牌、模式与验证码开关；不返回内部配置或秘密。
-- `POST /api/v1/admin/auth/captcha`，请求 `{ "platform": false }`：返回 id、PNG data URL、expires_in。每个入口范围和直接连接 IP 每分钟最多 30 次；反向代理下共享代理 IP，需按实际负载扩展可信代理限流适配。
-- `POST /api/v1/admin/rbac/auth/login`：username、password、platform（可选）、captcha_id、captcha_answer；原 tenant_code 字段不再接受。
+- `GET /api/v1/admin/auth/options`：当前入口公开品牌、模式与验证码开关；不返回内部配置或秘密。
+- `POST /api/v1/admin/auth/captcha`，请求 `{}`：返回 id、PNG data URL、expires_in。每个入口范围和直接连接 IP 每分钟最多 30 次；反向代理下共享代理 IP，需按实际负载扩展可信代理限流适配。
+- `POST /api/v1/admin/rbac/auth/login`：username、password、captcha_id、captcha_answer；不接受 platform 或 tenant_code 身份选择字段。
 - `GET/PUT /api/v1/admin/system/settings?tenant_id=...`：配置快照与修改；PUT 接收 overrides、revision。租户不能指定其他 tenant_id。
 - `GET/PUT /api/v1/admin/system/domains`：平台专用域名绑定列表；PUT 整体替换，失败事务回滚。
 
