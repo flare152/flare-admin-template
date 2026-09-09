@@ -8,7 +8,6 @@ import {
   NSpace,
   NInput,
   NInputNumber,
-  NSwitch,
   NForm,
   NFormItem,
   NModal,
@@ -20,6 +19,8 @@ import {
   type DataTableColumns,
 } from 'naive-ui';
 import { dateTime } from '@/api/system';
+import DictionarySelect from '@/components/DictionarySelect.vue';
+import { useDictionary } from '@/composables/useDictionary';
 import ListPage from '@/components/ListPage/ListPage.vue';
 import { useAuthStore } from '@/stores/auth';
 import { listAsset, saveAsset, deleteAsset, type AssetInput, type AssetRecord } from '@/api/asset';
@@ -46,6 +47,18 @@ const empty = (): AssetInput => ({
   is_active: true,
 });
 const form = ref<AssetInput>(empty());
+const status = ref<string | string[] | null>('enabled');
+const {
+  options: statusOptions,
+  loading: statusLoading,
+  error: statusError,
+  reload: reloadStatus,
+  labelOf: statusLabel,
+} = useDictionary('common_status');
+const statusCode = (active: boolean) => (active ? 'enabled' : 'disabled');
+async function refresh() {
+  await Promise.all([load(), reloadStatus()]);
+}
 let request = 0;
 async function load() {
   const current = ++request;
@@ -80,6 +93,8 @@ function edit(row?: AssetRecord) {
         is_active: row.is_active,
       }
     : empty();
+  status.value = statusCode(form.value.is_active);
+  void reloadStatus();
   show.value = true;
 }
 async function save() {
@@ -92,6 +107,16 @@ async function save() {
     message.warning('资产数量不能为负数');
     return;
   }
+  if (
+    statusLoading.value ||
+    statusError.value ||
+    (status.value !== 'enabled' && status.value !== 'disabled') ||
+    !statusOptions.value.some((option) => option.value === status.value)
+  ) {
+    message.warning('请从通用状态字典选择有效状态；字典值应为 enabled 或 disabled');
+    return;
+  }
+  form.value.is_active = status.value === 'enabled';
   saving.value = true;
   try {
     await saveAsset(form.value, editing.value);
@@ -140,10 +165,8 @@ const columns: DataTableColumns<AssetRecord> = [
     key: 'is_active',
     width: 85,
     render: (row) =>
-      h(
-        NTag,
-        { size: 'small', bordered: false, type: row.is_active ? 'success' : 'default' },
-        () => (row.is_active ? '启用' : '停用'),
+      h(NTag, { size: 'small', bordered: false, type: row.is_active ? 'success' : 'default' }, () =>
+        statusLabel(statusCode(row.is_active)),
       ),
   },
   {
@@ -174,7 +197,7 @@ onMounted(load);
   <ListPage
     :aria-label="title"
     :loading="loading"
-    :error="error"
+    :error="error || (statusError ? `状态字典加载失败：${statusError}，请点击刷新重试` : '')"
     @search="search"
     @reset="
       keyword = '';
@@ -197,7 +220,7 @@ onMounted(load);
           search();
         "
         >重置</n-button
-      ><n-button quaternary :disabled="loading" @click="load">刷新</n-button></template
+      ><n-button quaternary :disabled="loading" @click="refresh">刷新</n-button></template
     >
     <template #actions
       ><n-button v-if="auth.hasButton('admin:assets:create')" type="primary" @click="edit()"
@@ -257,9 +280,16 @@ onMounted(load);
             :precision="0"
             style="width: 100%"
         /></n-form-item-gi>
-        <n-form-item-gi label="启用资产"
-          ><n-switch v-model:value="form.is_active"
-        /></n-form-item-gi>
+        <n-form-item-gi label="状态" required>
+          <DictionarySelect
+            v-if="show"
+            v-model:value="status"
+            dictionary-code="common_status"
+            placeholder="请选择资产状态"
+            :clearable="false"
+            :disabled="saving"
+          />
+        </n-form-item-gi>
       </n-grid>
       <n-form-item label="备注"
         ><n-input

@@ -8,6 +8,12 @@
 
 页面沿用固定查询、可选操作栏、可滚动表格和固定分页。保管人暂为自由文本，展示生成单表后如何继续补充业务规则。
 
+## 状态使用数据字典
+
+列表标签通过 `useDictionary('common_status')` 获取，编辑表单复用 `DictionarySelect`。字典值 `enabled` 对应 `is_active=true`，`disabled` 对应 `false`；显示名称可按租户修改，业务值保持稳定。状态字典加载失败或选择无效时不提交；列表刷新会重新加载标签，未知值显示原始编码。
+
+默认租户已内置“通用状态”。其他租户使用资产示例前，需在该租户的数据字典中创建并启用 `common_status`，添加 `enabled`、`disabled` 两项；无需授予业务用户字典管理权限。该示例仍是二态资产，不会将新增字典值自动扩展成新的领域状态。
+
 ## 从生成到业务实现
 
 1. 生成源为 `examples/modules/asset.json`。实际执行了生成器的预览与 `--write --grant-admin`，生成清单保存在 `.flare/modules/asset.json`。
