@@ -125,6 +125,40 @@ fn error_message(source: &str, status: u16, locale: &str) -> (String, String, Va
         json!({}),
     )
 }
+/// Resolve registered keys only. Unknown keys use a safe status fallback.
+fn structured_message(error: &Value, locale: &str) -> Option<(String, String, Value)> {
+    let key = error["message_key"].as_str()?;
+    let entry = ERRORS
+        .iter()
+        .find(|entry| entry["key"].as_str() == Some(key))?;
+    let mut message = entry[locale].as_str()?.to_owned();
+    let params = error["params"].as_object().cloned().unwrap_or_default();
+    // Single-pass interpolation: parameter values are never treated as templates.
+    let source = message.clone();
+    message.clear();
+    let mut rest = source.as_str();
+    while let Some(start) = rest.find('{') {
+        message.push_str(&rest[..start]);
+        let tail = &rest[start + 1..];
+        let end = tail.find('}')?;
+        let value = params.get(&tail[..end])?.as_str()?;
+        message.push_str(value);
+        rest = &tail[end + 1..];
+    }
+    message.push_str(rest);
+    Some((key.into(), message, json!(params)))
+}
+fn category(status: u16) -> &'static str {
+    match status {
+        401 => "authentication",
+        403 => "authorization",
+        404 => "not_found",
+        409 => "conflict",
+        429 => "rate_limit",
+        500..=599 => "server",
+        _ => "validation",
+    }
+}
 pub async fn response_language(req: Request, next: Next) -> Response {
     let locale = request_locale(req.headers());
     let response = next.run(req).await;
@@ -140,12 +174,17 @@ pub async fn response_language(req: Request, next: Next) -> Response {
             .as_str()
             .or_else(|| body["reason"].as_str())
             .unwrap_or("");
-        let (key, message, params) = error_message(source, parts.status.as_u16(), locale);
+        let (key, message, params) = if body["error"]["message_key"].is_string() {
+            structured_message(&body["error"], locale)
+                .unwrap_or_else(|| error_message("", parts.status.as_u16(), locale))
+        } else {
+            error_message(source, parts.status.as_u16(), locale)
+        };
         body["code"] = json!(parts.status.as_u16());
         body["data"] = Value::Null;
         body["message"] = json!(message);
         body["reason"] = json!(key);
-        body["error"] = json!({"message_key":key,"error_code":parts.status.as_u16(),"category":"request","params":params,"timestamp":std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64});
+        body["error"] = json!({"message_key":key,"error_code":parts.status.as_u16(),"business_code":key,"category":category(parts.status.as_u16()),"request_id":parts.headers.get("x-request-id").and_then(|v|v.to_str().ok()),"params":params,"timestamp":std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64});
         let mut result = Json(body).into_response();
         parts.headers.remove("content-length");
         parts.headers.remove("content-type");
@@ -167,6 +206,20 @@ pub async fn response_language(req: Request, next: Next) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn structured_errors_interpolate_once_and_reject_unknown_keys() {
+        let error = json!({"message_key":"error.validation.length","params":{"field":"{max}","min":"1","max":"8"}});
+        let (key, message, params) = structured_message(&error, "en-US").unwrap();
+        assert_eq!(key, "error.validation.length");
+        assert_eq!(message, "{max} must contain between 1 and 8 characters.");
+        assert_eq!(params["field"], "{max}");
+        assert!(structured_message(&json!({"message_key":"private.sql"}), "en-US").is_none());
+        assert!(
+            structured_message(&json!({"message_key":"error.validation.length"}), "en-US")
+                .is_none()
+        );
+        assert_eq!(category(409), "conflict");
+    }
     #[test]
     fn negotiates_languages_and_quality() {
         for (input, expected) in [

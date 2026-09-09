@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorMessage, notifyError } from '@/api/errors';
 import { computed } from 'vue';
 
 import { t } from '@/i18n';
@@ -45,7 +46,7 @@ async function load() {
     rows.value = data.items;
     total.value = data.total;
   } catch (e) {
-    error.value = String(e);
+    error.value = errorMessage(e);
   } finally {
     loading.value = false;
   }
@@ -76,7 +77,7 @@ async function upload(event: Event) {
     page.value = 1;
     await load();
   } catch (e) {
-    message.error(String(e));
+    notifyError(e, message.error);
   } finally {
     uploading.value = false;
     input.value = '';
@@ -95,7 +96,7 @@ async function download(row: Asset) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   } catch (e) {
-    message.error(e instanceof Error ? e.message : t('下载失败，请重试'));
+    notifyError(e, message.error);
   } finally {
     downloading.value = '';
   }
@@ -113,7 +114,7 @@ async function save() {
     message.success(t('文件已重命名'));
     await load();
   } catch (e) {
-    message.error(String(e));
+    notifyError(e, message.error);
   } finally {
     saving.value = false;
   }
@@ -130,7 +131,7 @@ function remove(row: Asset) {
         message.success(t('文件已删除'));
         await load();
       } catch (e) {
-        message.error(String(e));
+        notifyError(e, message.error);
         return false;
       }
     },

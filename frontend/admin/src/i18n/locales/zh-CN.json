@@ -743,5 +743,8 @@
   "icon.log-out": "退出",
   "icon.trash": "删除",
   "job.heartbeat.ok": "调度服务正常",
-  "i18n.inheritedValue": "继承默认（{value}）"
+  "i18n.inheritedValue": "继承默认（{value}）",
+  "error.validation.length": "{field}长度须在 {min} 到 {max} 个字符之间",
+  "error.validation.code": "编码仅支持字母、数字、下划线和短横线",
+  "error.network.timeout": "请求超时，请稍后重试"
 }

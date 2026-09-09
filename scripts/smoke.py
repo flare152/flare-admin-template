@@ -47,6 +47,9 @@ try:
     admin=login("admin","default");platform=login("superAdmin")
     nav=call("GET",base+"/me/navigation",token=admin)
     assert "admin:dictionaries" in nav["permission_codes"]
+    failure=call("POST",base+"/rbac/auth/login",{"username":"admin","password":"incorrect-test-password"},status=401,headers={"Accept-Language":"en-US"},envelope=True)
+    assert failure["error"]["business_code"]=="error.auth.failed"
+    assert failure["message"]=="Incorrect account or password."
     call("GET",base+"/system/dictionaries",status=401)
     assert call("GET",base+"/system/dictionaries?page=1&page_size=20&keyword=&uncategorized=false",token=admin)["total"]==1
     dictionary={"code":"order_status","name":"订单状态","name_i18n":{"en-US":"Order status"},"description":"smoke","is_active":True,"items":[{"label":"待处理","label_i18n":{"en-US":"Pending"},"value":"pending","sort_order":0,"is_active":True}]}
@@ -114,10 +117,17 @@ try:
         resource=spec["resource"];endpoint=base+"/system/"+resource
         body={"code":"generated_test","name":"Generated record",**{f["name"]:{"string":"测试内容","integer":7,"boolean":True}[f["type"]] for f in spec["fields"]}}
         if spec["name"] == "asset":
-            call("POST",endpoint,{**body,"quantity":-1},admin,status=400)
+            failure=call("POST",endpoint,{**body,"quantity":-1},admin,status=400,headers={"Accept-Language":"en-US"},envelope=True)
+            assert failure["error"]["business_code"]=="error.asset.quantity"
+            assert failure["error"]["category"]=="validation" and failure["error"]["request_id"]
+            assert failure["message"]=="Asset quantity cannot be negative."
         call("GET",endpoint,status=401)
         call("GET",endpoint,token=without_grants,status=403)
         call("POST",endpoint,body,without_grants,status=403)
+        invalid=call("POST",endpoint,{**body,"name":""},admin,status=400,headers={"Accept-Language":"en-US"},envelope=True)
+        assert invalid["error"]["business_code"]=="error.validation.length"
+        assert invalid["error"]["params"]=={"field":"name","min":"1","max":"128"}
+        assert "name must contain" in invalid["message"]
         created=call("POST",endpoint,body,admin)
         assert isinstance(created["id"],str) and created["revision"]==1
         call("POST",endpoint,body,admin,status=409)

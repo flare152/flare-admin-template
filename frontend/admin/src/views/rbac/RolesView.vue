@@ -100,6 +100,7 @@
 </template>
 
 <script setup lang="ts">
+import { notifyError } from '@/api/errors';
 import { t } from '@/i18n';
 
 import { computed, h, onMounted, ref, withDirectives } from 'vue';
@@ -195,7 +196,7 @@ async function resolveEffectiveTenantId(): Promise<boolean> {
     }
     return true;
   } catch (e: unknown) {
-    message.error(e instanceof Error ? e.message : t('解析租户失败'));
+    notifyError(e, message.error);
     return false;
   }
 }
@@ -207,7 +208,7 @@ async function reloadRoles() {
   try {
     roles.value = await listRoles(effectiveTenantId.value);
   } catch (e: unknown) {
-    message.error(e instanceof Error ? e.message : t('加载角色失败'));
+    notifyError(e, message.error);
   } finally {
     loading.value = false;
   }
@@ -254,7 +255,7 @@ async function submitRole() {
     showRoleModal.value = false;
     await reloadRoles();
   } catch (e: unknown) {
-    message.error(e instanceof Error ? e.message : t('保存角色失败'));
+    notifyError(e, message.error);
   }
 }
 
@@ -269,7 +270,7 @@ async function openPermAssign(row: IamRole) {
     permissionListForTransfer.value = poolPerms;
     selectedPermCodes.value = selected;
   } catch (e: unknown) {
-    message.error(e instanceof Error ? e.message : t('加载权限分配数据失败'));
+    notifyError(e, message.error);
   }
 }
 
@@ -285,7 +286,7 @@ async function submitRolePerms() {
     showPermModal.value = false;
     await reloadRoles();
   } catch (e: unknown) {
-    message.error(e instanceof Error ? e.message : t('保存权限分配失败'));
+    notifyError(e, message.error);
   }
 }
 
@@ -304,7 +305,7 @@ async function performDelete(row: IamRole) {
     message.success(t('角色删除成功'));
     await reloadRoles();
   } catch (e: unknown) {
-    message.error(e instanceof Error ? e.message : t('删除角色失败'));
+    notifyError(e, message.error);
   }
 }
 
@@ -346,7 +347,7 @@ onMounted(async () => {
     const ok = await resolveEffectiveTenantId();
     if (ok) await reloadRoles();
   } catch (e: unknown) {
-    message.error(e instanceof Error ? e.message : t('初始化失败'));
+    notifyError(e, message.error);
   }
 });
 </script>

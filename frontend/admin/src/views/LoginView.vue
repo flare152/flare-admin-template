@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorMessage } from '@/api/errors';
 import { t, localizedText } from '@/i18n';
 
 import LanguageSelect from '@/components/LanguageSelect.vue';
@@ -34,7 +35,7 @@ async function submit() {
     syncDynamicAdminRoutes(auth.menuTree);
     await router.replace(resolvePostLoginNavigation());
   } catch (e) {
-    error.value = e instanceof Error ? e.message : t('登录失败，请稍后重试');
+    error.value = errorMessage(e);
     await loadOptions();
   } finally {
     busy.value = false;
@@ -65,7 +66,7 @@ async function refreshCaptcha() {
     deadline = Date.now() + challenge.value.expires_in * 1000;
     remaining.value = challenge.value.expires_in;
   } catch (e) {
-    error.value = e instanceof Error ? e.message : t('验证码加载失败');
+    error.value = errorMessage(e);
   } finally {
     captchaLoading.value = false;
   }
@@ -81,7 +82,7 @@ async function loadOptions() {
       answer.value = '';
     }
   } catch (e) {
-    error.value = e instanceof Error ? e.message : t('登录配置加载失败');
+    error.value = errorMessage(e);
   } finally {
     loading.value = false;
   }

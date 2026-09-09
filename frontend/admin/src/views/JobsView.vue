@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorMessage, notifyError } from '@/api/errors';
 import { computed } from 'vue';
 
 import { t, systemText } from '@/i18n';
@@ -60,7 +61,7 @@ async function load() {
     rows.value = p.items;
     total.value = p.total;
   } catch (e) {
-    error.value = e instanceof Error ? e.message : t('请求失败，请重试');
+    error.value = errorMessage(e);
   } finally {
     busy.value = false;
   }
@@ -80,7 +81,7 @@ async function save() {
     message.success(t('任务已保存'));
     await load();
   } catch (e) {
-    message.error(e instanceof Error ? e.message : t('请求失败，请重试'));
+    notifyError(e, message.error);
   } finally {
     saving.value = false;
   }
@@ -91,7 +92,7 @@ async function execute(r: Job) {
     message.success(t('任务已加入执行队列'));
     await load();
   } catch (e) {
-    message.error(e instanceof Error ? e.message : t('请求失败，请重试'));
+    notifyError(e, message.error);
   }
 }
 async function history(id?: string) {
@@ -108,7 +109,7 @@ async function history(id?: string) {
     runs.value = p.items;
     runTotal.value = p.total;
   } catch (e) {
-    message.error(e instanceof Error ? e.message : t('请求失败，请重试'));
+    notifyError(e, message.error);
   } finally {
     runLoading.value = false;
   }
@@ -124,7 +125,7 @@ function remove(r: Job) {
         await systemDelete('/jobs', r.id);
         await load();
       } catch (e) {
-        message.error(e instanceof Error ? e.message : t('请求失败，请重试'));
+        notifyError(e, message.error);
         return false;
       }
     },
@@ -200,7 +201,7 @@ onMounted(async () => {
   try {
     handlers.value = await systemGet('/job-handlers');
   } catch (e) {
-    message.error(e instanceof Error ? e.message : t('请求失败，请重试'));
+    notifyError(e, message.error);
   }
   timer = setInterval(() => {
     if (runsShow.value) void history();

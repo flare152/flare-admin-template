@@ -1,4 +1,4 @@
-use flare_kernel::{required, Error, Result};
+use flare_kernel::{Result, fault::{Fault, string_length}};
 use serde::Deserialize;
 
 #[derive(Clone, Deserialize)]
@@ -14,10 +14,10 @@ impl @@Entity@@ {
     pub fn create(mut input: Input) -> Result<Self> {
         input.code = input.code.trim().to_owned();
         input.name = input.name.trim().to_owned();
-        required(&input.code, "编码", 64)?;
-        required(&input.name, "名称", 128)?;
+        string_length(&input.code, "code", 1, 64)?;
+        string_length(&input.name, "name", 1, 128)?;
         if !input.code.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-') {
-            return Err(Error::bad("编码仅支持字母、数字、下划线和短横线"));
+            return Err(Fault::validation("error.validation.code").into());
         }
 @@validation@@
         Ok(Self(input))

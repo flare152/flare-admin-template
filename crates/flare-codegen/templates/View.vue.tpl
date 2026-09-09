@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorMessage, notifyError } from '@/api/errors';
 import {ref,h,onMounted,computed} from 'vue';
 import {NButton,NSpace,NInput,@@widget_imports@@NForm,NFormItem,NModal,NDataTable,NPagination,NEmpty,useMessage,useDialog,type DataTableColumns} from 'naive-ui';
 import {dateTime} from '@/api/system';
@@ -11,11 +12,11 @@ const rows=ref<@@Entity@@Record[]>([]),total=ref(0),page=ref(1),keyword=ref(''),
 const empty=():@@Entity@@Input=>({code:'',name:'',@@js_defaults@@});
 const form=ref<@@Entity@@Input>(empty());
 let request=0;
-async function load(){const current=++request;loading.value=true;error.value='';try{const result=await list@@Entity@@(page.value,keyword.value);if(current===request){rows.value=result.items;total.value=result.total;}}catch(e){if(current===request)error.value=e instanceof Error?e.message:t('请求失败，请重试');}finally{if(current===request)loading.value=false;}}
+async function load(){const current=++request;loading.value=true;error.value='';try{const result=await list@@Entity@@(page.value,keyword.value);if(current===request){rows.value=result.items;total.value=result.total;}}catch(e){if(current===request)error.value=errorMessage(e);}finally{if(current===request)loading.value=false;}}
 function search(){page.value=1;void load();}
 function edit(row?:@@Entity@@Record){editing.value=row;form.value=row?{code:row.code,name:row.name,@@edit_fields@@}:empty();show.value=true;}
-async function save(){if(saving.value)return;if(!form.value.code.trim()||!form.value.name.trim()){message.warning(t('请填写编码与名称'));return;}saving.value=true;try{await save@@Entity@@(form.value,editing.value);show.value=false;message.success(t('保存成功'));await load();}catch(e){message.error(e instanceof Error?e.message:t('请求失败，请重试'));}finally{saving.value=false;}}
-function remove(row:@@Entity@@Record){dialog.warning({title:t('删除记录'),content:t('common.deleteNamed',{name:row.name}),positiveText:t('删除'),negativeText:t('取消'),onPositiveClick:async()=>{try{await delete@@Entity@@(row);if(rows.value.length===1 && page.value>1)page.value--;await load();message.success(t('已删除'));}catch(e){message.error(e instanceof Error?e.message:t('请求失败，请重试'));return false;}}});}
+async function save(){if(saving.value)return;if(!form.value.code.trim()||!form.value.name.trim()){message.warning(t('请填写编码与名称'));return;}saving.value=true;try{await save@@Entity@@(form.value,editing.value);show.value=false;message.success(t('保存成功'));await load();}catch(e){notifyError(e, message.error);}finally{saving.value=false;}}
+function remove(row:@@Entity@@Record){dialog.warning({title:t('删除记录'),content:t('common.deleteNamed',{name:row.name}),positiveText:t('删除'),negativeText:t('取消'),onPositiveClick:async()=>{try{await delete@@Entity@@(row);if(rows.value.length===1 && page.value>1)page.value--;await load();message.success(t('已删除'));}catch(e){notifyError(e, message.error);return false;}}});}
 const columns=computed<DataTableColumns<@@Entity@@Record>>(()=>[{title:t('编码'),key:'code',minWidth:140},{title:t('名称'),key:'name',minWidth:160},@@columns@@{title:t('更新时间'),key:'updated_at',minWidth:180,render:row=>dateTime(row.updated_at)},{title:t('操作'),key:'actions',width:160,render:row=>h(NSpace,{},()=>[auth.hasButton('admin:@@resource@@:update')?h(NButton,{text:true,type:'primary',onClick:()=>edit(row)},()=> t('编辑')):null,auth.hasButton('admin:@@resource@@:delete')?h(NButton,{text:true,type:'error',onClick:()=>remove(row)},()=> t('删除')):null])}]);
 onMounted(load);
 </script>

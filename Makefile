@@ -33,3 +33,7 @@ test:
 	cargo test --workspace --locked
 	cargo build --locked --bin admin-api
 	python3 scripts/smoke.py
+
+.PHONY: sync-errors
+sync-errors:
+	python3 scripts/sync-error-locales.py

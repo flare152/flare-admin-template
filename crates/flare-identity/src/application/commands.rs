@@ -1,5 +1,8 @@
 use super::*;
-use flare_kernel::Error;
+use flare_kernel::{
+    Error,
+    fault::{Fault, FaultKind},
+};
 pub struct LoginResult {
     pub token: String,
     pub actor: Actor,
@@ -47,11 +50,20 @@ impl<R: IdentityRepository, Q: IdentityReadModel, J: TokenProvider, C: CaptchaPr
                 )
                 .await?;
         }
-        let actor = self.read.credentials(&input).await?;
+        let actor = self
+            .read
+            .credentials(&input)
+            .await
+            .map_err(|error| match error {
+                Error::Unauthorized => {
+                    Fault::new(FaultKind::Authentication, "error.auth.failed").into()
+                }
+                other => other,
+            })?;
         if actor.tenant_id != policy.tenant_id
             && !(policy.allow_platform && actor.tenant_id.is_none() && actor.role == "super_admin")
         {
-            return Err(Error::Unauthorized);
+            return Err(Fault::new(FaultKind::Authentication, "error.auth.failed").into());
         }
         let token = self.tokens.issue(&actor)?;
         self.repository.login(&key, &token, &actor).await?;

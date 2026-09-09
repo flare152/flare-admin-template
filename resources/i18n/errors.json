@@ -520,5 +520,17 @@
     "source": "x-tenant-id required",
     "zh-CN": "租户标识不能为空",
     "en-US": "X-tenant-id required."
+  },
+  {
+    "key": "error.validation.length",
+    "source": "error.validation.length",
+    "zh-CN": "{field}长度须在 {min} 到 {max} 个字符之间",
+    "en-US": "{field} must contain between {min} and {max} characters."
+  },
+  {
+    "key": "error.validation.code",
+    "source": "error.validation.code",
+    "zh-CN": "编码仅支持字母、数字、下划线和短横线",
+    "en-US": "Code may contain only letters, digits, underscores and hyphens."
   }
 ]

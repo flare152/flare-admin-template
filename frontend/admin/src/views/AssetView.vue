@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorMessage, notifyError } from '@/api/errors';
 import { computed } from 'vue';
 
 import { t } from '@/i18n';
@@ -75,7 +76,7 @@ async function load() {
       total.value = result.total;
     }
   } catch (e) {
-    if (current === request) error.value = e instanceof Error ? e.message : t('请求失败，请重试');
+    if (current === request) error.value = errorMessage(e);
   } finally {
     if (current === request) loading.value = false;
   }
@@ -128,7 +129,7 @@ async function save() {
     message.success(t('保存成功'));
     await load();
   } catch (e) {
-    message.error(e instanceof Error ? e.message : t('请求失败，请重试'));
+    notifyError(e, message.error);
   } finally {
     saving.value = false;
   }
@@ -146,7 +147,7 @@ function remove(row: AssetRecord) {
         await load();
         message.success(t('已删除'));
       } catch (e) {
-        message.error(e instanceof Error ? e.message : t('请求失败，请重试'));
+        notifyError(e, message.error);
         return false;
       }
     },

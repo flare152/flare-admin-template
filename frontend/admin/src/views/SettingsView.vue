@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorMessage, notifyError } from '@/api/errors';
 import { localizedText, t, type Translations } from '@/i18n';
 
 import TranslationFields from '@/components/TranslationFields.vue';
@@ -77,7 +78,7 @@ async function load() {
     );
     values.value = { ...data.value.snapshot.overrides };
   } catch (e) {
-    error.value = String(e);
+    error.value = errorMessage(e);
   } finally {
     loading.value = false;
   }
@@ -97,7 +98,7 @@ async function save() {
     await auth.ensureMe(true);
     message.success(t('配置已保存，下次登录立即生效'));
   } catch (e) {
-    message.error(String(e));
+    notifyError(e, message.error);
   } finally {
     saving.value = false;
   }
@@ -110,7 +111,7 @@ async function saveDomains() {
     );
     message.success(t('域名绑定已保存'));
   } catch (e) {
-    message.error(String(e));
+    notifyError(e, message.error);
   } finally {
     domainSaving.value = false;
   }
@@ -127,7 +128,7 @@ async function loadPlatform() {
     bindings.value = domains;
     domainsReady.value = true;
   } catch (e) {
-    message.error(t('租户域名加载失败：') + String(e));
+    message.error(t('租户域名加载失败：') + errorMessage(e));
   }
 }
 onMounted(async () => {

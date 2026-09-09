@@ -1,4 +1,7 @@
-use flare_kernel::{Error, Result, required};
+use flare_kernel::{
+    Result,
+    fault::{Fault, string_length},
+};
 use serde::Deserialize;
 
 #[derive(Clone, Deserialize)]
@@ -18,26 +21,20 @@ impl Asset {
     pub fn create(mut input: Input) -> Result<Self> {
         input.code = input.code.trim().to_owned();
         input.name = input.name.trim().to_owned();
-        required(&input.code, "编码", 64)?;
-        required(&input.name, "名称", 128)?;
+        string_length(&input.code, "code", 1, 64)?;
+        string_length(&input.name, "name", 1, 128)?;
         if !input
             .code
             .bytes()
             .all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
         {
-            return Err(Error::bad("编码仅支持字母、数字、下划线和短横线"));
+            return Err(Fault::validation("error.validation.code").into());
         }
-        if input.location.chars().count() > 128 {
-            return Err(Error::bad("存放位置不能超过 128 个字符"));
-        }
-        if input.custodian.chars().count() > 64 {
-            return Err(Error::bad("保管人不能超过 64 个字符"));
-        }
-        if input.description.chars().count() > 500 {
-            return Err(Error::bad("备注不能超过 500 个字符"));
-        }
+        string_length(&input.location, "location", 0, 128)?;
+        string_length(&input.custodian, "custodian", 0, 64)?;
+        string_length(&input.description, "description", 0, 500)?;
         if input.quantity < 0 {
-            return Err(Error::bad("资产数量不能为负数"));
+            return Err(Fault::validation("error.asset.quantity").into());
         }
         Ok(Self(input))
     }

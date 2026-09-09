@@ -2,6 +2,8 @@
 use serde::Deserialize;
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    #[error(transparent)]
+    Business(#[from] fault::Fault),
     #[error("登录已失效，请重新登录")]
     Unauthorized,
     #[error("没有访问权限")]
@@ -87,3 +89,5 @@ mod tests {
 }
 
 pub mod localization;
+
+pub mod fault;

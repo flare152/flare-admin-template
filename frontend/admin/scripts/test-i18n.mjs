@@ -43,6 +43,20 @@ for (const entry of serverErrors) {
   assert.equal(zh[entry.key], entry['zh-CN'], `Server/client mismatch: ${entry.key}`);
   assert.equal(catalogs['en-US'][entry.key], entry['en-US'], `Server/client mismatch: ${entry.key}`);
 }
+const registeredErrors = new Set(serverErrors.map((entry) => entry.key));
+async function checkFaultKeys(directory) {
+  for (const entry of await readdir(directory, {withFileTypes:true})) {
+    const file = new URL(entry.name + (entry.isDirectory() ? '/' : ''), directory);
+    if (entry.isDirectory()) { await checkFaultKeys(file); continue; }
+    if (!/\.(rs|tpl)$/.test(entry.name)) continue;
+    const source = await readFile(file, 'utf8');
+    for (const match of source.matchAll(/Fault::(?:validation\(\s*|new\(\s*FaultKind::\w+,\s*)"([^"]+)"/g)) {
+      assert.ok(registeredErrors.has(match[1]), `Unregistered error key ${match[1]} in ${file.pathname}`);
+    }
+  }
+}
+await checkFaultKeys(new URL('../../../crates/', import.meta.url));
+await checkFaultKeys(new URL('../../../src/', import.meta.url));
 const vite = await createServer({ cacheDir: 'node_modules/.cache/i18n-test-vite', server: { middlewareMode: true }, appType: 'custom', ssr: { noExternal: ['naive-ui'] }, resolve: { alias: { 'naive-ui': fileURLToPath(new URL('../node_modules/naive-ui/es/locales/index.mjs', import.meta.url)) } } });
 try {
   const { t, setLocale, locale, localizedDateTime, menuLabel, systemText, localizedText, permissionLabel } = await vite.ssrLoadModule('/src/i18n/index.ts');
@@ -72,7 +86,21 @@ try {
       assert.equal(t(key, params), expected, `${language}: ${key}`);
     }
   }
+  const { AppError, normalizeError, errorMessage, notifyError } = await vite.ssrLoadModule('/src/api/errors.ts');
+  const structured = new AppError({code:400,error:{message_key:'error.validation.length', business_code:'NAME_LENGTH', params:{field:'name',min:'1',max:'8'},request_id:'trace-123'}});
+  setLocale('en-US');
+  assert.equal(structured.message, 'name must contain between 1 and 8 characters.');
+  assert.equal(structured.businessCode, 'NAME_LENGTH');
+  assert.equal(structured.requestId, 'trace-123');
+  assert.equal(normalizeError(structured), structured);
+  assert.equal(errorMessage({__CANCEL__:true}), '');
+  const notifications = [];
+  notifyError({__CANCEL__:true}, (text) => notifications.push(text));
+  notifyError(structured, (text) => notifications.push(text));
+  assert.deepEqual(notifications, [structured.message]);
+  assert.match(normalizeError({isAxiosError:true,code:'ECONNABORTED'}).message, /timed out/);
   setLocale('zh-CN');
+  assert.equal(structured.message, 'name长度须在 1 到 8 个字符之间');
   assert.equal(t('保存'), '保存');
   console.log(`PASS: ${Object.keys(zh).length} bilingual messages, parameters, locale switching, dates and data boundaries`);
 } finally {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorMessage, notifyError } from '@/api/errors';
 import { t } from '@/i18n';
 
 import ListPage from '@/components/ListPage/ListPage.vue';
@@ -54,7 +55,7 @@ async function load() {
   try {
     rows.value = await listTenants();
   } catch (e) {
-    error.value = String(e);
+    error.value = errorMessage(e);
   } finally {
     loading.value = false;
   }
@@ -99,7 +100,7 @@ async function save() {
     message.success(t('租户已保存'));
     await load();
   } catch (e) {
-    message.error(String(e));
+    notifyError(e, message.error);
   } finally {
     saving.value = false;
   }
@@ -112,7 +113,7 @@ async function pool(row: IamTenant) {
     assigned.value = codes;
     poolShow.value = true;
   } catch (e) {
-    message.error(String(e));
+    notifyError(e, message.error);
   }
 }
 async function savePool() {
@@ -123,7 +124,7 @@ async function savePool() {
     poolShow.value = false;
     message.success(t('租户权限池已更新'));
   } catch (e) {
-    message.error(String(e));
+    notifyError(e, message.error);
   } finally {
     saving.value = false;
   }
@@ -139,7 +140,7 @@ function remove(row: IamTenant) {
         await deleteTenant(row.id);
         await load();
       } catch (e) {
-        message.error(String(e));
+        notifyError(e, message.error);
         return false;
       }
     },

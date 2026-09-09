@@ -54,6 +54,7 @@
 </template>
 
 <script setup lang="ts">
+import { notifyError } from '@/api/errors';
 import { t } from '@/i18n';
 
 import { computed, onMounted, ref } from 'vue';
@@ -113,7 +114,7 @@ async function reload() {
     const me = await fetchAdminMe();
     applyDetail(me);
   } catch (e: unknown) {
-    message.error(e instanceof Error ? e.message : t('加载失败'));
+    notifyError(e, message.error);
   } finally {
     loading.value = false;
   }
@@ -160,7 +161,7 @@ async function submit() {
     await auth.ensureMe(true);
     message.success(t('已保存'));
   } catch (e: unknown) {
-    message.error(e instanceof Error ? e.message : t('保存失败'));
+    notifyError(e, message.error);
   } finally {
     saving.value = false;
   }

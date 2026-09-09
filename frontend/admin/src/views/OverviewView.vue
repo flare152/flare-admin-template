@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorMessage } from '@/api/errors';
 import { computed } from 'vue';
 
 import { t } from '@/i18n';
@@ -22,7 +23,7 @@ async function load() {
   try {
     stats.value = await systemGet('/overview');
   } catch (e) {
-    error.value = String(e);
+    error.value = errorMessage(e);
   } finally {
     loading.value = false;
   }

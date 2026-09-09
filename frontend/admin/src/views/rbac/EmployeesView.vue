@@ -242,6 +242,7 @@
 </template>
 
 <script setup lang="ts">
+import { notifyError } from '@/api/errors';
 import { t } from '@/i18n';
 
 import { computed, h, onMounted, ref, withDirectives } from 'vue';
@@ -376,7 +377,7 @@ async function submitPwdModal() {
       await reload();
     }
   } catch (e: unknown) {
-    message.error(e instanceof Error ? e.message : t('操作失败'));
+    notifyError(e, message.error);
   } finally {
     pwdSubmitting.value = false;
   }
@@ -399,7 +400,7 @@ async function confirmDeleteEmployee(row: IamEmployee) {
     message.success(t('已删除'));
     await reload();
   } catch (e: unknown) {
-    message.error(e instanceof Error ? e.message : t('删除失败'));
+    notifyError(e, message.error);
   }
 }
 
@@ -421,7 +422,7 @@ async function reload() {
     itemCount.value =
       data.length < pageSize.value ? offset + data.length : offset + data.length + 1;
   } catch (e: unknown) {
-    message.error(e instanceof Error ? e.message : t('加载失败'));
+    notifyError(e, message.error);
   } finally {
     loading.value = false;
   }
@@ -530,7 +531,7 @@ async function submitModal() {
     showModal.value = false;
     await reload();
   } catch (e: unknown) {
-    message.error(e instanceof Error ? e.message : t('保存失败'));
+    notifyError(e, message.error);
   }
 }
 
@@ -658,7 +659,7 @@ onMounted(async () => {
       tenantOptions.value = tenants.map((t) => ({ label: t.name, value: t.id }));
       selectedTenant.value = tenants[0]?.id || '';
     } catch (e) {
-      message.error(String(e));
+      notifyError(e, message.error);
     }
   }
   await reload();

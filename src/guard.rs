@@ -36,13 +36,13 @@ pub async fn access(State(s): State<AppState>, mut req: Request, next: Next) -> 
     let mut denial = None;
     if !public {
         match &actor {
-            Err(e) => denial = Some(ApiError(e.0, e.1.clone())),
+            Err(e) => denial = Some(e.clone()),
             Ok(a) => {
                 match iam_rbac_sqlx::load_http_route_policies(&s.pool).await {
                     Err(_) => {
-                        denial = Some(ApiError(
+                        denial = Some(ApiError::new(
                             StatusCode::SERVICE_UNAVAILABLE,
-                            "权限策略暂不可用".into(),
+                            "权限策略暂不可用",
                         ))
                     }
                     Ok(policies) => {

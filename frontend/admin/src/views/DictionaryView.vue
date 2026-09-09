@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorMessage, notifyError } from '@/api/errors';
 import { t, localizedText } from '@/i18n';
 
 import { ref, computed, h, onMounted } from 'vue';
@@ -92,7 +93,7 @@ async function load() {
       await load();
     }
   } catch (e) {
-    if (current === request) error.value = e instanceof Error ? e.message : t('请求失败，请重试');
+    if (current === request) error.value = errorMessage(e);
   } finally {
     if (current === request) loading.value = false;
   }
@@ -127,7 +128,7 @@ async function edit(row?: Dictionary) {
         };
     show.value = true;
   } catch (e) {
-    message.error(e instanceof Error ? e.message : t('请求失败，请重试'));
+    notifyError(e, message.error);
   }
 }
 async function save() {
@@ -139,7 +140,7 @@ async function save() {
     if (preview.value?.id === saved.id) selectPreview(saved);
     await load();
   } catch (e) {
-    message.error(e instanceof Error ? e.message : t('请求失败，请重试'));
+    notifyError(e, message.error);
   } finally {
     saving.value = false;
   }
@@ -156,7 +157,7 @@ function remove(row: Dictionary) {
         if (preview.value?.id === row.id) preview.value = null;
         await load();
       } catch (e) {
-        message.error(e instanceof Error ? e.message : t('请求失败，请重试'));
+        notifyError(e, message.error);
         return false;
       }
     },
@@ -189,7 +190,7 @@ async function saveCategory() {
     message.success(t('分类已保存'));
     await load();
   } catch (e) {
-    message.error(e instanceof Error ? e.message : t('请求失败，请重试'));
+    notifyError(e, message.error);
   } finally {
     categorySaving.value = false;
   }
@@ -206,7 +207,7 @@ function deleteCategory(row: DictionaryCategory) {
         if (category.value === row.id) category.value = 'all';
         await load();
       } catch (e) {
-        message.error(e instanceof Error ? e.message : t('请求失败，请重试'));
+        notifyError(e, message.error);
         return false;
       }
     },

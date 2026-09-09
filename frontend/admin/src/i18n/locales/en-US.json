@@ -743,5 +743,8 @@
   "icon.log-out": "Log out",
   "icon.trash": "Trash",
   "job.heartbeat.ok": "Scheduler is healthy",
-  "i18n.inheritedValue": "Inherit defaults ({value})"
+  "i18n.inheritedValue": "Inherit defaults ({value})",
+  "error.validation.length": "{field} must contain between {min} and {max} characters.",
+  "error.validation.code": "Code may contain only letters, digits, underscores and hyphens.",
+  "error.network.timeout": "The request timed out. Please try again."
 }

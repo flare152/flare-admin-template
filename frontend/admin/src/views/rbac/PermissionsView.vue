@@ -170,6 +170,7 @@
 </template>
 
 <script setup lang="ts">
+import { notifyError } from '@/api/errors';
 import { t, permissionLabel } from '@/i18n';
 
 import { useAuthStore } from '@/stores/auth';
@@ -283,7 +284,7 @@ async function reload() {
     page.value = out.page;
     pageSize.value = out.page_size;
   } catch (e: unknown) {
-    message.error(e instanceof Error ? e.message : t('加载权限失败'));
+    notifyError(e, message.error);
   } finally {
     loading.value = false;
   }
@@ -324,7 +325,7 @@ async function loadParentSelectOptions() {
     const nodes = await listPermissionsParentSelectTree(editingCode.value || undefined);
     parentSelectOptions.value = nodes as TreeSelectOption[];
   } catch (e: unknown) {
-    message.error(e instanceof Error ? e.message : t('加载父级权限树失败'));
+    notifyError(e, message.error);
     parentSelectOptions.value = [];
   }
 }
@@ -399,7 +400,7 @@ async function submitModal() {
     showModal.value = false;
     await reload();
   } catch (e: unknown) {
-    message.error(e instanceof Error ? e.message : t('保存权限失败'));
+    notifyError(e, message.error);
   }
 }
 
@@ -418,7 +419,7 @@ async function performDelete(row: PermissionDetail) {
     message.success(t('删除成功'));
     await reload();
   } catch (e: unknown) {
-    message.error(e instanceof Error ? e.message : t('删除失败'));
+    notifyError(e, message.error);
   }
 }
 

@@ -84,3 +84,5 @@ python3 scripts/create-project.py /path/to/new-admin --title "管理工作台" -
 用户名称、资产名称、备注和任意任务输出保持原值。国际化不通过全局字符串替换篡改业务记录。需要多语言的业务字段应显式保存翻译对象；公共枚举状态优先使用数据字典。内置任务结果支持 message_key，自定义 JSON 输出保持原结构。
 
 参考：[Vue I18n Composition API](https://vue-i18n.intlify.dev/guide/advanced/composition.html)。
+
+错误契约、后端与前端模板及同步命令见 [统一错误处理](error-handling.md)。
