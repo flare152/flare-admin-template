@@ -213,20 +213,11 @@ const runCols: DataTableColumns<JobRun> = [
 ];
 </script>
 <template>
-  <section class="page management-page">
-    <header class="page-heading management-heading">
-      <h1>
-        定时任务 <span class="heading-count">{{ total }}</span>
-      </h1>
-      <n-button v-if="auth.hasButton('admin:jobs:create')" type="primary" @click="edit()"
-        >＋ 新建任务</n-button
-      >
-    </header>
+  <section class="page table-page" aria-label="定时任务">
     <n-alert v-if="error" type="error" style="margin-bottom: 16px"
       >{{ error }} <n-button text @click="load">重新加载</n-button></n-alert
     >
     <ListPage
-      class="compact-list"
       :loading="busy"
       @search="
         page = 1;
@@ -267,8 +258,13 @@ const runCols: DataTableColumns<JobRun> = [
           >重置</n-button
         ><n-button quaternary :disabled="busy" @click="load">刷新</n-button></template
       >
+      <template #actions
+        ><n-button v-if="auth.hasButton('admin:jobs:create')" type="primary" @click="edit()"
+          >＋ 新建任务</n-button
+        ></template
+      >
       <template #table
-        ><n-data-table :columns="cols" :data="rows" :bordered="false" :scroll-x="900"
+        ><n-data-table flex-height :columns="cols" :data="rows" :bordered="false" :scroll-x="900"
           ><template #empty><n-empty description="暂无匹配任务" /></template></n-data-table
       ></template>
       <template #pagination

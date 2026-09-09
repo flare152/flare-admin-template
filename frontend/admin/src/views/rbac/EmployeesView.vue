@@ -1,11 +1,5 @@
 <template>
-  <section class="page iam-page">
-    <header class="page-heading">
-      <div>
-        <h1>用户管理</h1>
-        <p>管理租户员工账号、状态及角色分配。</p>
-      </div>
-    </header>
+  <section class="page table-page">
     <ListPage :loading="loading" @search="searchEmployees" @reset="resetSearch">
       <template #search>
         <ListPageSearchField v-if="!auth.tenantId" label="目标租户"
@@ -57,7 +51,7 @@
 
       <template #actions>
         <n-button
-          v-perm-btn="'admin:rbac:employees:create'"
+          v-if="auth.hasButton('admin:rbac:employees:create')"
           type="primary"
           size="small"
           @click="openCreate"
@@ -65,8 +59,8 @@
         >
       </template>
 
-      <template #table="{ maxHeight }">
-        <n-data-table :max-height="maxHeight" :columns="columns" :data="rows" striped />
+      <template #table>
+        <n-data-table flex-height :columns="columns" :data="rows" striped />
       </template>
 
       <template #pagination>

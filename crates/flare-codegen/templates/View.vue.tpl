@@ -18,10 +18,10 @@ const columns:DataTableColumns<@@Entity@@Record>=[{title:'编码',key:'code',min
 onMounted(load);
 </script>
 <template>
-<ListPage :breadcrumbs="[{label:title}]" :loading="loading" :error="error" @search="search" @reset="keyword='';search()">
+<ListPage :aria-label="title" :loading="loading" :error="error" @search="search" @reset="keyword='';search()">
 <template #search><n-input v-model:value="keyword" placeholder="搜索编码或名称" clearable @keyup.enter="search" /></template>
 <template #actions><n-button v-if="auth.hasButton('admin:@@resource@@:create')" type="primary" @click="edit()">新增</n-button><n-button @click="load">刷新</n-button></template>
-<template #table="{maxHeight}"><n-data-table :columns="columns" :data="rows" :max-height="maxHeight" :scroll-x="900" :bordered="false" :row-key="row=>row.id"><template #empty><n-empty description="暂无记录" /></template></n-data-table></template>
+<template #table><n-data-table :columns="columns" :data="rows" flex-height :scroll-x="900" :bordered="false" :row-key="row=>row.id"><template #empty><n-empty description="暂无记录" /></template></n-data-table></template>
 <template #pagination><n-pagination v-model:page="page" :item-count="total" :page-size="20" @update:page="load" /></template>
 </ListPage>
 <n-modal v-model:show="show" preset="card" :title="editing?'编辑记录':'新增记录'" :mask-closable="!saving" :closable="!saving" :close-on-esc="!saving" style="width:min(560px,94vw)">

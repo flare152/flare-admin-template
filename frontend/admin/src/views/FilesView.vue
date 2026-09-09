@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ListPage from '@/components/ListPage/ListPage.vue';
 import { ref, h, onMounted } from 'vue';
 import { NButton, NSpace, useMessage, useDialog, type DataTableColumns } from 'naive-ui';
 import { http, unwrap, type ApiResponse } from '@/api/http';
@@ -179,69 +180,79 @@ const cols: DataTableColumns<Asset> = [
 onMounted(load);
 </script>
 <template>
-  <section class="page">
-    <header class="page-heading">
-      <div>
-        <h1>文件管理</h1>
-        <p>管理当前工作空间的文件，按需上传、下载与整理。单个文件最大 10 MB。</p>
-      </div>
-      <n-button
-        v-if="auth.hasButton('admin:files:upload')"
-        type="primary"
-        :loading="uploading"
-        @click="picker?.click()"
-        >{{ uploading ? '上传中 ' + progress + '%' : '＋ 上传文件' }}</n-button
-      ><input
-        ref="picker"
-        type="file"
-        style="display: none"
-        aria-label="选择上传文件"
-        @change="upload"
-      />
-    </header>
-    <n-alert v-if="error" type="error" style="margin-bottom: 16px">{{ error }}</n-alert>
-    <div class="panel">
-      <div class="toolbar">
-        <n-input
+  <section class="page table-page" aria-label="文件管理">
+    <input
+      ref="picker"
+      type="file"
+      style="display: none"
+      aria-label="选择上传文件"
+      @change="upload"
+    />
+    <ListPage
+      :loading="loading"
+      :error="error"
+      @search="
+        page = 1;
+        load();
+      "
+      @reset="
+        keyword = '';
+        page = 1;
+        load();
+      "
+    >
+      <template #search
+        ><n-input
           v-model:value="keyword"
           clearable
           placeholder="搜索文件名称"
-          style="max-width: 320px"
+          aria-label="搜索文件名称"
           @keyup.enter="
             page = 1;
             load();
           "
-        /><n-space
-          ><n-button
-            @click="
-              page = 1;
-              load();
-            "
-            >查询</n-button
-          ><n-button
-            @click="
-              keyword = '';
-              page = 1;
-              load();
-            "
-            >重置</n-button
-          ></n-space
-        >
-      </div>
-      <div class="table-pad">
-        <n-data-table
-          :columns="cols"
-          :data="rows"
+      /></template>
+      <template #search-actions
+        ><n-button
+          type="primary"
           :loading="loading"
-          :bordered="false"
-          :scroll-x="890"
-          ><template #empty><n-empty description="暂无文件，上传一份文件开始管理" /></template
-        ></n-data-table>
-      </div>
-      <div class="pagination">
-        <n-pagination v-model:page="page" :item-count="total" :page-size="20" @update:page="load" />
-      </div>
-    </div>
+          @click="
+            page = 1;
+            load();
+          "
+          >查询</n-button
+        ><n-button
+          @click="
+            keyword = '';
+            page = 1;
+            load();
+          "
+          >重置</n-button
+        ><n-button quaternary @click="load">刷新</n-button></template
+      >
+      <template #actions
+        ><n-button
+          v-if="auth.hasButton('admin:files:upload')"
+          type="primary"
+          :loading="uploading"
+          @click="picker?.click()"
+          >{{ uploading ? '上传中 ' + progress + '%' : '＋ 上传文件' }}</n-button
+        ></template
+      >
+      <template #table
+        ><n-data-table flex-height :columns="cols" :data="rows" :bordered="false" :scroll-x="890"
+          ><template #empty><n-empty description="暂无记录" /></template></n-data-table
+      ></template>
+      <template #pagination
+        ><span class="list-total">共 {{ total }} 项</span
+        ><n-pagination
+          v-model:page="page"
+          :item-count="total"
+          :page-size="20"
+          :page-slot="5"
+          @update:page="load"
+      /></template>
+    </ListPage>
   </section>
   <n-modal v-model:show="show" preset="card" title="重命名文件" style="width: min(460px, 92vw)"
     ><n-form @submit.prevent="save"

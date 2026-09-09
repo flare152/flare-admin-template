@@ -9,13 +9,7 @@ import {
   useDialog,
   type DataTableColumns,
 } from 'naive-ui';
-import {
-  BookOutline,
-  FolderOpenOutline,
-  AddOutline,
-  SearchOutline,
-  RefreshOutline,
-} from '@vicons/ionicons5';
+import { BookOutline, FolderOpenOutline, AddOutline, SearchOutline } from '@vicons/ionicons5';
 import {
   systemGet,
   systemSave,
@@ -261,15 +255,7 @@ const cols: DataTableColumns<Dictionary> = [
 onMounted(load);
 </script>
 <template>
-  <section class="page dictionary-page management-page">
-    <header class="page-heading management-heading">
-      <div>
-        <h1>数据字典</h1>
-      </div>
-      <n-button v-if="auth.hasButton('admin:dictionaries:create')" type="primary" @click="edit()"
-        ><template #icon><n-icon :component="AddOutline" /></template>新建字典</n-button
-      >
-    </header>
+  <section class="page table-page dictionary-page" aria-label="数据字典">
     <n-alert v-if="error" type="error" style="margin-bottom: 16px"
       >{{ error }} <n-button text @click="load">重新加载</n-button></n-alert
     >
@@ -347,7 +333,7 @@ onMounted(load);
       </aside>
       <div class="dictionary-main">
         <ListPage
-          class="dictionary-table compact-list"
+          class="dictionary-table"
           :loading="loading"
           @search="search"
           @reset="
@@ -355,16 +341,6 @@ onMounted(load);
             search();
           "
         >
-          <template #search-hint
-            ><div class="dictionary-table-heading">
-              <div>
-                <strong>{{ currentCategory }}</strong
-                ><span>{{ total }} 个字典</span>
-              </div>
-              <n-button quaternary circle aria-label="刷新字典" :loading="loading" @click="load"
-                ><n-icon :component="RefreshOutline"
-              /></n-button></div
-          ></template>
           <template #search
             ><n-input
               v-model:value="keyword"
@@ -374,23 +350,31 @@ onMounted(load);
               @keyup.enter="search"
               ><template #prefix><n-icon :component="SearchOutline" /></template></n-input
           ></template>
-          <template #table
-            ><div class="table-pad">
-              <n-data-table
-                :columns="cols"
-                :data="data"
-                :bordered="false"
-                :scroll-x="792"
-                :row-key="(row: Dictionary) => row.id"
-                ><template #empty
-                  ><n-empty description="暂无匹配字典"
-                    ><template #extra>调整搜索条件，或新建第一个字典。</template></n-empty
-                  ></template
-                ></n-data-table
-              >
-            </div></template
+          <template #actions
+            ><n-button
+              v-if="auth.hasButton('admin:dictionaries:create')"
+              type="primary"
+              @click="edit()"
+              >＋ 新建字典</n-button
+            ></template
           >
+          <template #table
+            ><n-data-table
+              flex-height
+              :columns="cols"
+              :data="data"
+              :bordered="false"
+              :scroll-x="792"
+              :row-key="(row: Dictionary) => row.id"
+              ><template #empty
+                ><n-empty description="暂无匹配字典"
+                  ><template #extra>调整搜索条件，或新建第一个字典。</template></n-empty
+                ></template
+              ></n-data-table
+            >
+          </template>
           <template #pagination
+            ><span class="list-total">{{ currentCategory }} · 共 {{ total }} 项</span
             ><n-pagination
               v-model:page="page"
               :item-count="total"
@@ -646,30 +630,7 @@ onMounted(load);
 }
 .dictionary-main {
   min-width: 0;
-  display: grid;
-  gap: 18px;
-}
-.dictionary-table-heading {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 18px 22px 0;
-}
-.dictionary-table-heading strong {
-  color: var(--console-ink);
-  font-size: 16px;
-}
-.dictionary-table-heading span {
-  margin-left: 12px;
-  color: var(--console-muted);
-  font-size: 12px;
-}
-.dictionary-table .toolbar {
-  border: none;
-  padding: 18px 22px;
-}
-.dictionary-table .table-pad {
-  padding: 0 22px 16px;
   min-height: 0;
 }
 .preview-description {
@@ -751,72 +712,30 @@ onMounted(load);
     margin-top: 12px;
     padding: 12px 0 0;
   }
-  .dictionary-table .table-pad {
-    padding: 0 12px 12px;
-    min-height: 0;
-  }
-  .dictionary-table-heading {
-    padding: 14px 14px 0;
-  }
-  .dictionary-table .toolbar {
-    padding: 14px;
-  }
 }
 
+.dictionary-workspace {
+  flex: 1;
+  min-height: 0;
+}
+.category-panel {
+  min-height: 0;
+  overflow-y: auto;
+}
 .dictionary-table {
-  padding: 0;
-  height: auto;
+  flex: 1;
+  min-height: 0;
 }
-.dictionary-table :deep(.list-page__toolbar) {
-  padding: 16px 22px 18px;
-  gap: 16px;
-  background: transparent;
-}
-.dictionary-table :deep(.list-page__search-grid) {
-  display: block;
-  max-width: 360px;
-  width: 100%;
-}
-.dictionary-table :deep(.list-page__search-main) {
-  justify-content: space-between;
-}
-.dictionary-table :deep(.list-page__search-actions) {
-  padding-top: 0;
-}
-.dictionary-table :deep(.list-page__table-body) {
-  padding: 0;
-}
-.dictionary-table :deep(.list-page__pagination) {
-  padding: 16px 20px;
-}
-.dictionary-table-heading {
-  padding: 0;
-}
-@media (max-width: 800px) {
-  .dictionary-table :deep(.list-page__toolbar) {
-    padding: 14px;
-  }
-  .dictionary-table :deep(.list-page__search-actions) {
-    justify-content: flex-start;
-  }
-  .dictionary-table-heading {
-    padding: 0;
-  }
-}
-
 .dictionary-table :deep(.list-page__panel) {
   border: 0;
   border-radius: 0;
 }
-.dictionary-table :deep(.list-page__search-main) {
-  justify-content: flex-start;
-}
-.dictionary-table :deep(.list-page__search-grid) {
-  flex: 0 1 320px;
-}
-@media (max-width: 720px) {
-  .dictionary-table :deep(.list-page__search-grid) {
-    flex: auto;
+@media (max-width: 800px) {
+  .dictionary-workspace {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .category-panel {
+    max-height: 180px;
   }
 }
 </style>

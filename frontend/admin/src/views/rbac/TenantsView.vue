@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, h, onMounted, computed } from 'vue';
+import ListPage from '@/components/ListPage/ListPage.vue';
+import { ref, h, onMounted, computed, watch } from 'vue';
 import { NButton, NSpace, NTag, useMessage, useDialog, type DataTableColumns } from 'naive-ui';
 import {
   listTenants,
@@ -40,6 +41,11 @@ const form = ref(blank()),
 const filtered = computed(() =>
   rows.value.filter((r) => r.name.includes(keyword.value) || r.code.includes(keyword.value)),
 );
+const page = ref(1);
+const pagedRows = computed(() => filtered.value.slice((page.value - 1) * 20, page.value * 20));
+watch(filtered, (rows) => {
+  page.value = Math.min(page.value, Math.max(1, Math.ceil(rows.length / 20)));
+});
 async function load() {
   loading.value = true;
   error.value = '';
@@ -170,34 +176,48 @@ const cols: DataTableColumns<IamTenant> = [
 onMounted(load);
 </script>
 <template>
-  <section class="page">
-    <header class="page-heading">
-      <div>
-        <h1>租户管理</h1>
-        <p>独立的数据空间、管理员与可用功能范围。</p>
-      </div>
-      <n-button type="primary" @click="edit()">＋ 新建租户</n-button>
-    </header>
-    <n-alert v-if="error" type="error">{{ error }}</n-alert>
-    <div class="panel">
-      <div class="toolbar">
-        <n-input
+  <section class="page table-page" aria-label="租户管理">
+    <ListPage
+      :loading="loading"
+      :error="error"
+      @search="
+        page = 1;
+        load();
+      "
+      @reset="
+        keyword = '';
+        page = 1;
+        load();
+      "
+    >
+      <template #search
+        ><n-input
           v-model:value="keyword"
+          clearable
           placeholder="搜索租户名称或编码"
-          style="max-width: 320px"
-        /><n-button @click="load">刷新</n-button>
-      </div>
-      <div class="table-pad">
-        <n-data-table
+          @keyup.enter="
+            page = 1;
+            load();
+          "
+      /></template>
+      <template #actions><n-button type="primary" @click="edit()">＋ 新建租户</n-button></template>
+      <template #table
+        ><n-data-table
+          flex-height
           :columns="cols"
-          :data="filtered"
-          :loading="loading"
+          :data="pagedRows"
           :bordered="false"
-          :pagination="{ pageSize: 20 }"
           :scroll-x="780"
-        />
-      </div>
-    </div>
+      /></template>
+      <template #pagination
+        ><span class="list-total">共 {{ filtered.length }} 项</span
+        ><n-pagination
+          v-model:page="page"
+          :item-count="filtered.length"
+          :page-size="20"
+          :page-slot="5"
+      /></template>
+    </ListPage>
   </section>
   <n-drawer v-model:show="show" width="min(520px, 100vw)"
     ><n-drawer-content :title="editing ? '编辑租户' : '新建租户'" closable

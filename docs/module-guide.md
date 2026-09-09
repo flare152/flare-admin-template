@@ -41,6 +41,29 @@ make web
 
 业务表单需要枚举选项时，使用 [DictionarySelect 与 useDictionary](dictionaries.md)，无需重复请求或硬编码选项。
 
+## 标准列表四区布局
+
+页面身份由顶部导航提供，列表正文不重复显示页名。列表页容器使用 `page table-page`（高度继承内容区），内部使用 `ListPage`。查询区和分页不参与数据滚动，表格用 `flex-height` 占满剩余空间并固定表头。
+
+```vue
+<section class="page table-page" aria-label="业务管理">
+  <ListPage :loading="loading" :error="error" @search="search" @reset="reset">
+    <template #search><!-- 查询字段，推荐使用 ListPageSearchField --> </template>
+    <template #actions>
+      <n-button v-if="auth.hasButton('admin:example:create')" @click="create">新建</n-button>
+    </template>
+    <template #table>
+      <n-data-table flex-height :columns="columns" :data="rows" :bordered="false" />
+    </template>
+    <template #pagination>
+      <n-pagination v-model:page="page" :item-count="total" :page-size="20" />
+    </template>
+  </ListPage>
+</section>
+```
+
+操作区不放页面标题或占位说明；只读页面省略 actions 插槽。按钮权限使用 `v-if`，空插槽、注释和空 Fragment 不会创建操作栏。不要使用 CSS 隐藏按钮或在插槽里包一层始终存在的空容器。`actions-extra` 用于右侧操作，同样按实际内容决定显示。不要为各页再写视口高度计算或表格最小高度；调整查询条件和窗口尺寸后，中间表格会自动伸缩。小屏幕查询表单过高时在查询区域内部滚动，底部分页保持可达。
+
 ## 注册任务处理器
 
 实现 flare_scheduler::application::TaskHandler，提供 code、label 和 execute(&Claim)。在 src/scheduler.rs 的 registry 注册；任务下拉列表与校验共用注册表，无需维护第二份硬编码列表。

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ListPage from '@/components/ListPage/ListPage.vue';
 import { ref, h, onMounted } from 'vue';
 import { NTag, type DataTableColumns } from 'naive-ui';
 import { systemGet, dateTime, type OperationLog, type Page } from '@/api/system';
@@ -51,46 +52,63 @@ const cols: DataTableColumns<OperationLog> = [
 onMounted(load);
 </script>
 <template>
-  <section class="page">
-    <header class="page-heading">
-      <div>
-        <h1>操作日志</h1>
-        <p>追溯管理操作、执行结果和请求编号。记录只读。</p>
-      </div>
-      <n-button @click="load" :loading="busy">刷新记录</n-button>
-    </header>
-    <n-alert v-if="error" type="error">{{ error }}</n-alert>
-    <div class="panel">
-      <div class="toolbar">
-        <n-input
+  <section class="page table-page" aria-label="操作日志">
+    <ListPage
+      :loading="busy"
+      :error="error"
+      @search="
+        page = 1;
+        load();
+      "
+      @reset="
+        keyword = '';
+        page = 1;
+        load();
+      "
+    >
+      <template #search
+        ><n-input
           v-model:value="keyword"
           clearable
           placeholder="搜索操作人、资源路径或请求编号"
-          style="max-width: 420px"
+          aria-label="搜索操作人、资源路径或请求编号"
           @keyup.enter="
             page = 1;
             load();
           "
-        /><n-button
+      /></template>
+      <template #search-actions
+        ><n-button
+          type="primary"
+          :loading="busy"
           @click="
             page = 1;
             load();
           "
           >查询</n-button
-        >
-      </div>
-      <div class="table-pad">
-        <n-data-table
-          :columns="cols"
-          :data="rows"
-          :loading="busy"
-          :bordered="false"
-          :scroll-x="1240"
-        />
-      </div>
-      <div class="pagination">
-        <n-pagination v-model:page="page" :item-count="total" :page-size="20" @update:page="load" />
-      </div>
-    </div>
+        ><n-button
+          @click="
+            keyword = '';
+            page = 1;
+            load();
+          "
+          >重置</n-button
+        ><n-button quaternary @click="load">刷新</n-button></template
+      >
+
+      <template #table
+        ><n-data-table flex-height :columns="cols" :data="rows" :bordered="false" :scroll-x="1240"
+          ><template #empty><n-empty description="暂无记录" /></template></n-data-table
+      ></template>
+      <template #pagination
+        ><span class="list-total">共 {{ total }} 项</span
+        ><n-pagination
+          v-model:page="page"
+          :item-count="total"
+          :page-size="20"
+          :page-slot="5"
+          @update:page="load"
+      /></template>
+    </ListPage>
   </section>
 </template>

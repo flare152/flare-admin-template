@@ -1,11 +1,5 @@
 <template>
-  <section class="page iam-page">
-    <header class="page-heading">
-      <div>
-        <h1>角色管理</h1>
-        <p>以角色组织权限，管理用户的功能边界。</p>
-      </div>
-    </header>
+  <section class="page table-page">
     <ListPage :loading="loading" @search="reloadRoles" @reset="resetSearch">
       <template #search>
         <ListPageSearchField label="角色名称">
@@ -28,7 +22,7 @@
 
       <template #actions>
         <n-button
-          v-perm-btn="'admin:rbac:roles:create'"
+          v-if="auth.hasButton('admin:rbac:roles:create')"
           type="primary"
           size="small"
           :disabled="!effectiveTenantId"
@@ -38,8 +32,8 @@
         </n-button>
       </template>
 
-      <template #table="{ maxHeight }">
-        <n-data-table :max-height="maxHeight" :columns="columns" :data="pagedRoles" striped />
+      <template #table>
+        <n-data-table flex-height :columns="columns" :data="pagedRoles" striped />
       </template>
 
       <template #pagination>

@@ -364,55 +364,19 @@ html.admin-theme-dark {
   color-scheme: dark;
 }
 
-/* Operational pages keep explanations at the point of use. */
-.management-heading {
-  min-height: 36px;
-  margin-bottom: 18px;
+.table-page {
+  height: 100%;
+  min-height: 0;
+  max-width: none;
+  display: flex;
+  flex-direction: column;
 }
-.management-heading h1 {
-  margin: 0;
-  font-size: 22px;
-  letter-spacing: -0.3px;
+.table-page > .list-page {
+  flex: 1;
+  min-height: 0;
 }
-.heading-count {
-  display: inline-block;
-  vertical-align: middle;
-  font:
-    12px 'SFMono-Regular',
-    Consolas,
-    monospace;
-  color: var(--console-muted);
-  background: var(--console-surface);
-  border: 1px solid var(--console-line);
-  border-radius: 6px;
-  padding: 3px 7px;
-  margin-left: 8px;
-}
-.management-page .compact-list.list-page {
-  padding: 0;
-  height: auto;
-}
-.management-page .compact-list .list-page__toolbar {
-  padding: 18px 20px;
-  background: transparent;
-}
-.management-page .compact-list .list-page__search-main {
-  justify-content: flex-start;
-  align-items: center;
-}
-.management-page .compact-list .list-page__search-grid {
-  display: block;
-  flex: 0 1 320px;
-}
-.management-page .compact-list .list-page__search-actions {
-  padding-top: 0;
-}
-.management-page .compact-list .list-page__table-body {
-  padding: 0 20px 16px;
-}
-.management-page .compact-list .list-page__pagination {
-  padding: 14px 20px;
-  align-items: center;
+.table-page > .n-alert {
+  flex-shrink: 0;
 }
 .list-total {
   margin-right: auto;
@@ -427,22 +391,14 @@ html.admin-theme-dark {
   color: inherit;
   font: inherit;
 }
+.content {
+  padding: 0;
+}
+.content > .n-layout-scroll-container {
+  padding: 20px;
+}
 @media (max-width: 720px) {
-  .management-page .compact-list .list-page__search-main {
-    align-items: stretch;
-  }
-  .management-page .compact-list .list-page__search-grid {
-    flex: auto;
-    width: 100%;
-  }
-  .management-page .compact-list .list-page__search-actions {
-    justify-content: flex-start;
-    flex-wrap: wrap;
-  }
-  .management-page .compact-list .list-page__toolbar {
-    padding: 14px;
-  }
-  .management-page .compact-list .list-page__table-body {
-    padding: 0 12px 12px;
+  .content > .n-layout-scroll-container {
+    padding: 12px;
   }
 }

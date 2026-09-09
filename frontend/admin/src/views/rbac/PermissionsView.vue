@@ -1,11 +1,5 @@
 <template>
-  <section class="page iam-page">
-    <header class="page-heading">
-      <div>
-        <h1>权限管理</h1>
-        <p>维护菜单、按钮及接口权限的统一目录。</p>
-      </div>
-    </header>
+  <section class="page table-page">
     <ListPage :loading="loading" @search="search" @reset="resetSearch">
       <template #search>
         <ListPageSearchField label="权限名称">
@@ -39,7 +33,7 @@
 
       <template #actions>
         <n-button
-          v-perm-btn="'admin:rbac:permissions:create'"
+          v-if="auth.hasButton('admin:rbac:permissions:create')"
           type="primary"
           size="small"
           @click="openCreate"
@@ -47,12 +41,12 @@
         >
       </template>
 
-      <template #table="{ maxHeight }">
+      <template #table>
         <n-text depth="3" class="table-hint"
           >树形展示（分页仅作用于一级权限，子权限随父级一起展示）</n-text
         >
         <n-data-table
-          :max-height="maxHeight"
+          flex-height
           :columns="columns"
           :data="rows"
           :row-key="rowKey"
@@ -173,6 +167,8 @@
 </template>
 
 <script setup lang="ts">
+import { useAuthStore } from '@/stores/auth';
+const auth = useAuthStore();
 import { computed, h, onMounted, ref, withDirectives } from 'vue';
 import { ListPage, ListPageSearchField } from '@/components/ListPage';
 import {
