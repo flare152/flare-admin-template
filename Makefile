@@ -24,6 +24,7 @@ dev:
 web:
 	cd frontend/admin && npm run dev
 check:
+	python3 scripts/check-i18n.py
 	cargo test -p flare-codegen --locked
 	python3 scripts/check-architecture.py
 	cargo fmt --all --check
@@ -34,6 +35,6 @@ test:
 	cargo build --locked --bin admin-api
 	python3 scripts/smoke.py
 
-.PHONY: sync-errors
-sync-errors:
-	python3 scripts/sync-error-locales.py
+.PHONY: check-i18n
+check-i18n:
+	python3 scripts/check-i18n.py

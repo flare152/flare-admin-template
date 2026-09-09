@@ -28,15 +28,16 @@ fn validate(name: &str, available: bool) -> Result<()> {
 }
 ```
 
-新增的示例键必须先注册到 resources/i18n/errors.json，再运行 make sync-errors 同步前端。注册项格式：
+新增错误键在共享语言包中分别填写译文，执行 `make check-i18n` 校验；不再复制或同步前端文件。
 
+`resources/i18n/locales/zh-CN.json`：
 ```json
-{
-  "key": "error.order.unavailable",
-  "source": "error.order.unavailable",
-  "zh-CN": "订单当前不可操作",
-  "en-US": "This order cannot be changed right now."
-}
+{ "error.order.unavailable": "订单当前不可操作" }
+```
+
+`resources/i18n/locales/en-US.json`：
+```json
+{ "error.order.unavailable": "This order cannot be changed right now." }
 ```
 
 键使用 error.<模块>.<原因>，作为稳定的业务契约；不使用译文、错误序号或动态输入拼接键。参数通过 .param("field", "name") 传递，语言包使用 {field}。参数值不会再次作为模板解析。仅允许公开信息，禁止密码、令牌、SQL、堆栈和请求体。field 使用稳定字段标识，便于定位表单字段，不依赖当前语言。
@@ -97,8 +98,8 @@ try {
 生成器默认产出 string_length、Fault::validation 和 errorMessage 的用法；字段超过长度时返回字段标识及边界参数。复杂业务错误按上述方法追加，不重复生成覆盖已有模块。
 
 1. 添加领域规则与稳定错误键。
-2. 补齐 resources/i18n/errors.json 中所有已支持语言。
-3. 运行 make sync-errors。
+2. 补齐 resources/i18n/locales/*.json 中所有已支持语言。
+3. 运行 make check-i18n。
 4. 为参数、状态、未知键回退和租户边界添加测试。
 5. 运行 make check、make test；生成器变更额外运行 make test-codegen。
 

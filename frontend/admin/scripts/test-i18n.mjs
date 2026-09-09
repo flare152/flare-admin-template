@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { createServer } from 'vite';
@@ -5,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { parse } from '@vue/compiler-sfc';
 import { baseParse } from '@vue/compiler-dom';
 
-const directory = new URL('../src/i18n/locales/', import.meta.url);
+execFileSync('python3', [fileURLToPath(new URL('../../../scripts/check-i18n.py', import.meta.url))], { stdio: 'inherit' });
+const directory = new URL('../../../resources/i18n/locales/', import.meta.url);
 const catalogs = Object.fromEntries(await Promise.all(
   (await readdir(directory)).filter((name) => name.endsWith('.json')).map(async (name) => [
     name.slice(0, -5), JSON.parse(await readFile(new URL(name, directory))),
@@ -38,12 +40,7 @@ async function checkTemplates(directory) {
   }
 }
 await checkTemplates(new URL('../src/', import.meta.url));
-const serverErrors = JSON.parse(await readFile(new URL('../../../resources/i18n/errors.json', import.meta.url)));
-for (const entry of serverErrors) {
-  assert.equal(zh[entry.key], entry['zh-CN'], `Server/client mismatch: ${entry.key}`);
-  assert.equal(catalogs['en-US'][entry.key], entry['en-US'], `Server/client mismatch: ${entry.key}`);
-}
-const registeredErrors = new Set(serverErrors.map((entry) => entry.key));
+const registeredErrors = new Set(Object.keys(zh).filter((key) => key.startsWith('error.')));
 async function checkFaultKeys(directory) {
   for (const entry of await readdir(directory, {withFileTypes:true})) {
     const file = new URL(entry.name + (entry.isDirectory() ? '/' : ''), directory);
@@ -57,7 +54,7 @@ async function checkFaultKeys(directory) {
 }
 await checkFaultKeys(new URL('../../../crates/', import.meta.url));
 await checkFaultKeys(new URL('../../../src/', import.meta.url));
-const vite = await createServer({ cacheDir: 'node_modules/.cache/i18n-test-vite', server: { middlewareMode: true }, appType: 'custom', ssr: { noExternal: ['naive-ui'] }, resolve: { alias: { 'naive-ui': fileURLToPath(new URL('../node_modules/naive-ui/es/locales/index.mjs', import.meta.url)) } } });
+const vite = await createServer({ cacheDir: 'node_modules/.cache/i18n-test-vite', server: { middlewareMode: true }, appType: 'custom', ssr: { noExternal: ['naive-ui'] }, resolve: { alias: { 'naive-ui/es/locales/index': fileURLToPath(new URL('../node_modules/naive-ui/es/locales/index.mjs', import.meta.url)) } } });
 try {
   const { t, setLocale, locale, localizedDateTime, menuLabel, systemText, localizedText, permissionLabel } = await vite.ssrLoadModule('/src/i18n/index.ts');
   setLocale('en-US');

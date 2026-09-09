@@ -750,5 +750,14 @@
   "dictionary.nameTranslations": "Dictionary name translations",
   "dictionary.optionTranslations": "Option label translations",
   "dictionary.categoryTranslations": "Category name translations",
-  "dictionary.descriptionTranslations": "Dictionary description translations"
+  "dictionary.descriptionTranslations": "Dictionary description translations",
+  "field.generic": "Field",
+  "error.http.unauthorized": "Your session has expired. Please sign in again.",
+  "error.http.forbidden": "Access denied.",
+  "error.http.missing": "The record or endpoint does not exist.",
+  "error.http.conflict": "Data conflict. Refresh and try again.",
+  "error.http.large": "The request is too large.",
+  "error.http.rate": "Too many requests. Please try again later.",
+  "error.http.unavailable": "The service is temporarily unavailable. Please try again later.",
+  "error.http.invalid": "Invalid request. Check required fields and their formats."
 }

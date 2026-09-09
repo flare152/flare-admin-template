@@ -750,5 +750,14 @@
   "dictionary.nameTranslations": "字典名称翻译",
   "dictionary.optionTranslations": "选项标签翻译",
   "dictionary.categoryTranslations": "分类名称翻译",
-  "dictionary.descriptionTranslations": "字典说明翻译"
+  "dictionary.descriptionTranslations": "字典说明翻译",
+  "field.generic": "字段",
+  "error.http.unauthorized": "登录已失效，请重新登录",
+  "error.http.forbidden": "没有访问权限",
+  "error.http.missing": "记录或接口不存在",
+  "error.http.conflict": "数据冲突，请刷新后重试",
+  "error.http.large": "请求内容过大",
+  "error.http.rate": "请求过于频繁，请稍后重试",
+  "error.http.unavailable": "服务暂不可用，请稍后重试",
+  "error.http.invalid": "请求参数无效，请检查必填项及字段格式"
 }

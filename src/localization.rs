@@ -10,16 +10,50 @@ use axum::{
 use serde_json::{Value, json};
 use std::sync::LazyLock;
 
-static ERRORS: LazyLock<Vec<Value>> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("../resources/i18n/errors.json"))
-        .expect("validated error catalog")
+static CATALOGS: LazyLock<Value> = LazyLock::new(|| {
+    serde_json::from_str(include_str!(concat!(env!("OUT_DIR"), "/catalogs.json")))
+        .expect("validated catalogs")
 });
+static CONFIG: LazyLock<Value> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("../resources/i18n/config.json"))
+        .expect("language configuration")
+});
+static ALIASES: LazyLock<Value> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("../resources/i18n/legacy-aliases.json"))
+        .expect("legacy aliases")
+});
+fn fallback() -> &'static str {
+    CONFIG["fallbackLocale"].as_str().unwrap()
+}
+fn translation<'a>(catalogs: &'a Value, locale: &str, default: &str, key: &str) -> Option<&'a str> {
+    catalogs[locale][key]
+        .as_str()
+        .or_else(|| catalogs[default][key].as_str())
+}
+fn text(locale: &str, key: &str) -> Option<&'static str> {
+    translation(&CATALOGS, locale, fallback(), key)
+}
+fn match_locale<'a>(catalogs: &'a Value, tag: &str) -> Option<&'a str> {
+    let entries = catalogs.as_object()?;
+    entries
+        .keys()
+        .find(|key| key.eq_ignore_ascii_case(tag))
+        .or_else(|| {
+            entries.keys().find(|key| {
+                key.split('-')
+                    .next()
+                    .unwrap()
+                    .eq_ignore_ascii_case(tag.split('-').next().unwrap_or(""))
+            })
+        })
+        .map(String::as_str)
+}
 pub fn request_locale(headers: &HeaderMap) -> &'static str {
     let input = headers
         .get("accept-language")
         .and_then(|h| h.to_str().ok())
         .unwrap_or("");
-    let mut selected = "zh-CN";
+    let mut selected = fallback();
     let mut score = -1.0_f32;
     for part in input.split(',') {
         let mut parts = part.trim().split(';');
@@ -28,10 +62,13 @@ pub fn request_locale(headers: &HeaderMap) -> &'static str {
             .find_map(|p| p.trim().strip_prefix("q="))
             .map(|q| q.parse::<f32>().unwrap_or(0.0))
             .unwrap_or(1.0);
-        let candidate = match tag.split('-').next().unwrap_or("") {
-            "en" => "en-US",
-            "zh" | "*" => "zh-CN",
-            _ => continue,
+        let candidate = if tag == "*" {
+            fallback()
+        } else {
+            let Some(candidate) = match_locale(&CATALOGS, &tag) else {
+                continue;
+            };
+            candidate
         };
         if q > 0.0 && q <= 1.0 && q > score {
             selected = candidate;
@@ -45,109 +82,71 @@ fn error_message(source: &str, status: u16, locale: &str) -> (String, String, Va
         && let Some(max) = rest.strip_suffix(" 个字符")
         && max.parse::<usize>().is_ok()
     {
-        let label = match (locale, field) {
-            ("en-US", "字典名称") => "Dictionary name",
-            ("en-US", "字典编码") => "Dictionary code",
-            ("en-US", "字典标签") => "Option label",
-            ("en-US", "字典值") => "Option value",
-            ("en-US", "分类名称") => "Category name",
-            ("en-US", "分类编码") => "Category code",
-            ("en-US", "租户 ID") => "Tenant ID",
-            ("en-US", "应用名称") => "Application name",
-            ("en-US", "登录标题") => "Sign-in title",
-            ("en-US", "登录说明") => "Sign-in description",
-            ("en-US", _) => "Field",
-            _ => field,
-        };
-        let message = if locale == "en-US" {
-            format!("{label} is required and must not exceed {max} characters.")
-        } else {
-            format!("{label}不能为空且不能超过 {max} 个字符")
-        };
-        return (
-            "error.field.required".into(),
-            message,
-            json!({"field":label,"max":max}),
-        );
+        let label = text(locale, field).unwrap_or_else(|| text(locale, "field.generic").unwrap());
+        return structured_message(
+            &json!({"message_key":"error.field.required", "params":{"field":label,"max":max}}),
+            locale,
+        )
+        .unwrap();
     }
     let plain = source.strip_prefix("validation failed: ").unwrap_or(source);
-    if let Some(entry) = ERRORS
-        .iter()
-        .find(|entry| entry["source"].as_str() == Some(plain))
+    if let Some(key) = ALIASES[plain].as_str()
+        && let Some(result) = structured_message(&json!({"message_key":key}), locale)
     {
-        return (
-            entry["key"].as_str().unwrap().into(),
-            entry[locale].as_str().unwrap().into(),
-            json!({}),
-        );
+        return result;
     }
-    let (key, zh, en) = match status {
-        401 => (
-            "error.http.unauthorized",
-            "登录已失效，请重新登录",
-            "Your session has expired. Please sign in again.",
-        ),
-        403 => ("error.http.forbidden", "没有访问权限", "Access denied."),
-        404 => (
-            "error.http.missing",
-            "记录或接口不存在",
-            "The record or endpoint does not exist.",
-        ),
-        409 => (
-            "error.http.conflict",
-            "数据冲突，请刷新后重试",
-            "Data conflict. Refresh and try again.",
-        ),
-        413 => (
-            "error.http.large",
-            "请求内容过大",
-            "The request is too large.",
-        ),
-        429 => (
-            "error.http.rate",
-            "请求过于频繁，请稍后重试",
-            "Too many requests. Please try again later.",
-        ),
-        500..=599 => (
-            "error.http.unavailable",
-            "服务暂不可用，请稍后重试",
-            "The service is temporarily unavailable. Please try again later.",
-        ),
-        _ => (
-            "error.http.invalid",
-            "请求参数无效，请检查必填项及字段格式",
-            "Invalid request. Check required fields and their formats.",
-        ),
+    let key = match status {
+        401 => "error.http.unauthorized",
+        403 => "error.http.forbidden",
+        404 => "error.http.missing",
+        409 => "error.http.conflict",
+        413 => "error.http.large",
+        429 => "error.http.rate",
+        500..=599 => "error.http.unavailable",
+        _ => "error.http.invalid",
     };
     (
         key.into(),
-        if locale == "en-US" { en } else { zh }.into(),
+        text(locale, key)
+            .expect("required error translation")
+            .into(),
         json!({}),
     )
 }
 /// Resolve registered keys only. Unknown keys use a safe status fallback.
 fn structured_message(error: &Value, locale: &str) -> Option<(String, String, Value)> {
     let key = error["message_key"].as_str()?;
-    let entry = ERRORS
-        .iter()
-        .find(|entry| entry["key"].as_str() == Some(key))?;
-    let mut message = entry[locale].as_str()?.to_owned();
+    if !key.starts_with("error.") {
+        return None;
+    }
+    let source = text(locale, key)?;
     let params = error["params"].as_object().cloned().unwrap_or_default();
-    // Single-pass interpolation: parameter values are never treated as templates.
-    let source = message.clone();
-    message.clear();
-    let mut rest = source.as_str();
+    Some((key.into(), interpolate(source, &params)?, json!(params)))
+}
+/// Only named placeholders are interpreted, matching the frontend catalog syntax.
+fn interpolate(source: &str, params: &serde_json::Map<String, Value>) -> Option<String> {
+    let mut message = String::new();
+    let mut rest = source;
     while let Some(start) = rest.find('{') {
         message.push_str(&rest[..start]);
         let tail = &rest[start + 1..];
-        let end = tail.find('}')?;
-        let value = params.get(&tail[..end])?.as_str()?;
-        message.push_str(value);
-        rest = &tail[end + 1..];
+        if let Some(end) = tail.find('}') {
+            let name = &tail[..end];
+            if name.starts_with(|c: char| c.is_ascii_alphabetic())
+                && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+            {
+                message.push_str(params.get(name)?.as_str()?);
+                rest = &tail[end + 1..];
+                continue;
+            }
+        }
+        message.push('{');
+        rest = tail;
     }
     message.push_str(rest);
-    Some((key.into(), message, json!(params)))
+    Some(message)
 }
+
 fn category(status: u16) -> &'static str {
     match status {
         401 => "authentication",
@@ -219,6 +218,10 @@ mod tests {
                 .is_none()
         );
         assert_eq!(category(409), "conflict");
+        assert_eq!(
+            interpolate("JSON {\"dept\":\"ops\"} @ | {", &serde_json::Map::new()).unwrap(),
+            "JSON {\"dept\":\"ops\"} @ | {"
+        );
     }
     #[test]
     fn negotiates_languages_and_quality() {
@@ -235,13 +238,22 @@ mod tests {
         }
     }
     #[test]
+    fn additional_language_and_fallback_are_data_driven() {
+        let catalogs = json!({"zh-CN":{"key":"默认"},"fr-FR":{"key":"Bonjour"},"en-US":{}});
+        assert_eq!(match_locale(&catalogs, "fr-CA"), Some("fr-FR"));
+        assert_eq!(
+            translation(&catalogs, "fr-FR", "zh-CN", "key"),
+            Some("Bonjour")
+        );
+        assert_eq!(
+            translation(&catalogs, "en-US", "zh-CN", "key"),
+            Some("默认")
+        );
+    }
+    #[test]
     fn catalog_is_complete_and_uses_stable_keys() {
-        let mut keys = std::collections::HashSet::new();
-        for item in ERRORS.iter() {
-            assert!(keys.insert(item["key"].as_str().unwrap()));
-            for locale in ["zh-CN", "en-US"] {
-                assert!(!item[locale].as_str().unwrap().is_empty());
-            }
+        for key in ALIASES.as_object().unwrap().values() {
+            assert!(text(fallback(), key.as_str().unwrap()).is_some());
         }
         assert_eq!(
             error_message("资产数量不能为负数", 400, "en-US").0,

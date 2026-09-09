@@ -81,3 +81,6 @@ flare-identity={path="crates/flare-identity"}
 [[bin]]
 name = "admin-api"
 path = "src/main.rs"
+
+[build-dependencies]
+serde_json.workspace = true

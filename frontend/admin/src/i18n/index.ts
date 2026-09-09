@@ -1,16 +1,31 @@
 import { computed, watch } from 'vue';
 import { createI18n } from 'vue-i18n';
-import { zhCN, enUS, dateZhCN, dateEnUS } from 'naive-ui';
+import * as adapters from 'naive-ui/es/locales/index';
 import { appConfig } from '@/config';
-import zh from './locales/zh-CN.json';
-import en from './locales/en-US.json';
-
-// Register each language here, including its component-library and date locale.
-export const languages = {
-  'zh-CN': { label: '简体中文', messages: zh, ui: zhCN, date: dateZhCN },
-  'en-US': { label: 'English', messages: en, ui: enUS, date: dateEnUS },
-} as const;
-export type Locale = keyof typeof languages;
+import config from '../../../../resources/i18n/config.json';
+const catalogs = import.meta.glob<Record<string, string>>(
+  '../../../../resources/i18n/locales/*.json',
+  { eager: true, import: 'default' },
+);
+const adapterMap = adapters as unknown as Record<string, unknown>;
+export const languages = Object.fromEntries(
+  Object.entries(config.languages).map(([tag, entry]) => {
+    const messages = catalogs[`../../../../resources/i18n/locales/${tag}.json`];
+    if (!messages) throw new Error(`Missing language catalog: ${tag}`);
+    return [
+      tag,
+      {
+        label: entry.label,
+        messages,
+        ui: (adapterMap[entry.ui] ?? adapters.enUS) as typeof adapters.enUS,
+        date: (adapterMap[entry.date] ?? adapters.dateEnUS) as typeof adapters.dateEnUS,
+      },
+    ];
+  }),
+);
+export type Locale = string;
+const fallback = config.fallbackLocale;
+const baseCatalog = languages[fallback].messages;
 const storageKey = `${appConfig.storagePrefix}_locale`;
 export function isLocale(value: unknown): value is Locale {
   return typeof value === 'string' && Object.hasOwn(languages, value);
@@ -24,13 +39,16 @@ function initialLocale(): Locale {
   }
   const preferred = typeof navigator === 'undefined' ? [] : navigator.languages;
   for (const requested of preferred) {
-    if (isLocale(requested)) return requested;
-    const match = Object.keys(languages).find(
-      (key) => key.split('-')[0] === requested.split('-')[0],
+    const exact = Object.keys(languages).find(
+      (key) => key.toLowerCase() === requested.toLowerCase(),
     );
+    if (exact) return exact;
+    const match = Object.keys(languages)
+      .sort()
+      .find((key) => key.split('-')[0].toLowerCase() === requested.split('-')[0].toLowerCase());
     if (isLocale(match)) return match;
   }
-  return 'zh-CN';
+  return fallback;
 }
 // Keep catalogs readable. Escape ICU-reserved literals while retaining named parameters.
 function messages(source: Record<string, string>): Record<string, string> {
@@ -44,7 +62,7 @@ function messages(source: Record<string, string>): Record<string, string> {
 export const i18n = createI18n({
   legacy: false,
   locale: initialLocale(),
-  fallbackLocale: 'zh-CN',
+  fallbackLocale: fallback,
   messages: Object.fromEntries(
     Object.entries(languages).map(([key, language]) => [key, messages(language.messages)]),
   ),
@@ -55,7 +73,7 @@ export const i18n = createI18n({
 });
 export const locale = i18n.global.locale;
 export const currentLanguage = computed(
-  () => languages[locale.value as Locale] ?? languages['zh-CN'],
+  () => languages[locale.value as Locale] ?? languages[fallback],
 );
 export function setLocale(value: string) {
   if (isLocale(value)) locale.value = value;
@@ -77,7 +95,7 @@ export function t(key: string, params: Record<string, unknown> = {}): string {
 }
 /** Translate only known system text; never rewrite arbitrary user content. */
 export function systemText(value: string): string {
-  return Object.hasOwn(zh, value) ? t(value) : value;
+  return Object.hasOwn(baseCatalog, value) ? t(value) : value;
 }
 const generatedMenus = import.meta.glob<{
   code: string;
@@ -110,7 +128,7 @@ export function menuLabel(node?: {
   const generated = Object.values(generatedMenus).find((item) => item.code === node.key);
   if (generated) return localizedText(generated.name, generated.translations);
   const customKey = `menu.${node.key}`;
-  if (Object.hasOwn(zh, customKey)) return t(customKey);
+  if (Object.hasOwn(baseCatalog, customKey)) return t(customKey);
   const key = menuMessages[node.route_name || node.key];
   return key ? t(key) : node.label;
 }
@@ -141,5 +159,5 @@ export function localizedText(fallback: string, translations?: Translations | nu
 
 export function permissionLabel(code: string, fallback: string): string {
   const key = `permission.${code}`;
-  return Object.hasOwn(zh, key) ? t(key) : fallback;
+  return Object.hasOwn(baseCatalog, key) ? t(key) : fallback;
 }
