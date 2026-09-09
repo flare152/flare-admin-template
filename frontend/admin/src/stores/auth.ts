@@ -41,6 +41,8 @@ function initialTenantIdFromStorage(): string {
 
 export const useAuthStore = defineStore('auth', () => {
   const token = ref<string>(readInitialToken());
+  const appMode = ref<'single' | 'multi'>('multi'),
+    siteName = ref(appConfig.name || 'Flare 管理后台');
   const meId = ref<string>('');
   /** 展示名（优先真实姓名） */
   const meName = ref<string>('');
@@ -81,9 +83,7 @@ export const useAuthStore = defineStore('auth', () => {
       expiresAtMs.value = decodeJwtExpMs(t);
     }
     const tid = decodeJwtTenantId(t);
-    if (tid) {
-      setTenantId(tid);
-    }
+    setTenantId(tid || '');
     queueMicrotask(() => {
       void import('@/api/authRefresh').then((m) => m.rescheduleProactiveRefresh());
     });
@@ -117,6 +117,8 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       const { fetchAdminMe } = await import('@/api/admin');
       const me = await fetchAdminMe();
+      appMode.value = me.app_mode;
+      siteName.value = me.site_name;
       meId.value = me.id;
       meUsername.value = me.username?.trim() ?? '';
       const display = me.name?.trim();
@@ -196,6 +198,8 @@ export const useAuthStore = defineStore('auth', () => {
 
   return {
     token,
+    appMode,
+    siteName,
     expiresAtMs,
     meId,
     meName,

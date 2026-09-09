@@ -183,7 +183,7 @@ onMounted(load);
     <header class="page-heading">
       <div>
         <h1>文件管理</h1>
-        <p>管理当前租户的文件，按需上传、下载与整理。单个文件最大 10 MB。</p>
+        <p>管理当前工作空间的文件，按需上传、下载与整理。单个文件最大 10 MB。</p>
       </div>
       <n-button
         v-if="auth.hasButton('admin:files:upload')"

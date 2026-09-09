@@ -1,6 +1,6 @@
 # API 契约
 
-管理 API 前缀 /api/v1/admin。除登录/续签外使用 Authorization: Bearer <access_token>。续签本身也验证已有服务端会话，必须在 access 到期前调用；过期后重新登录。默认有效期 1 小时，前端提前 5 分钟续签。
+管理 API 前缀 /api/v1/admin。除登录、登录配置与验证码签发外使用 Authorization: Bearer <access_token>。续签本身也验证已有服务端会话，必须在 access 到期前调用；过期后重新登录。默认有效期 1 小时，前端提前 5 分钟续签。
 
 成功：{"code":200,"data":...}。
 失败：HTTP 4xx/5xx + {"code":状态码,"data":null,"message":"说明"}。
@@ -11,8 +11,12 @@ HTTP 400 为参数错误，401 为身份失效，403 为无权限，404 为不�
 
 | 路径 | 方法 | 用途 |
 | --- | --- | --- |
-| /rbac/auth/login | POST | username/password/可选 tenant_code |
+| /rbac/auth/login | POST | username/password/platform/captcha_id/captcha_answer（租户由域名识别） |
 | /rbac/auth/refresh | POST | 轮换 access token |
+| /auth/options | GET | 当前入口登录配置 |
+| /auth/captcha | POST | 签发一次性图形验证码 |
+| /system/settings | GET/PUT | 配置继承与覆盖，revision 乐观锁 |
+| /system/domains | GET/PUT | 平台管理租户域名绑定 |
 | /auth/logout | POST | 撤销当前会话 |
 | /me | GET/PUT | 当前用户与资料修改 |
 | /me/navigation | GET | 菜单树、权限码、首页 |

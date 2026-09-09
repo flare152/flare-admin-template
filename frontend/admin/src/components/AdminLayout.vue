@@ -86,12 +86,19 @@ async function signOut() {
       <div class="brand">
         <span class="brand-symbol">F</span>
         <div v-if="!collapsed">
-          <strong>{{ appConfig.name }}</strong
+          <strong>{{ auth.siteName }}</strong
           ><small>{{ appConfig.subtitle }}</small>
         </div>
       </div>
       <div v-if="!collapsed" class="workspace-label">
-        <span class="status-dot"></span>{{ auth.tenantId ? '租户工作空间' : '平台管理空间' }}
+        <span class="status-dot"></span
+        >{{
+          auth.appMode === 'single'
+            ? '应用工作空间'
+            : auth.tenantId
+              ? '租户工作空间'
+              : '平台管理空间'
+        }}
       </div>
       <n-menu
         :options="menus"

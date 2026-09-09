@@ -1,3 +1,4 @@
+pub mod captcha;
 use crate::{
     application::*,
     domain::{Actor, Claims, Login, Profile},

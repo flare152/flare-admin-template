@@ -12,7 +12,7 @@ host=os.getenv("PGHOST","localhost");pgport=os.getenv("PGPORT","5432")
 user=os.getenv("PGUSER",os.getenv("USER","postgres"))
 from urllib.parse import quote
 credential=quote(user)+((":"+quote(os.environ["PGPASSWORD"])) if os.getenv("PGPASSWORD") else "")
-env={**os.environ,"DATABASE_URL":f"postgresql://{credential}@{host}:{pgport}/{db}","JWT_SECRET":secrets.token_hex(32),"BOOTSTRAP_PASSWORD":password,"BIND_ADDRESS":f"127.0.0.1:{port}","RUST_LOG":"warn"}
+env={**os.environ,"DATABASE_URL":f"postgresql://{credential}@{host}:{pgport}/{db}","JWT_SECRET":secrets.token_hex(32),"BOOTSTRAP_PASSWORD":password,"BIND_ADDRESS":f"127.0.0.1:{port}","RUST_LOG":"warn","APP_MODE":"multi","APP_ENTRY_HOSTS":"localhost,127.0.0.1","APP_DEFAULT_TENANT":"default"}
 proc=None
 second=None
 checks=0
@@ -30,7 +30,7 @@ def call(method,path,body=None,token=None,status=200,headers=None):
     if code==200 and "code" in data:assert data["code"]==200,data
     return data.get("data",data)
 def login(name,tenant=None):
-    return call("POST","/api/v1/admin/rbac/auth/login",{"username":name,"password":password,"tenant_code":tenant})["access_token"]
+    return call("POST","/api/v1/admin/rbac/auth/login",{"username":name,"password":password,"platform":name=="superAdmin"},headers={"Host":"b.example.test"} if tenant=="tenant_b" else None)["access_token"]
 base="/api/v1/admin"
 try:
     subprocess.run(["createdb",db],check=True)
@@ -51,8 +51,47 @@ try:
     call("POST",base+"/system/dictionaries",dictionary,admin,status=409)
     got=call("GET",base+"/system/dictionaries/by-code/order_status",token=admin)
     assert got["items"][0]["value"]=="pending"
-    tid=call("POST",base+"/rbac/tenants",{"code":"tenant_b","name":"租户 B","initial_admin":{"username":"owner","password":password,"display_name":"B 管理员"}},platform)["id"]
-    other=login("owner","tenant_b")
+    tid=call("POST",base+"/rbac/tenants",{"code":"tenant_b","name":"租户 B","initial_admin":{"username":"admin","password":password,"display_name":"B 管理员"}},platform)["id"]
+    call("PUT",base+"/system/domains",[{"hostname":"b.example.test","tenant_id":tid}],platform)
+    other=login("admin","tenant_b")
+    assert call("GET",base+"/me",token=other)["tenant_id"]==tid
+    # Configuration inheritance, domain isolation and one-time captcha enforcement.
+    settings_path=base+"/system/settings"
+    snapshot=call("GET",settings_path,token=admin)["snapshot"]
+    call("GET",settings_path+"?tenant_id="+tid,token=admin,status=403)
+    call("GET",base+"/auth/options",headers={"Host":"unknown.example.test"},status=404)
+    call("POST",base+"/rbac/auth/login",{"username":"admin","password":password,"tenant_code":"default"},status=422)
+    call("GET",base+"/me",token=admin,headers={"Host":"b.example.test"},status=403)
+    call("POST",base+"/rbac/auth/login",{"username":"superAdmin","password":password,"platform":True},headers={"Host":"b.example.test"},status=403)
+    global_before=call("GET",settings_path,token=platform)["snapshot"]
+    global_after=call("PUT",settings_path,{"overrides":{"captcha_enabled":True,"site_name":"Global Flare"},"revision":global_before["revision"]},platform)["snapshot"]
+    call("PUT",settings_path,{"overrides":{},"revision":global_before["revision"]},platform,status=409)
+    assert call("GET",base+"/auth/options")["settings"]["captcha_enabled"]
+    call("POST",base+"/rbac/auth/login",{"username":"admin","password":password},status=400)
+    b=call("GET",settings_path,token=other)["snapshot"]
+    b=call("PUT",settings_path,{"overrides":{"captcha_enabled":False,"site_name":"Tenant B"},"revision":b["revision"]},other)["snapshot"]
+    assert not call("GET",base+"/auth/options",headers={"Host":"b.example.test"})["settings"]["captcha_enabled"]
+    login("admin","tenant_b")
+    challenge=call("POST",base+"/auth/captcha",{})
+    import base64,hmac,hashlib
+    assert base64.b64decode(challenge["image"].split(",")[1]).startswith(b"\x89PNG")
+    assert set(challenge)=={"id","image","expires_in"}
+    # Deterministic fixture in the disposable DB; never a production answer endpoint.
+    def fixture(scope="1000000000000000001",expired=False):
+        cid=secrets.token_hex(24);answer="48279"
+        payload=b"".join(len(v.encode()).to_bytes(8,"big")+v.encode() for v in [scope,cid,answer])
+        digest=hmac.new(env["JWT_SECRET"].encode(),payload,hashlib.sha256).hexdigest()
+        sql=f"INSERT INTO flare_captcha_challenges VALUES ('{cid}','{scope}',decode('{digest}','hex'),ms_now()+{(-1 if expired else 120000)})"
+        subprocess.run(["psql","-d",db,"-v","ON_ERROR_STOP=1","-c",sql],check=True,stdout=subprocess.DEVNULL)
+        return {"username":"admin","password":password,"captcha_id":cid,"captcha_answer":answer}
+    body=fixture();call("POST",base+"/rbac/auth/login",{**body,"captcha_answer":"00000"},status=400)
+    call("POST",base+"/rbac/auth/login",body,status=400)
+    call("POST",base+"/rbac/auth/login",fixture(expired=True),status=400)
+    call("POST",base+"/rbac/auth/login",fixture(tid),status=400)
+    body=fixture();call("POST",base+"/rbac/auth/login",body)
+    call("POST",base+"/rbac/auth/login",body,status=400)
+    call("PUT",settings_path,{"overrides":global_before["overrides"],"revision":global_after["revision"]},platform)
+    assert not call("GET",base+"/auth/options")["settings"]["captcha_enabled"]
     assert call("GET",base+"/system/dictionaries",token=other)["total"]==0
     call("GET",base+"/system/dictionaries/"+d["id"],token=other,status=404)
     call("PUT",base+"/system/dictionaries/"+d["id"],dictionary,other,status=404)
@@ -140,8 +179,26 @@ try:
     call("PUT",base+"/me",{"display_name":"新名称","password":" "+password+"x "},admin)
     call("GET",base+"/me",token=admin,status=401)
     # Password bytes are preserved consistently by profile updates and login.
-    space_token=call("POST",base+"/rbac/auth/login",{"username":"admin","password":" "+password+"x ","tenant_code":"default"})["access_token"]
+    space_token=call("POST",base+"/rbac/auth/login",{"username":"admin","password":" "+password+"x "})["access_token"]
     call("GET",base+"/me",token=space_token)
+    # The same repository can run as a single application, without platform access.
+    second.terminate();second.wait(timeout=10)
+    second=subprocess.Popen([str(ROOT/"target/debug/admin-api")],cwd=ROOT,env={**env,"BIND_ADDRESS":f"127.0.0.1:{port2}","APP_MODE":"single"},stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    for _ in range(100):
+        try:urllib.request.urlopen(f"http://127.0.0.1:{port2}/health",timeout=.2);break
+        except OSError:time.sleep(.1)
+    else:raise RuntimeError("Single application failed to start")
+    original_port=port;port=port2
+    options=call("GET",base+"/auth/options")
+    assert options["mode"]=="single" and not options["platform_available"]
+    call("GET",base+"/me",token=other,status=403)
+    call("GET",base+"/me",token=platform,status=403)
+    call("GET",base+"/rbac/tenants",token=space_token,status=403)
+    call("GET",base+"/auth/options",headers={"Host":"b.example.test"},status=404)
+    call("POST",base+"/rbac/auth/login",{"username":"superAdmin","password":password,"platform":True},status=403)
+    single=call("POST",base+"/rbac/auth/login",{"username":"admin","password":" "+password+"x "})["access_token"]
+    assert call("GET",base+"/me",token=single)["app_mode"]=="single"
+    port=original_port
     # Tenant disable also invalidates existing access.
     call("PUT",base+"/rbac/tenants/"+tid,{"code":"tenant_b","name":"租户 B","is_active":False},platform)
     call("GET",base+"/me",token=other,status=401)

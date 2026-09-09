@@ -15,6 +15,11 @@ async fn main() -> anyhow::Result<()> {
     sqlx::migrate!().run(&pool).await?;
     bootstrap(&pool).await?;
     let state = AppState {
+        deployment: config.deployment,
+        captcha: flare_identity::infrastructure::captcha::Captcha {
+            pool: pool.clone(),
+            secret: config.jwt_secret.clone(),
+        },
         tasks: scheduler::registry(pool.clone())?,
         pool,
         jwt: Arc::new(iam_core::Hs256AccessJwt::new(config.jwt_secret, 3600)),

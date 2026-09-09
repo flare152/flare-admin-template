@@ -9,7 +9,17 @@ use iam_rbac_axum::route_policy::{MatchedRoutePermission, match_required_permiss
 
 pub use flare_identity::domain::Actor;
 pub async fn authenticate(s: &AppState, h: &HeaderMap) -> Result<Actor, ApiError> {
-    Ok(crate::auth::queries(s).authenticate(&bearer(h)?).await?)
+    let actor = crate::auth::queries(s).authenticate(&bearer(h)?).await?;
+    let host = crate::auth::host(h)?;
+    if s.deployment.mode == flare_settings::domain::AppMode::Single
+        || !s.deployment.entry_hosts.contains(&host)
+    {
+        let realm = crate::auth::settings(s).realm(&host, &s.deployment).await?;
+        if actor.tenant_id.as_deref() != Some(&realm.tenant_id) {
+            return Err(ApiError::forbidden());
+        }
+    }
+    Ok(actor)
 }
 pub async fn access(State(s): State<AppState>, mut req: Request, next: Next) -> Response {
     let method = req.method().clone();
@@ -17,8 +27,11 @@ pub async fn access(State(s): State<AppState>, mut req: Request, next: Next) -> 
     let public = method == axum::http::Method::POST
         && matches!(
             path.as_str(),
-            "/api/v1/admin/rbac/auth/login" | "/api/v1/admin/rbac/auth/refresh"
-        );
+            "/api/v1/admin/rbac/auth/login"
+                | "/api/v1/admin/rbac/auth/refresh"
+                | "/api/v1/admin/auth/captcha"
+        )
+        || (method == axum::http::Method::GET && path == "/api/v1/admin/auth/options");
     let actor = authenticate(&s, req.headers()).await;
     let mut denial = None;
     if !public {
@@ -64,6 +77,11 @@ pub async fn access(State(s): State<AppState>, mut req: Request, next: Next) -> 
                             }
                         }
                     }
+                }
+                if s.deployment.mode == flare_settings::domain::AppMode::Single
+                    && path.starts_with("/api/v1/admin/rbac/tenants")
+                {
+                    denial = Some(ApiError::forbidden());
                 }
                 req.extensions_mut().insert(a.clone());
             }

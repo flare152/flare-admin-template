@@ -5,6 +5,8 @@ export interface AuthToken {
   expires_in: number;
 }
 export interface AdminMe {
+  app_mode: 'single' | 'multi';
+  site_name: string;
   id: string;
   username: string;
   name: string;
@@ -29,12 +31,16 @@ export interface AdminNavigation {
   permission_codes: string[];
   home_route_name: string;
 }
-export const login = (username: string, password: string, tenant_code?: string) =>
+export const login = (
+  username: string,
+  password: string,
+  verification: { platform?: boolean; captcha_id?: string; captcha_answer?: string } = {},
+) =>
   unwrap(
     http.post<ApiResponse<AuthToken>>('/api/v1/admin/rbac/auth/login', {
       username,
       password,
-      tenant_code,
+      ...verification,
     }),
   );
 export const fetchAdminMe = () => unwrap(http.get<ApiResponse<AdminMe>>('/api/v1/admin/me'));
@@ -43,3 +49,34 @@ export const updateAdminMe = (body: Partial<AdminMe> & { password?: string }) =>
 export const fetchAdminNavigation = () =>
   unwrap(http.get<ApiResponse<AdminNavigation>>('/api/v1/admin/me/navigation'));
 export const revokeSession = () => http.post('/api/v1/admin/auth/logout');
+
+export interface LoginOptions {
+  mode: 'single' | 'multi';
+  platform_available: boolean;
+  settings: {
+    site_name: string;
+    login_title: string;
+    login_description: string;
+    captcha_enabled: boolean;
+  };
+}
+export interface Challenge {
+  id: string;
+  image: string;
+  expires_in: number;
+}
+export const loginOptions = (platform = false) =>
+  unwrap(
+    http.get<ApiResponse<LoginOptions>>('/api/v1/admin/auth/options', {
+      params: { platform },
+      skipAuthRefresh: true,
+    }),
+  );
+export const issueCaptcha = (platform = false) =>
+  unwrap(
+    http.post<ApiResponse<Challenge>>(
+      '/api/v1/admin/auth/captcha',
+      { platform },
+      { skipAuthRefresh: true },
+    ),
+  );

@@ -39,6 +39,7 @@ Infrastructure adapter
 | flare-dictionary | Dictionary 聚合、编码/字典项规则、保存/删除命令、详情/列表/统计查询 |
 | flare-scheduler | Job 聚合、Cron、处理器注册端口、租约执行、任务/运行记录查询 |
 | flare-audit | 操作预登记、结果完成命令、只读日志查询 |
+| flare-settings | 类型化配置、默认值继承、租户覆盖、域名绑定与部署入口查询 |
 | flare-files | FileName/FileAsset、文件上传/重命名/删除命令、元数据与内容查询 |
 
 模块不能直接查询另一个业务模块的数据库表。跨模块调用在装配根中通过对方 application API 完成。例如 dictionary.statistics 处理器调用字典 QueryHandler。概览是明确的跨域只读 SQL 投影，位于 src/infrastructure/overview.rs。
@@ -67,3 +68,5 @@ TenantId 从经服务端会话校验的 JWT Actor 构造；请求头不能切换
 0001–0004 是已提交的迁移历史，保持原校验和。0005 原地改名并修复撤销会话触发函数，不复制/清空数据；0006 增加文件领域和权限。SQL 通用时间/ID 函数保留兼容名称。运行时代码不再访问 sys_* 或无前缀 iam_* 表。
 
 CI 运行 scripts/check-architecture.py 约束依赖方向，单元测试验证不变量，scripts/smoke.py 验证真实 PostgreSQL/HTTP 行为。
+
+登录入口、验证码与两种部署模式详见 [登录与配置](login-and-settings.md)。

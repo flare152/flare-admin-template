@@ -22,3 +22,15 @@ pub trait TokenProvider: Send + Sync {
     fn issue(&self, actor: &Actor) -> Result<String>;
     fn validate(&self, token: &str) -> Result<Claims>;
 }
+
+#[derive(serde::Serialize)]
+pub struct CaptchaChallenge {
+    pub id: String,
+    pub image: String,
+    pub expires_in: u32,
+}
+#[async_trait]
+pub trait CaptchaProvider: Send + Sync {
+    async fn issue(&self, scope: &str, client: &str) -> Result<CaptchaChallenge>;
+    async fn verify(&self, scope: &str, id: &str, answer: &str) -> Result<()>;
+}

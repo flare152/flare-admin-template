@@ -126,7 +126,7 @@ onMounted(load);
     <header class="page-heading">
       <div>
         <h1>数据字典</h1>
-        <p>统一管理当前租户的枚举、选项和业务分类。</p>
+        <p>统一管理当前工作空间的枚举、选项和业务分类。</p>
       </div>
       <n-button v-if="auth.hasButton('admin:dictionaries:create')" type="primary" @click="edit()"
         >＋ 新建字典</n-button

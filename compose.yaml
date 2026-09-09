@@ -22,6 +22,9 @@ services:
       BOOTSTRAP_PASSWORD: ${BOOTSTRAP_PASSWORD:?Set BOOTSTRAP_PASSWORD in .env}
       BIND_ADDRESS: 0.0.0.0:8088
       RUST_LOG: info
+      APP_MODE: ${APP_MODE:-multi}
+      APP_DEFAULT_TENANT: ${APP_DEFAULT_TENANT:-default}
+      APP_ENTRY_HOSTS: ${APP_ENTRY_HOSTS:-localhost,127.0.0.1}
     depends_on:
       postgres:
         condition: service_healthy

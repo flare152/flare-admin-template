@@ -18,6 +18,8 @@ use std::sync::Arc;
 #[derive(Clone)]
 pub struct AppState {
     pub pool: PgPool,
+    pub deployment: flare_settings::domain::Deployment,
+    pub captcha: flare_identity::infrastructure::captcha::Captcha,
     pub tasks: flare_scheduler::application::Registry,
     pub jwt: Arc<Hs256AccessJwt>,
 }
@@ -36,6 +38,8 @@ pub fn router(state: AppState) -> Router {
     );
     let admin = Router::new()
         .route("/api/v1/admin/rbac/auth/login", post(auth::login))
+        .route("/api/v1/admin/auth/options", get(auth::options))
+        .route("/api/v1/admin/auth/captcha", post(auth::captcha))
         .route("/api/v1/admin/rbac/auth/refresh", post(auth::refresh))
         .route("/api/v1/admin/auth/logout", post(auth::logout))
         .route("/api/v1/admin/me", get(auth::me).put(auth::update_me))

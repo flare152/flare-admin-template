@@ -14,10 +14,16 @@ impl Actor {
     }
 }
 #[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Login {
     pub username: String,
     pub password: String,
+    #[serde(skip)]
     pub tenant_code: Option<String>,
+    #[serde(default)]
+    pub platform: bool,
+    pub captcha_id: Option<String>,
+    pub captcha_answer: Option<String>,
 }
 impl Login {
     pub fn validate(&self) -> Result<()> {
@@ -69,6 +75,17 @@ pub fn validate_identity(actor: &Actor, claims: &Claims) -> Result<()> {
         return Err(Error::Unauthorized);
     }
     Ok(())
+}
+
+pub struct LoginPolicy {
+    pub tenant_id: Option<String>,
+    pub tenant_code: Option<String>,
+    pub captcha_enabled: bool,
+}
+impl LoginPolicy {
+    pub fn scope(&self) -> &str {
+        self.tenant_id.as_deref().unwrap_or("global")
+    }
 }
 
 #[cfg(test)]

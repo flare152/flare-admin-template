@@ -14,3 +14,8 @@ iam-core.workspace=true
 iam-rbac-core.workspace=true
 iam-rbac-sqlx.workspace=true
 sha2="0.10"
+
+png="0.17"
+rand="0.8"
+base64="0.22"
+hmac="0.12"

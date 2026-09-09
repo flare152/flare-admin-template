@@ -1,20 +1,19 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, onMounted, onBeforeUnmount } from 'vue';
 import { useRouter } from 'vue-router';
-import { login } from '@/api/admin';
+import { login, loginOptions, issueCaptcha, type LoginOptions, type Challenge } from '@/api/admin';
 import { useAuthStore } from '@/stores/auth';
 import { syncDynamicAdminRoutes, resolvePostLoginNavigation } from '@/router';
 const router = useRouter(),
   auth = useAuthStore();
 const username = ref(''),
   password = ref(''),
-  tenant = ref(''),
   remember = ref(false),
   busy = ref(false),
   visible = ref(false),
   error = ref('');
 async function submit() {
-  if (busy.value) return;
+  if (busy.value || !options.value || loading.value) return;
   error.value = '';
   if (!username.value.trim() || !password.value) {
     error.value = '请输入账号和密码';
@@ -22,11 +21,11 @@ async function submit() {
   }
   busy.value = true;
   try {
-    const out = await login(
-      username.value.trim(),
-      password.value,
-      tenant.value.trim() || undefined,
-    );
+    const out = await login(username.value.trim(), password.value, {
+      platform: platform.value,
+      captcha_id: challenge.value?.id,
+      captcha_answer: answer.value,
+    });
     auth.setToken(out.access_token, remember.value, out.expires_in);
     await auth.ensureMe();
     await auth.ensureTenantContext();
@@ -34,10 +33,66 @@ async function submit() {
     await router.replace(resolvePostLoginNavigation());
   } catch (e) {
     error.value = e instanceof Error ? e.message : '登录失败，请稍后重试';
+    await loadOptions();
   } finally {
     busy.value = false;
   }
 }
+const platform = ref(router.currentRoute.value.query.platform === '1');
+const options = ref<LoginOptions>();
+const challenge = ref<Challenge>();
+const answer = ref('');
+const loading = ref(true),
+  captchaLoading = ref(false),
+  remaining = ref(0);
+let deadline = 0,
+  timer: ReturnType<typeof setInterval> | undefined;
+async function refreshCaptcha() {
+  if (captchaLoading.value) return;
+  captchaLoading.value = true;
+  challenge.value = undefined;
+  answer.value = '';
+  try {
+    challenge.value = await issueCaptcha(platform.value);
+    deadline = Date.now() + challenge.value.expires_in * 1000;
+    remaining.value = challenge.value.expires_in;
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : '验证码加载失败';
+  } finally {
+    captchaLoading.value = false;
+  }
+}
+async function loadOptions() {
+  loading.value = true;
+  options.value = undefined;
+  try {
+    options.value = await loginOptions(platform.value);
+    document.title = options.value.settings.site_name;
+    if (options.value.settings.captcha_enabled) await refreshCaptcha();
+    else {
+      challenge.value = undefined;
+      answer.value = '';
+    }
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : '登录配置加载失败';
+  } finally {
+    loading.value = false;
+  }
+}
+async function switchEntry() {
+  platform.value = !platform.value;
+  error.value = '';
+  password.value = '';
+  await router.replace({ name: 'login', query: platform.value ? { platform: '1' } : {} });
+  await loadOptions();
+}
+onMounted(() => {
+  void loadOptions();
+  timer = setInterval(() => {
+    remaining.value = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+  }, 1000);
+});
+onBeforeUnmount(() => clearInterval(timer));
 </script>
 <template>
   <div class="flare-login">
@@ -107,17 +162,18 @@ async function submit() {
         <span class="art-caption">ONE WORKSPACE. CLEAR FOCUS.</span>
       </div>
       <div class="flare-story">
-        <p class="eyebrow">从复杂事务，到清晰掌控</p>
+        <p class="eyebrow">FLARE · 工作空间</p>
         <h1>让管理，<br />聚焦于此<span>。</span></h1>
-        <p class="story-copy">连接团队、数据与每一次操作。<br />在专属工作空间，开启有序的一天。</p>
+        <p class="story-copy">进入你的工作空间，<br />从这里开始今天的工作。</p>
       </div>
       <footer class="scene-footer">
-        <span>多租户空间</span><i></i><span>精细权限</span><i></i><span>操作可追溯</span>
+        <span>{{ options?.settings.site_name || '管理工作台' }}</span
+        ><i></i><span>精细权限</span><i></i><span>操作可追溯</span>
       </footer>
     </section>
     <main class="access-panel">
       <div class="panel-top">
-        <span>FLARE / 管理中心</span
+        <span>{{ options?.settings.site_name || 'Flare 管理后台' }}</span
         ><svg viewBox="0 0 24 24" aria-hidden="true">
           <path
             d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6zM8 11l3 3 5-5"
@@ -128,9 +184,15 @@ async function submit() {
         </svg>
       </div>
       <div class="access-content">
-        <span class="access-eyebrow">WELCOME TO FLARE</span>
-        <h2>登录工作台</h2>
-        <p class="access-hint">使用你的管理账号，进入专属空间。</p>
+        <span class="access-eyebrow">{{ options?.settings.site_name || 'FLARE ADMIN' }}</span>
+        <h2>{{ platform ? '平台管理登录' : options?.settings.login_title || '登录工作台' }}</h2>
+        <p class="access-hint">
+          {{
+            platform
+              ? '使用平台管理员账号管理租户与系统默认配置。'
+              : options?.settings.login_description || '正在获取登录配置…'
+          }}
+        </p>
         <form @submit.prevent="submit" class="access-form">
           <div class="field">
             <label for="flare-username">账号<span>ACCOUNT</span></label
@@ -183,26 +245,69 @@ async function submit() {
               </button>
             </div>
           </div>
-          <div class="field">
-            <label for="flare-tenant">租户编码 <small>可选</small><span>WORKSPACE</span></label
-            ><input
-              id="flare-tenant"
-              v-model="tenant"
-              placeholder="用户名跨租户重复时填写"
-              autocomplete="organization"
-              maxlength="64"
-            />
+          <div v-if="options?.settings.captcha_enabled" class="field">
+            <label for="flare-captcha">验证码<span>VERIFICATION</span></label>
+            <div class="captcha-row">
+              <input
+                id="flare-captcha"
+                v-model="answer"
+                inputmode="numeric"
+                autocomplete="off"
+                maxlength="5"
+                pattern="[0-9]{5}"
+                placeholder="5 位数字"
+                required
+              />
+              <button
+                type="button"
+                class="captcha-image"
+                :disabled="captchaLoading"
+                @click="refreshCaptcha"
+                aria-label="刷新验证码"
+              >
+                <img
+                  v-if="challenge && remaining > 0"
+                  :src="challenge.image"
+                  alt="图形验证码，点击刷新"
+                /><span v-else>{{ captchaLoading ? '加载中…' : '点击刷新' }}</span>
+              </button>
+            </div>
+            <p class="captcha-hint">
+              {{ remaining > 0 ? '看不清？点击图片换一张' : '验证码已过期，请点击图片刷新'
+              }}<span v-if="challenge && remaining > 0">{{ remaining }} 秒</span>
+            </p>
           </div>
           <label class="remember"
             ><input v-model="remember" type="checkbox" /><span>记住登录</span></label
           >
           <p v-if="error" role="alert" class="login-error">{{ error }}</p>
-          <button class="enter-button" type="submit" :disabled="busy" :aria-busy="busy">
-            <span>{{ busy ? '正在进入工作台…' : '进入工作台' }}</span
+          <button
+            class="enter-button"
+            type="submit"
+            :disabled="
+              busy ||
+              loading ||
+              !options ||
+              (options.settings.captcha_enabled && (!challenge || remaining === 0))
+            "
+            :aria-busy="busy || loading"
+          >
+            <span>{{ busy ? '正在进入工作台…' : loading ? '正在加载…' : '登录' }}</span
             ><span aria-hidden="true">{{ busy ? '···' : '↗' }}</span>
           </button>
         </form>
-        <p class="access-help">账号无法使用？请联系所在组织的管理员。</p>
+        <p class="access-help">账号无法使用？请联系管理员。</p>
+        <button v-if="!options && !loading" class="entry-link" @click="loadOptions">
+          重新加载登录配置
+        </button>
+        <button
+          v-if="options?.platform_available"
+          class="entry-link"
+          :disabled="busy || loading"
+          @click="switchEntry"
+        >
+          {{ platform ? '返回应用登录' : '平台管理员入口' }} <span aria-hidden="true">→</span>
+        </button>
       </div>
       <footer class="panel-footer">
         <span>FLARE ADMIN</span><span>专注 · 有序 · 可掌控</span>
@@ -211,6 +316,48 @@ async function submit() {
   </div>
 </template>
 <style scoped>
+.captcha-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 145px;
+  gap: 12px;
+}
+.captcha-image {
+  border: 1px solid #92a7ba40;
+  border-radius: 5px;
+  background: #e0edf7;
+  padding: 0;
+  overflow: hidden;
+  cursor: pointer;
+  color: #1e4470;
+  height: 50px;
+}
+.captcha-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.captcha-hint {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--muted);
+  margin: 8px 0 0;
+}
+.entry-link {
+  border: 0;
+  background: none;
+  padding: 0;
+  margin-top: 24px;
+  font-size: 12px;
+  color: var(--ice);
+  cursor: pointer;
+}
+.access-hint {
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
 .flare-login {
   --deep: #071320;
   --surface: #102338;
@@ -230,7 +377,7 @@ async function submit() {
 .flare-scene {
   position: relative;
   isolation: isolate;
-  min-height: 780px;
+  min-height: 740px;
   padding: 44px 8%;
   overflow: hidden;
   background: radial-gradient(ellipse at 55% 39%, #102338 0%, #071320 65%);
@@ -331,7 +478,7 @@ async function submit() {
   position: relative;
   display: flex;
   flex-direction: column;
-  min-height: 780px;
+  min-height: 740px;
   padding: 43px 11%;
   border-left: 1px solid #92a7ba20;
   background: linear-gradient(145deg, #10233845, transparent 45%), #0a1726;
@@ -537,7 +684,7 @@ async function submit() {
 @media (min-width: 1600px) {
   .flare-scene,
   .access-panel {
-    min-height: 900px;
+    min-height: 840px;
   }
   .flare-art {
     inset: 70px -20px 170px;

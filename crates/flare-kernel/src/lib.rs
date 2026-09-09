@@ -6,7 +6,7 @@ pub enum Error {
     Unauthorized,
     #[error("没有访问权限")]
     Forbidden,
-    #[error("尝试次数过多，请 5 分钟后重试")]
+    #[error("请求过于频繁，请稍后重试")]
     RateLimited,
     #[error("{0}")]
     Validation(String),

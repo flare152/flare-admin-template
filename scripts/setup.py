@@ -11,6 +11,9 @@ if not env_file.exists():
         "BOOTSTRAP_PASSWORD":secrets.token_urlsafe(24),
         "BIND_ADDRESS":"127.0.0.1:8088",
         "RUST_LOG":"info",
+        "APP_MODE":"multi",
+        "APP_DEFAULT_TENANT":"default",
+        "APP_ENTRY_HOSTS":"localhost,127.0.0.1",
         "POSTGRES_PASSWORD":secrets.token_hex(24),
     }
     with env_file.open("x") as output:

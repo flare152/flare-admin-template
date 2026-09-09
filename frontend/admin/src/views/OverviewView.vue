@@ -37,9 +37,11 @@ onMounted(load);
     <n-alert v-if="error" type="error">{{ error }}</n-alert>
     <div class="section-note">
       {{
-        auth.tenantId
-          ? '你正在管理当前租户的数据与任务。'
-          : '你正在管理平台租户与权限。业务数据请使用对应租户账号管理。'
+        auth.appMode === 'single'
+          ? '你正在管理当前应用的数据与任务。'
+          : auth.tenantId
+            ? '你正在管理当前租户的数据与任务。'
+            : '你正在管理平台租户与权限。业务数据请使用对应租户账号管理。'
       }}
     </div>
     <n-grid :cols="4" :x-gap="18" responsive="screen" item-responsive
@@ -62,7 +64,13 @@ onMounted(load);
           <p>菜单、按钮和接口遵循统一权限规则。</p></n-grid-item
         ><n-grid-item
           ><strong>数据有归属</strong>
-          <p>业务数据随账号绑定的租户隔离。</p></n-grid-item
+          <p>
+            {{
+              auth.appMode === 'single'
+                ? '业务数据由应用账号与权限保护。'
+                : '业务数据随账号绑定的租户隔离。'
+            }}
+          </p></n-grid-item
         ><n-grid-item
           ><strong>操作可追溯</strong>
           <p>管理变更保存操作结果和请求编号。</p></n-grid-item

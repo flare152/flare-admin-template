@@ -4,19 +4,53 @@ pub struct LoginResult {
     pub token: String,
     pub actor: Actor,
 }
-pub struct CommandHandler<R, Q, J> {
+pub struct CommandHandler<R, Q, J, C> {
     pub repository: R,
     pub read: Q,
     pub tokens: J,
+    pub captcha: C,
 }
-impl<R: IdentityRepository, Q: IdentityReadModel, J: TokenProvider> CommandHandler<R, Q, J> {
-    pub async fn login(&self, input: Login) -> Result<LoginResult> {
+impl<R: IdentityRepository, Q: IdentityReadModel, J: TokenProvider, C: CaptchaProvider>
+    CommandHandler<R, Q, J, C>
+{
+    pub async fn issue_captcha(
+        &self,
+        policy: crate::domain::LoginPolicy,
+        client: &str,
+    ) -> Result<CaptchaChallenge> {
+        if !policy.captcha_enabled {
+            return Err(Error::bad("当前未开启验证码"));
+        }
+        self.captcha.issue(policy.scope(), client).await
+    }
+    pub async fn login(
+        &self,
+        mut input: Login,
+        policy: crate::domain::LoginPolicy,
+    ) -> Result<LoginResult> {
         input.validate()?;
-        let key = input.throttle_key();
+        input.tenant_code = policy.tenant_code.clone();
+        let key = format!(
+            "{}:{}",
+            policy.scope(),
+            input.username.trim().to_lowercase()
+        );
         if self.repository.attempt(&key).await? > 10 {
             return Err(Error::RateLimited);
         }
+        if policy.captcha_enabled {
+            self.captcha
+                .verify(
+                    policy.scope(),
+                    input.captcha_id.as_deref().unwrap_or(""),
+                    input.captcha_answer.as_deref().unwrap_or(""),
+                )
+                .await?;
+        }
         let actor = self.read.credentials(&input).await?;
+        if actor.tenant_id != policy.tenant_id {
+            return Err(Error::Unauthorized);
+        }
         let token = self.tokens.issue(&actor)?;
         self.repository.login(&key, &token, &actor).await?;
         Ok(LoginResult { token, actor })

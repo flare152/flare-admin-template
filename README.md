@@ -83,3 +83,7 @@ Docker 需配置 .env 中 POSTGRES_PASSWORD、JWT_SECRET、BOOTSTRAP_PASSWORD；
 - [验证记录](docs/verification.md)
 
 任务执行采用租约协调，业务副作用仍需处理器自行幂等。默认提供心跳和字典统计示例；SSO/MFA、自动重试、对象存储、防篡改审计与大文件分片不在当前实现范围。
+
+### 单应用、多租户与登录验证码
+
+设置 `APP_MODE=single` 使用单应用模式，`APP_MODE=multi` 使用域名识别租户。登录无需填写租户编码；在“系统配置”中设置品牌与图形验证码，可按租户覆盖默认配置。完整部署与接口说明见 [登录与系统配置](docs/login-and-settings.md)。

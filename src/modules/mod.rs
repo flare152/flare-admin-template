@@ -2,6 +2,7 @@ pub mod dictionary;
 pub mod files;
 pub mod jobs;
 pub mod logs;
+pub mod settings;
 use crate::AppState;
 use axum::{
     Router,
@@ -9,6 +10,14 @@ use axum::{
 };
 pub fn router() -> Router<AppState> {
     Router::new()
+        .route(
+            "/api/v1/admin/system/settings",
+            get(settings::get).put(settings::save),
+        )
+        .route(
+            "/api/v1/admin/system/domains",
+            get(settings::domains).put(settings::save_domains),
+        )
         .route(
             "/api/v1/admin/system/files",
             get(files::list)

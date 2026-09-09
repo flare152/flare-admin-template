@@ -3,7 +3,7 @@
 import pathlib,re
 root=pathlib.Path(__file__).resolve().parents[1]
 violations=[]
-modules=["dictionary","scheduler","audit","files","identity"]
+modules=["dictionary","scheduler","audit","files","identity", "settings"]
 for name in modules:
     base=root/"crates"/("flare-"+name)/"src"
     for directory in ["domain.rs","application"]:
