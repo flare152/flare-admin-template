@@ -82,7 +82,20 @@ fn error_message(source: &str, status: u16, locale: &str) -> (String, String, Va
         && let Some(max) = rest.strip_suffix(" 个字符")
         && max.parse::<usize>().is_ok()
     {
-        let label = text(locale, field).unwrap_or_else(|| text(locale, "field.generic").unwrap());
+        let key = match field {
+            "字典名称" => "field.dictionaryName",
+            "字典编码" => "field.dictionaryCode",
+            "字典标签" => "field.optionLabel",
+            "字典值" => "field.optionValue",
+            "分类名称" => "field.categoryName",
+            "分类编码" => "field.categoryCode",
+            "租户 ID" => "field.tenantId",
+            "应用名称" => "field.applicationName",
+            "登录标题" => "field.loginTitle",
+            "登录说明" => "field.loginDescription",
+            _ => "field.generic",
+        };
+        let label = text(locale, key).expect("registered field label");
         return structured_message(
             &json!({"message_key":"error.field.required", "params":{"field":label,"max":max}}),
             locale,

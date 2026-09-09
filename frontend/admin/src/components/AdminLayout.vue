@@ -67,13 +67,13 @@ function flatten(nodes: AdminMenuNode[]): AdminMenuNode[] {
 }
 const all = computed(() => flatten(auth.menuTree));
 const title = computed(
-  () => menuLabel(all.value.find((n) => n.route_name === route.name)) || t('个人资料'),
+  () => menuLabel(all.value.find((n) => n.route_name === route.name)) || t('navigation.profile'),
 );
 const section = computed(
   () =>
     menuLabel(
       auth.menuTree.find((n) => flatten(n.children || []).some((c) => c.route_name === route.name)),
-    ) || t('管理中心'),
+    ) || t('navigation.administration'),
 );
 watch(
   [title, () => auth.siteName],
@@ -102,7 +102,7 @@ async function signOut() {
   try {
     await revokeSession();
   } catch {
-    message.warning(t('连接暂不可用，本地登录状态已清除'));
+    message.warning(t('auth.localSignOut'));
   } finally {
     auth.logout();
     await router.replace('/login');
@@ -143,28 +143,36 @@ async function signOut() {
     <n-layout class="main-layout">
       <n-layout-header bordered class="topbar">
         <div class="topbar-left">
-          <n-button quaternary circle :aria-label="t('折叠菜单')" @click="collapsed = !collapsed"
+          <n-button
+            quaternary
+            circle
+            :aria-label="t('navigation.toggle')"
+            @click="collapsed = !collapsed"
             ><n-icon :component="MenuOutline" /></n-button
           ><span class="breadcrumb"
             >{{ section }} <span>/</span> <strong>{{ title }}</strong></span
           >
         </div>
         <n-space align="center" :size="4" :wrap="false"
-          ><n-button quaternary :aria-label="t('搜索菜单')" @click="showSearch = true"
+          ><n-button quaternary :aria-label="t('navigation.search')" @click="showSearch = true"
             ><template #icon><n-icon :component="SearchOutline" /></template
-            ><span class="topbar-search-label">{{ t('搜索菜单') }}</span></n-button
-          ><n-button quaternary circle :aria-label="t('切换主题')" @click="ui.toggleTheme()"
+            ><span class="topbar-search-label">{{ t('navigation.search') }}</span></n-button
+          ><n-button
+            quaternary
+            circle
+            :aria-label="t('navigation.toggleTheme')"
+            @click="ui.toggleTheme()"
             ><n-icon :component="ui.isDark ? SunnyOutline : MoonOutline" /></n-button
           ><LanguageSelect /><n-dropdown
             trigger="click"
             :options="[
               {
-                label: t('个人资料'),
+                label: t('navigation.profile'),
                 key: 'profile',
                 icon: () => h(NIcon, { component: PersonOutline }),
               },
               {
-                label: t('退出登录'),
+                label: t('navigation.signOut'),
                 key: 'logout',
                 icon: () => h(NIcon, { component: LogOutOutline }),
               },
@@ -184,8 +192,8 @@ async function signOut() {
           ><component :is="Component" v-if="Component" /><n-result
             v-else
             status="403"
-            :title="t('尚未分配功能权限')"
-            :description="t('请联系租户管理员分配角色后重新登录。')"
+            :title="t('navigation.noFeatures')"
+            :description="t('navigation.roleRequired')"
             style="padding-top: 15vh" /></router-view
       ></n-layout-content>
     </n-layout>
@@ -193,11 +201,12 @@ async function signOut() {
   <n-modal
     v-model:show="showSearch"
     preset="card"
-    :title="t('搜索菜单')"
+    :title="t('navigation.search')"
     style="width: min(560px, 94vw)"
-    ><n-input v-model:value="search" :placeholder="t('输入功能名称')" autofocus /><n-list
-      hoverable
-      clickable
+    ><n-input
+      v-model:value="search"
+      :placeholder="t('navigation.searchPlaceholder')"
+      autofocus /><n-list hoverable clickable
       ><n-list-item
         v-for="n in hits"
         :key="n.key"
@@ -207,7 +216,7 @@ async function signOut() {
         "
         ><n-icon :component="GridOutline" /> {{ menuLabel(n) }}</n-list-item
       ></n-list
-    ><n-empty v-if="!hits.length" :description="t('没有匹配菜单')"
+    ><n-empty v-if="!hits.length" :description="t('navigation.noMatches')"
   /></n-modal>
 </template>
 

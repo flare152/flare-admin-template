@@ -43,7 +43,7 @@ function initialTenantIdFromStorage(): string {
 export const useAuthStore = defineStore('auth', () => {
   const token = ref<string>(readInitialToken());
   const appMode = ref<'single' | 'multi'>('multi'),
-    siteNameSource = ref(appConfig.name || t('Flare 管理后台'));
+    siteNameSource = ref(appConfig.name || t('app.name'));
   const siteNameI18n = ref<Record<string, string>>({});
   const siteName = computed(() => localizedText(siteNameSource.value, siteNameI18n.value));
   const meId = ref<string>('');
@@ -126,7 +126,7 @@ export const useAuthStore = defineStore('auth', () => {
       meId.value = me.id;
       meUsername.value = me.username?.trim() ?? '';
       const display = me.name?.trim();
-      meName.value = display || meUsername.value || t('用户');
+      meName.value = display || meUsername.value || t('common.user');
       meAvatar.value = typeof me.avatar === 'string' ? me.avatar.trim() : '';
     } catch {
       meId.value = '';

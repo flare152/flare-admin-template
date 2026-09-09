@@ -31,12 +31,12 @@ async function load() {
   }
 }
 const cols = computed<DataTableColumns<OperationLog>>(() => [
-  { title: t('操作时间'), key: 'created_at', width: 185, render: (r) => dateTime(r.created_at) },
-  { title: t('操作人'), key: 'actor_name', width: 120 },
-  { title: t('方法'), key: 'method', width: 90 },
-  { title: t('操作资源'), key: 'path', minWidth: 260, ellipsis: { tooltip: true } },
+  { title: t('audit.time'), key: 'created_at', width: 185, render: (r) => dateTime(r.created_at) },
+  { title: t('audit.actor'), key: 'actor_name', width: 120 },
+  { title: t('audit.method'), key: 'method', width: 90 },
+  { title: t('audit.resource'), key: 'path', minWidth: 260, ellipsis: { tooltip: true } },
   {
-    title: t('结果'),
+    title: t('audit.result'),
     key: 'status',
     width: 100,
     render: (r) =>
@@ -47,17 +47,22 @@ const cols = computed<DataTableColumns<OperationLog>>(() => [
           size: 'small',
           type: r.status === 0 ? 'warning' : r.status < 400 ? 'success' : 'error',
         },
-        () => (r.status === 0 ? t('待确认') : String(r.status)),
+        () => (r.status === 0 ? t('audit.pending') : String(r.status)),
       ),
   },
-  { title: t('耗时'), key: 'duration_ms', width: 90, render: (r) => r.duration_ms + ' ms' },
-  { title: t('请求编号'), key: 'request_id', minWidth: 240, ellipsis: { tooltip: true } },
-  { title: t('来源 IP'), key: 'ip', width: 140 },
+  {
+    title: t('audit.duration'),
+    key: 'duration_ms',
+    width: 90,
+    render: (r) => r.duration_ms + ' ms',
+  },
+  { title: t('audit.requestId'), key: 'request_id', minWidth: 240, ellipsis: { tooltip: true } },
+  { title: t('audit.sourceIp'), key: 'ip', width: 140 },
 ]);
 onMounted(load);
 </script>
 <template>
-  <section class="page table-page" :aria-label="t('操作日志')">
+  <section class="page table-page" :aria-label="t('audit.title')">
     <ListPage
       :loading="busy"
       :error="error"
@@ -75,8 +80,8 @@ onMounted(load);
         ><n-input
           v-model:value="keyword"
           clearable
-          :placeholder="t('搜索操作人、资源路径或请求编号')"
-          :aria-label="t('搜索操作人、资源路径或请求编号')"
+          :placeholder="t('audit.searchPlaceholder')"
+          :aria-label="t('audit.searchPlaceholder')"
           @keyup.enter="
             page = 1;
             load();
@@ -90,20 +95,20 @@ onMounted(load);
             page = 1;
             load();
           "
-          >{{ t('查询') }}</n-button
+          >{{ t('common.search') }}</n-button
         ><n-button
           @click="
             keyword = '';
             page = 1;
             load();
           "
-          >{{ t('重置') }}</n-button
-        ><n-button quaternary @click="load">{{ t('刷新') }}</n-button></template
+          >{{ t('common.reset') }}</n-button
+        ><n-button quaternary @click="load">{{ t('common.refresh') }}</n-button></template
       >
 
       <template #table
         ><n-data-table flex-height :columns="cols" :data="rows" :bordered="false" :scroll-x="1240"
-          ><template #empty><n-empty :description="t('暂无记录')" /></template></n-data-table
+          ><template #empty><n-empty :description="t('file.empty')" /></template></n-data-table
       ></template>
       <template #pagination
         ><span class="list-total">{{ t('common.total', { count: total }) }}</span

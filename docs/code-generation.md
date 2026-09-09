@@ -88,4 +88,4 @@ make test-codegen
 
 ## 多语言生成
 
-`title_i18n` 和字段 `label_i18n` 为可选翻译对象，键为语言标签。缺省时使用原 title/label。生成的页面标题、表头、表单和 `src/i18n/modules/<name>.json` 菜单描述自动接入语言切换，公共交互使用模板语言包。增加语言及错误映射见 [国际化](internationalization.md)。
+`title_i18n` 和字段 `label_i18n` 为可选翻译对象，键为语言标签。缺省时使用原 title/label。生成器输出 `src/i18n/modules/<name>/<locale>.json` 独立语言文件，键为 `module.<name>.title`、`module.<name>.field.<field>`；Vue 和菜单描述仅引用这些键，公共交互使用英文语义 key。生成中英文及规格声明的其他语言，未提供翻译时使用原 title/label；额外启用的界面语言需补齐对应模块文件。增加语言及错误映射见 [国际化](internationalization.md)。

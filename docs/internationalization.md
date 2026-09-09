@@ -1,50 +1,77 @@
-# 配置驱动的国际化
+# 国际化：英文语义键与独立资源
 
-admin 与 API 共用一套语言配置和译文，不再维护两份错误语言包。增加语言不需要修改 Rust 的语言分支或 TypeScript 的注册代码。
+admin 与 API 分别维护语言资源，统一语言标签、英文语义 key、参数格式和回退规则。前端构建不读取后端语言包，后端二进制不嵌入 UI 译文。两端可以独立增加文案、构建和发布。
 
-## 唯一来源
+## 目录与归属
 
-- `resources/i18n/config.json`：默认语言、启用语言、显示名称、组件库及日期适配器。
-- `resources/i18n/locales/zh-CN.json`、`en-US.json`：每种语言一个平铺 JSON，只有 `key: 译文`。
-- `resources/i18n/legacy-aliases.json`：旧错误源文本到稳定错误键的兼容映射，不保存译文。新业务直接返回 `Fault`，无需添加旧文本映射。
-
-例如在两个语言文件分别添加：
-
-```json
-{ "error.order.unavailable": "订单当前不可操作", "order.total": "共 {count} 个订单" }
+```text
+frontend/admin/src/i18n/
+  config.json                    # 前端默认语言、语言名称、组件库及日期适配器
+  locales/zh-CN.json              # 页面、菜单、按钮、表单校验、网络错误
+  locales/en-US.json
+  modules/<module>.json          # 生成模块的菜单编码和标题 key
+  modules/<module>/zh-CN.json    # 生成模块的页面标题、字段名
+  modules/<module>/en-US.json
+resources/i18n/
+  config.json                    # 后端默认语言和支持语言
+  locales/zh-CN.json              # 业务错误、接口校验、服务端字段名称
+  locales/en-US.json
+  legacy-aliases.json             # 旧错误文本到稳定错误 key 的兼容映射，不含译文
 ```
 
+新增业务错误只写后端语言包；新增页面文案只写前端语言包。不要复制同一条服务端错误译文到前端。legacy-aliases 是旧接口的兼容设施，后续模块直接返回 Fault。
+
+## 命名与参数
+
+每个语言文件都是平铺的 `key: 译文` 对象。key 必须为英文语义标识，如 `common.save`、`user.create`、`dictionary.deleteConfirmation`、`error.order.unavailable`。禁止中文原文、完整英文句子、自动编号或译文哈希作为 key；修改译文不修改 key。键至少包含命名空间和用途，允许英文字母、数字、下划线、短横线和层级点号。
+
+前端中文：
 ```json
-{ "error.order.unavailable": "This order cannot be changed right now.", "order.total": "Total: {count} orders" }
+{ "common.save": "保存", "user.create": "新增用户", "common.deleteNamed": "删除“{name}”？" }
 ```
 
-前端使用 `t('order.total', { count: 3 })`；领域返回 `Fault::validation("error.order.unavailable")`，HTTP 层负责翻译。领域与应用层不依赖语言或 HTTP。错误仍保留稳定的 message_key、params、状态码和 request_id，前端可随当前语言重新显示错误。
+前端英文：
+```json
+{ "common.save": "Save", "user.create": "Add user", "common.deleteNamed": "Delete “{name}”?" }
+```
+
+代码使用 `t('common.save')` 或 `t('common.deleteNamed', { name: row.name })`。参数采用 `{name}`，所有语言的参数集合一致。必须翻译完整句子，不拼接“前半句 + 变量 + 后半句”，以适应不同语言的语序。表头、选项和页面标题通过 computed 响应语言切换。
+
+菜单按稳定菜单编码映射 key；任务处理器按 handler code 查找 `job.handler.<code>`，不按接口返回的中文名称查译文。权限展示使用 `permission.admin.<resource>`，原权限编码及授权规则不变。`translateKey(key, fallback)` 只处理明确的系统 key，未知 key 使用回退文案。
+
+## 错误处理边界
+
+1. 前端在每次请求中发送当前语言 Accept-Language。
+2. API 负责语言协商、参数插值，返回已翻译 message、稳定 business_code/message_key、params、request_id 和 HTTP 状态。
+3. 前端 AppError 原样保存并展示 message。业务判断使用 businessCode/status，不比较译文，不把 message 当作翻译 key。
+4. 切换语言只影响后续请求和新产生的本地提示。已有服务端错误保留产生时的语言；需要新语言时由用户重新执行查询，不自动重放写操作。
+5. 断网、超时、前端表单校验由前端语言包处理。取消请求不显示错误，错误仅在一个展示位置提示。
+
+未知后端错误或缺少模板参数时，API 返回安全的状态回退；畸形响应没有 message 时，前端使用本地通用提示。错误契约与示例见 error-handling.md。
 
 ## 新增语言
 
-1. 复制完整的现有语言文件为 `locales/fr-FR.json`，保留所有键，翻译值。
-2. 在 config.json 的 languages 中增加 `"fr-FR": { "label": "Français", "ui": "frFR", "date": "dateFrFR" }`。fallbackLocale 必须指向已注册语言。
-3. 执行 `make check-i18n`、前端 `npm run test:i18n` 和构建检查。
-4. 重新构建并部署 API 和 admin。
+前端：复制 `src/i18n/locales/en-US.json` 为目标语言文件并翻译全部值，在同目录 config.json 的 languages 增加：
+```json
+"fr-FR": { "label": "Français", "ui": "frFR", "date": "dateFrFR" }
+```
+若有生成模块，还需补齐每个 `modules/<module>/fr-FR.json`。ui/date 对应 Naive UI locale 导出名；组件库没有对应适配器时回退英语，自定义 UI 仍显示目标译文。需要完整本地化组件库时另行提供适配器。
 
-ui/date 对应 Naive UI 已提供的 locale 导出名；没有对应适配器时组件库回退英语，自定义页面仍使用配置的译文。新增组件库未支持的语言，需要另行提供组件库适配器。
+后端：复制 `resources/i18n/locales/en-US.json` 并翻译，在后端 config.json 增加 `"fr-FR": { "label": "Français" }`。不需要修改 Rust 的语言判断分支。仅更新某一端时可以单独配置；正式向用户提供完整的新语言体验时，应补齐并启用两端的目标语言。
 
-API 在编译时嵌入已配置语言包，独立二进制部署无需携带 JSON；修改配置后必须重新构建并重启 API。admin 由 Vite 直接读取同一目录。这里不承诺生产热更新，也不依赖进程工作目录。
+两端的 fallbackLocale 必须指向各自已注册语言。前端优先保存的语言、浏览器偏好，再回退默认语言；API 按 Accept-Language 的 q 权重选择，完整标签优先于同主语言匹配。标签大小写不敏感，同主语言多个地区按标签排序匹配；建议客户端发送完整标签。未支持的语言回退 API 自身默认语言，响应 Content-Language 说明实际语言。
 
-## 协商、回退与参数
+前端语言资源随 Vite 构建发布；API 编译时只嵌入后端语言资源，修改后需重新构建并重启。两端都不提供生产环境语言包热更新。
 
-admin 优先使用已保存语言，再匹配浏览器语言，最后使用 fallbackLocale；每次请求发送 Accept-Language。API 按 q 权重选择已注册语言，优先完整标签，再匹配相同主语言；未匹配时使用 fallbackLocale，并返回 Content-Language。大小写不敏感。相同主语言有多个地区时按语言标签排序选取，建议客户端发送完整标签。
+## 字典与生成模块
 
-缺失译文运行时回退默认语言；交付校验要求已启用语言键完整，避免发布不完整语言包。参数采用 `{name}`，各语言参数集合必须一致，参数值只插入一次，不能作为新的模板执行。未知错误键或缺少必要参数返回按 HTTP 状态确定的安全通用错误，不暴露原始异常。
+租户自行维护的字典分类、名称、选项、说明和品牌文案属于业务数据，继续使用 name_i18n、label_i18n、description_i18n 等数据库字段。选择器展示翻译后的标签，保存稳定 value。数据回退顺序是完整标签、主语言、原始文本；不能用任意业务文本查系统语言包。详见 dictionaries.md。
 
-历史页面保留中文字符串键以兼容，新功能使用 `模块.用途` 语义键，错误使用 `error.模块.原因`。不要将用户输入当作翻译键。
+生成器将 title_i18n/label_i18n 转成模块独立语言文件；Vue 仅引用 `module.<name>.title` 和 `module.<name>.field.<field>`。生成中英文及规格中声明的其他语言，缺省译文沿用规格原始 title/label；新语言需补全配置已启用的模块语言文件。公共交互复用 common/record 等 key，后端沿用 Fault，不生成重复错误译文。手工修改后的业务模块不可重新生成覆盖。
 
-## 数据字典与租户边界
+## 质量门禁
 
-系统按钮、页面标题、标准错误属于共享配置；租户自行维护的字典名称、分类、选项、描述、品牌文案属于业务数据，继续使用数据库中的 name_i18n、label_i18n、description_i18n 等显式语言映射，不混入公共语言包。
-
-字典业务值保持稳定，选择器随语言显示 label；保存的仍是 value。动态数据按完整语言、主语言、原始文本回退。新增系统语言后，字典翻译编辑器自动显示该语言，也保留已保存的其他语言。详见 dictionaries.md。
-
-## 校验
-
-`make check-i18n` 检查重复 JSON 键、语言标签、注册配置、空译文、缺失键、参数一致性及旧错误映射。`npm run test:i18n` 另外检查模板静态文案、Fault 键注册、每条译文编译、错误重译与业务数据边界。`make check` 执行上述检查；项目生成验收另行验证复制后的 Rust 和前端构建以及 HTTP 行为。
+- `make check-i18n`：分别检查两端语言键完整性、英文命名、重复 JSON key、参数一致性、资源归属；检查页面、生成模板引用及 Rust Fault 注册。
+- `npm run test:i18n`（frontend/admin）：独立校验前端语言包、页面静态文案、模块语言包编译、菜单/权限、参数、业务数据边界，以及服务端错误不被前端重译。
+- `make check`、`make test`：规范、构建与接口回归。
+- `make test-codegen`：在临时项目验证生成后的语义 key、独立语言文件、构建和真实接口行为。

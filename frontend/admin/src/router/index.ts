@@ -31,7 +31,7 @@ const router = createRouter({
           path: 'rbac/profile',
           name: 'rbac-my-profile',
           component: () => import('@/views/rbac/MyProfileView.vue'),
-          meta: { title: t('个人资料') },
+          meta: { title: t('navigation.profile') },
         },
       ],
     },

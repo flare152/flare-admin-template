@@ -61,12 +61,12 @@ const categoryOptions = computed(() =>
   categories.value.map((c) => ({ label: localizedText(c.name, c.name_i18n), value: c.id })),
 );
 const filterOptions = computed(() => [
-  { label: t('全部字典'), value: 'all' },
-  { label: t('未分类'), value: 'uncategorized' },
+  { label: t('dictionary.all'), value: 'all' },
+  { label: t('dictionary.uncategorized'), value: 'uncategorized' },
   ...categoryOptions.value,
 ]);
 const currentCategory = computed(
-  () => filterOptions.value.find((c) => c.value === category.value)?.label || t('全部字典'),
+  () => filterOptions.value.find((c) => c.value === category.value)?.label || t('dictionary.all'),
 );
 let request = 0;
 async function load() {
@@ -137,7 +137,7 @@ async function save() {
   try {
     const saved = await systemSave<Dictionary>('/dictionaries', form.value, editing.value);
     show.value = false;
-    message.success(t('字典已保存'));
+    message.success(t('dictionary.saved'));
     if (preview.value?.id === saved.id) selectPreview(saved);
     await load();
   } catch (e) {
@@ -148,10 +148,10 @@ async function save() {
 }
 function remove(row: Dictionary) {
   dialog.warning({
-    title: t('删除字典'),
-    content: t('删除“') + localizedText(row.name, row.name_i18n) + t('”及其全部字典项？'),
-    positiveText: t('删除'),
-    negativeText: t('取消'),
+    title: t('dictionary.deleteTitle'),
+    content: t('dictionary.deleteConfirmation', { name: localizedText(row.name, row.name_i18n) }),
+    positiveText: t('common.delete'),
+    negativeText: t('common.cancel'),
     onPositiveClick: async () => {
       try {
         await systemDelete('/dictionaries', row.id);
@@ -188,7 +188,7 @@ async function saveCategory() {
   try {
     await systemSave('/dictionary-categories', categoryForm.value, categoryEditing.value);
     categoryShow.value = false;
-    message.success(t('分类已保存'));
+    message.success(t('dictionary.categorySaved'));
     await load();
   } catch (e) {
     notifyError(e, message.error);
@@ -198,13 +198,12 @@ async function saveCategory() {
 }
 function deleteCategory(row: DictionaryCategory) {
   dialog.warning({
-    title: t('删除分类'),
-    content:
-      t('删除“') +
-      localizedText(row.name, row.name_i18n) +
-      t('”？有字典的分类需先将字典移到其他分类。'),
-    positiveText: t('删除'),
-    negativeText: t('取消'),
+    title: t('dictionary.deleteCategoryTitle'),
+    content: t('dictionary.deleteCategoryConfirmation', {
+      name: localizedText(row.name, row.name_i18n),
+    }),
+    positiveText: t('common.delete'),
+    negativeText: t('common.cancel'),
     onPositiveClick: async () => {
       try {
         await systemDelete('/dictionary-categories', row.id);
@@ -220,7 +219,7 @@ function deleteCategory(row: DictionaryCategory) {
 const selectedGroup = computed(() => categories.value.find((c) => c.id === category.value));
 const cols = computed<DataTableColumns<Dictionary>>(() => [
   {
-    title: t('字典'),
+    title: t('dictionary.dictionary'),
     key: 'name',
     minWidth: 220,
     render: (r) =>
@@ -235,39 +234,47 @@ const cols = computed<DataTableColumns<Dictionary>>(() => [
       ]),
   },
   {
-    title: t('分类'),
+    title: t('dictionary.category'),
     key: 'category_id',
     minWidth: 110,
     render: (r) =>
-      categoryOptions.value.find((c) => c.value === r.category_id)?.label || t('未分类'),
+      categoryOptions.value.find((c) => c.value === r.category_id)?.label ||
+      t('dictionary.uncategorized'),
   },
-  { title: t('选项'), key: 'item_count', width: 70 },
+  { title: t('dictionary.options'), key: 'item_count', width: 70 },
   {
-    title: t('状态'),
+    title: t('common.status'),
     key: 'is_active',
     width: 80,
     render: (r) =>
       h(
         NTag,
         { type: r.is_active ? 'success' : 'default', bordered: false, size: 'small', round: true },
-        () => (r.is_active ? t('启用') : t('停用')),
+        () => (r.is_active ? t('common.enabled') : t('common.disabled')),
       ),
   },
-  { title: t('更新时间'), key: 'updated_at', minWidth: 172, render: (r) => dateTime(r.updated_at) },
   {
-    title: t('操作'),
+    title: t('common.updatedAt'),
+    key: 'updated_at',
+    minWidth: 172,
+    render: (r) => dateTime(r.updated_at),
+  },
+  {
+    title: t('common.actions'),
     key: 'actions',
     width: 190,
     render: (r) =>
       h(NSpace, {}, () => [
         h(NButton, { text: true, type: 'primary', onClick: () => selectPreview(r) }, () =>
-          t('预览'),
+          t('dictionary.preview'),
         ),
         h(NButton, { text: true, type: 'primary', onClick: () => edit(r) }, () =>
-          auth.hasButton('admin:dictionaries:update') ? t('编辑') : t('查看'),
+          auth.hasButton('admin:dictionaries:update') ? t('common.edit') : t('common.view'),
         ),
         auth.hasButton('admin:dictionaries:delete')
-          ? h(NButton, { text: true, type: 'error', onClick: () => remove(r) }, () => t('删除'))
+          ? h(NButton, { text: true, type: 'error', onClick: () => remove(r) }, () =>
+              t('common.delete'),
+            )
           : null,
       ]),
   },
@@ -275,20 +282,20 @@ const cols = computed<DataTableColumns<Dictionary>>(() => [
 onMounted(load);
 </script>
 <template>
-  <section class="page table-page dictionary-page" :aria-label="t('数据字典')">
+  <section class="page table-page dictionary-page" :aria-label="t('dictionary.title')">
     <n-alert v-if="error" type="error" style="margin-bottom: 16px"
-      >{{ error }} <n-button text @click="load">{{ t('重新加载') }}</n-button></n-alert
+      >{{ error }} <n-button text @click="load">{{ t('common.reload') }}</n-button></n-alert
     >
     <div class="panel dictionary-workspace">
       <aside class="category-panel">
         <div class="category-heading">
-          <span><n-icon :component="FolderOpenOutline" /> {{ t('字典分类') }}</span
+          <span><n-icon :component="FolderOpenOutline" /> {{ t('dictionary.categories') }}</span
           ><n-button
             v-if="auth.hasButton('admin:dictionaries:create')"
             quaternary
             circle
             size="small"
-            :aria-label="t('新建分类')"
+            :aria-label="t('dictionary.createCategory')"
             @click="editCategory()"
             ><n-icon :component="AddOutline"
           /></n-button>
@@ -297,24 +304,24 @@ onMounted(load);
           <n-select
             :value="category"
             :options="filterOptions"
-            :aria-label="t('筛选分类')"
+            :aria-label="t('dictionary.filterCategory')"
             @update:value="filter"
           />
         </div>
-        <nav class="category-list" :aria-label="t('字典分类')">
+        <nav class="category-list" :aria-label="t('dictionary.categories')">
           <button :class="{ active: category === 'all' }" @click="filter('all')">
-            <span>{{ t('全部字典') }}</span
+            <span>{{ t('dictionary.all') }}</span
             ><n-icon :component="BookOutline" />
           </button>
           <button
             :class="{ active: category === 'uncategorized' }"
             @click="filter('uncategorized')"
           >
-            <span>{{ t('未分类') }}</span
+            <span>{{ t('dictionary.uncategorized') }}</span
             ><span>—</span>
           </button>
           <div class="category-divider">
-            {{ t('自定义分类') }} <span>{{ categories.length }}</span>
+            {{ t('dictionary.customCategories') }} <span>{{ categories.length }}</span>
           </div>
           <button
             v-for="c in categories"
@@ -328,8 +335,8 @@ onMounted(load);
           <p v-if="!categories.length" class="category-hint">
             {{
               auth.hasButton('admin:dictionaries:create')
-                ? t('点击右上角 ＋ 创建分类，按业务组织字典。')
-                : t('暂无自定义分类。')
+                ? t('dictionary.categoryHelp')
+                : t('dictionary.noCategories')
             }}
           </p>
         </nav>
@@ -341,14 +348,14 @@ onMounted(load);
               text
               size="tiny"
               @click="editCategory(selectedGroup)"
-              >{{ t('编辑分类') }}</n-button
+              >{{ t('dictionary.editCategory') }}</n-button
             ><n-button
               v-if="auth.hasButton('admin:dictionaries:delete')"
               text
               size="tiny"
               type="error"
               @click="deleteCategory(selectedGroup)"
-              >{{ t('删除分类') }}</n-button
+              >{{ t('dictionary.deleteCategoryTitle') }}</n-button
             ></n-space
           >
         </div>
@@ -367,8 +374,8 @@ onMounted(load);
             ><n-input
               v-model:value="keyword"
               clearable
-              :placeholder="t('搜索字典名称或编码')"
-              :aria-label="t('搜索字典')"
+              :placeholder="t('dictionary.searchPlaceholder')"
+              :aria-label="t('dictionary.search')"
               @keyup.enter="search"
               ><template #prefix><n-icon :component="SearchOutline" /></template></n-input
           ></template>
@@ -377,7 +384,7 @@ onMounted(load);
               v-if="auth.hasButton('admin:dictionaries:create')"
               type="primary"
               @click="edit()"
-              >{{ t('＋ 新建字典') }}</n-button
+              >{{ t('dictionary.createWithIcon') }}</n-button
             ></template
           >
           <template #table
@@ -389,8 +396,8 @@ onMounted(load);
               :scroll-x="792"
               :row-key="(row: Dictionary) => row.id"
               ><template #empty
-                ><n-empty :description="t('暂无匹配字典')"
-                  ><template #extra>{{ t('调整搜索条件，或新建第一个字典。') }}</template></n-empty
+                ><n-empty :description="t('dictionary.empty')"
+                  ><template #extra>{{ t('dictionary.emptyHelp') }}</template></n-empty
                 ></template
               ></n-data-table
             >
@@ -412,7 +419,9 @@ onMounted(load);
   <n-modal
     v-model:show="previewShow"
     preset="card"
-    :title="localizedText(preview?.name ?? '', preview?.name_i18n) + t(' · 选项预览')"
+    :title="
+      t('dictionary.previewTitle', { name: localizedText(preview?.name ?? '', preview?.name_i18n) })
+    "
     style="width: min(440px, 94vw)"
   >
     <template v-if="preview">
@@ -422,33 +431,36 @@ onMounted(load);
       >
         {{ localizedText(preview.description, preview.description_i18n) }}
       </p>
-      <p class="preview-description">{{ t('仅预览启用选项，不会修改字典。') }}</p>
+      <p class="preview-description">{{ t('dictionary.previewHelp') }}</p>
       <DictionarySelect
         v-if="preview.is_active"
         :key="previewVersion"
         v-model:value="previewValue"
         :dictionary-code="preview.code"
-        :aria-label="localizedText(preview.name, preview.name_i18n) + t('选择预览')"
+        :aria-label="
+          localizedText(preview.name, preview.name_i18n) + t('dictionary.previewSelection')
+        "
       />
-      <n-alert v-else type="info">{{ t('字典已停用，暂无可选项。') }}</n-alert>
+      <n-alert v-else type="info">{{ t('dictionary.disabledHelp') }}</n-alert>
       <p class="preview-description">
-        {{ t('存储值：') }}<code>{{ previewValue ?? t('未选择') }}</code>
+        {{ t('dictionary.storedValuePrefix')
+        }}<code>{{ previewValue ?? t('dictionary.notSelected') }}</code>
       </p>
     </template>
   </n-modal>
   <n-drawer v-model:show="show" width="min(760px, 100vw)" :mask-closable="!saving">
-    <n-drawer-content :title="editing ? t('字典详情') : t('新建字典')" closable>
+    <n-drawer-content :title="editing ? t('dictionary.details') : t('dictionary.create')" closable>
       <n-form label-placement="top" :disabled="!canEdit || saving">
         <n-grid cols="1 540:2" :x-gap="18"
-          ><n-form-item-gi :label="t('字典名称')" required
+          ><n-form-item-gi :label="t('dictionary.name')" required
             ><n-input
               v-model:value="form.name"
               maxlength="128"
-              :placeholder="t('例如 订单状态')" /></n-form-item-gi
-          ><n-form-item-gi :label="t('字典编码')" required
+              :placeholder="t('dictionary.namePlaceholder')" /></n-form-item-gi
+          ><n-form-item-gi :label="t('dictionary.code')" required
             ><n-input
               v-model:value="form.code"
-              :placeholder="t('例如 order_status')"
+              :placeholder="t('dictionary.codePlaceholder')"
               maxlength="64" /></n-form-item-gi
         ></n-grid>
         <TranslationFields
@@ -456,21 +468,21 @@ onMounted(load);
           :label="t('dictionary.nameTranslations')"
           :disabled="!canEdit || saving"
         />
-        <n-form-item :label="t('所属分类')"
+        <n-form-item :label="t('dictionary.categoryLabel')"
           ><n-select
             v-model:value="form.category_id"
             :options="categoryOptions"
             clearable
             filterable
-            :placeholder="t('未分类')"
+            :placeholder="t('dictionary.uncategorized')"
         /></n-form-item>
-        <n-form-item :label="t('说明')"
+        <n-form-item :label="t('dictionary.description')"
           ><n-input
             v-model:value="form.description"
             type="textarea"
             maxlength="1000"
             :autosize="{ minRows: 2, maxRows: 4 }"
-            :placeholder="t('说明字典的用途与选项约定')"
+            :placeholder="t('dictionary.descriptionPlaceholder')"
         /></n-form-item>
         <TranslationFields
           v-model:value="form.description_i18n"
@@ -479,28 +491,30 @@ onMounted(load);
           multiline
           :disabled="!canEdit || saving"
         />
-        <n-form-item :label="t('启用字典')"
+        <n-form-item :label="t('dictionary.enable')"
           ><n-switch v-model:value="form.is_active"
         /></n-form-item>
-        <n-divider>{{ t('字典项 ·') }} {{ form.items.length }} / 200</n-divider>
+        <n-divider>{{
+          t('dictionary.optionsCount', { count: form.items.length, limit: 200 })
+        }}</n-divider>
         <p class="item-help">
-          {{ t('标签用于展示，值用于存储。排序数字越小越靠前，停用项不会出现在业务选择器中。') }}
+          {{ t('dictionary.optionsHelp') }}
         </p>
         <div class="dictionary-item-scroll">
           <div class="dictionary-item-head">
-            <span>{{ t('展示标签') }}</span
-            ><span>{{ t('存储值') }}</span
-            ><span>{{ t('排序') }}</span
-            ><span>{{ t('启用') }}</span
+            <span>{{ t('dictionary.displayLabel') }}</span
+            ><span>{{ t('dictionary.storedValue') }}</span
+            ><span>{{ t('common.sortOrder') }}</span
+            ><span>{{ t('common.enabled') }}</span
             ><span></span>
           </div>
           <div v-for="(item, index) in form.items" :key="index" class="dictionary-item-row">
             <div>
               <n-input
                 v-model:value="item.label"
-                :placeholder="t('如 待处理')"
+                :placeholder="t('dictionary.labelPlaceholder')"
                 maxlength="128"
-                :aria-label="t('字典标签')"
+                :aria-label="t('dictionary.label')"
               /><TranslationFields
                 v-model:value="item.label_i18n"
                 :label="t('dictionary.optionTranslations')"
@@ -509,21 +523,21 @@ onMounted(load);
             </div>
             <n-input
               v-model:value="item.value"
-              :placeholder="t('如 pending')"
+              :placeholder="t('dictionary.valuePlaceholder')"
               maxlength="128"
-              :aria-label="t('字典值')"
+              :aria-label="t('dictionary.value')"
             /><n-input-number
               :value="item.sort_order"
               :min="-2147483648"
               :max="2147483647"
               :precision="0"
               :show-button="false"
-              :aria-label="t('排序')"
+              :aria-label="t('common.sortOrder')"
               @update:value="(v: number | null) => (item.sort_order = v ?? 0)"
-            /><n-switch v-model:value="item.is_active" :aria-label="t('启用')" /><n-button
+            /><n-switch v-model:value="item.is_active" :aria-label="t('common.enabled')" /><n-button
               quaternary
               :disabled="!canEdit || saving"
-              :aria-label="t('移除字典项')"
+              :aria-label="t('dictionary.removeOption')"
               @click="form.items.splice(index, 1)"
               >×</n-button
             >
@@ -543,14 +557,14 @@ onMounted(load);
               is_active: true,
             })
           "
-          >{{ t('＋ 添加字典项') }}</n-button
+          >{{ t('dictionary.addOption') }}</n-button
         >
       </n-form>
       <template #footer
         ><n-space
-          ><n-button :disabled="saving" @click="show = false">{{ t('取消') }}</n-button
+          ><n-button :disabled="saving" @click="show = false">{{ t('common.cancel') }}</n-button
           ><n-button v-if="canEdit" type="primary" :loading="saving" @click="save">{{
-            t('保存字典')
+            t('dictionary.save')
           }}</n-button></n-space
         ></template
       >
@@ -559,25 +573,25 @@ onMounted(load);
   <n-modal
     v-model:show="categoryShow"
     preset="card"
-    :title="categoryEditing ? t('编辑分类') : t('新建分类')"
+    :title="categoryEditing ? t('dictionary.editCategory') : t('dictionary.createCategory')"
     style="width: min(460px, 94vw)"
     :mask-closable="!categorySaving"
   >
     <n-form label-placement="top" :disabled="categorySaving"
-      ><n-form-item :label="t('分类名称')" required
+      ><n-form-item :label="t('dictionary.categoryName')" required
         ><n-input
           v-model:value="categoryForm.name"
           maxlength="128"
-          :placeholder="t('例如 订单与交易')" /></n-form-item
+          :placeholder="t('dictionary.categoryNamePlaceholder')" /></n-form-item
       ><TranslationFields
         v-model:value="categoryForm.name_i18n"
         :label="t('dictionary.categoryTranslations')"
-        :disabled="categorySaving" /><n-form-item :label="t('分类编码')" required
+        :disabled="categorySaving" /><n-form-item :label="t('dictionary.categoryCode')" required
         ><n-input
           v-model:value="categoryForm.code"
           maxlength="64"
-          :placeholder="t('例如 order')" /></n-form-item
-      ><n-form-item :label="t('排序')"
+          :placeholder="t('dictionary.categoryCodePlaceholder')" /></n-form-item
+      ><n-form-item :label="t('common.sortOrder')"
         ><n-input-number
           :value="categoryForm.sort_order"
           :min="-2147483648"
@@ -589,10 +603,10 @@ onMounted(load);
     ><template #footer
       ><n-space justify="end"
         ><n-button :disabled="categorySaving" @click="categoryShow = false">{{
-          t('取消')
+          t('common.cancel')
         }}</n-button
         ><n-button type="primary" :loading="categorySaving" @click="saveCategory">{{
-          t('保存分类')
+          t('dictionary.saveCategory')
         }}</n-button></n-space
       ></template
     >

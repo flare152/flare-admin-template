@@ -28,17 +28,17 @@ defineExpose({ reload });
       :loading="loading"
       :multiple="multiple"
       :disabled="disabled || !dictionaryCode || loading || !!error"
-      :placeholder="placeholder || t('请选择')"
+      :placeholder="placeholder || t('common.selectPlaceholder')"
       :clearable="clearable"
       filterable
       :status="error ? 'error' : undefined"
       @update:value="(v: string | string[] | null) => emit('update:value', v)"
     >
-      <template #empty>{{ t('暂无可选项，请检查字典是否启用。') }}</template>
+      <template #empty>{{ t('dictionary.noOptions') }}</template>
     </n-select>
     <div v-if="error" role="alert" class="dictionary-select-error">
       {{ error }}
-      <n-button text type="primary" size="tiny" @click="reload">{{ t('重试') }}</n-button>
+      <n-button text type="primary" size="tiny" @click="reload">{{ t('common.retry') }}</n-button>
     </div>
   </div>
 </template>

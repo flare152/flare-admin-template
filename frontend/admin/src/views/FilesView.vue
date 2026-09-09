@@ -56,7 +56,7 @@ async function upload(event: Event) {
   const file = input.files?.[0];
   if (!file) return;
   if (file.size === 0 || file.size > 10 * 1024 * 1024) {
-    message.warning(t('请选择 1 字节至 10 MB 的文件'));
+    message.warning(t('file.sizeInvalid'));
     input.value = '';
     return;
   }
@@ -73,7 +73,7 @@ async function upload(event: Event) {
         },
       }),
     );
-    message.success(t('文件已上传'));
+    message.success(t('file.uploaded'));
     page.value = 1;
     await load();
   } catch (e) {
@@ -111,7 +111,7 @@ async function save() {
   try {
     await systemSave('/files', { name: name.value }, editing.value);
     show.value = false;
-    message.success(t('文件已重命名'));
+    message.success(t('file.renamed'));
     await load();
   } catch (e) {
     notifyError(e, message.error);
@@ -121,14 +121,14 @@ async function save() {
 }
 function remove(row: Asset) {
   dialog.warning({
-    title: t('删除文件'),
-    content: t('删除“') + row.name + t('”？文件内容将同时删除。'),
-    positiveText: t('删除'),
-    negativeText: t('取消'),
+    title: t('file.deleteTitle'),
+    content: t('file.deleteConfirmation', { name: row.name }),
+    positiveText: t('common.delete'),
+    negativeText: t('common.cancel'),
     onPositiveClick: async () => {
       try {
         await systemDelete('/files', row.id);
-        message.success(t('文件已删除'));
+        message.success(t('file.deleted'));
         await load();
       } catch (e) {
         notifyError(e, message.error);
@@ -145,8 +145,8 @@ function size(n: number) {
       : n + ' B';
 }
 const cols = computed<DataTableColumns<Asset>>(() => [
-  { title: t('文件名称'), key: 'name', minWidth: 220, ellipsis: { tooltip: true } },
-  { title: t('大小'), key: 'size_bytes', width: 110, render: (r) => size(r.size_bytes) },
+  { title: t('file.name'), key: 'name', minWidth: 220, ellipsis: { tooltip: true } },
+  { title: t('file.size'), key: 'size_bytes', width: 110, render: (r) => size(r.size_bytes) },
   {
     title: 'SHA-256',
     key: 'sha256',
@@ -154,9 +154,14 @@ const cols = computed<DataTableColumns<Asset>>(() => [
     ellipsis: { tooltip: true },
     render: (r) => h('span', { class: 'mono', title: r.sha256 }, r.sha256),
   },
-  { title: t('上传时间'), key: 'created_at', minWidth: 180, render: (r) => dateTime(r.created_at) },
   {
-    title: t('操作'),
+    title: t('file.uploadedAt'),
+    key: 'created_at',
+    minWidth: 180,
+    render: (r) => dateTime(r.created_at),
+  },
+  {
+    title: t('common.actions'),
     key: 'actions',
     width: 210,
     render: (r) =>
@@ -170,14 +175,16 @@ const cols = computed<DataTableColumns<Asset>>(() => [
                 loading: downloading.value === r.id,
                 onClick: () => download(r),
               },
-              () => t('下载'),
+              () => t('file.download'),
             )
           : null,
         auth.hasButton('admin:files:update')
-          ? h(NButton, { text: true, onClick: () => rename(r) }, () => t('重命名'))
+          ? h(NButton, { text: true, onClick: () => rename(r) }, () => t('file.rename'))
           : null,
         auth.hasButton('admin:files:delete')
-          ? h(NButton, { text: true, type: 'error', onClick: () => remove(r) }, () => t('删除'))
+          ? h(NButton, { text: true, type: 'error', onClick: () => remove(r) }, () =>
+              t('common.delete'),
+            )
           : null,
       ]),
   },
@@ -185,12 +192,12 @@ const cols = computed<DataTableColumns<Asset>>(() => [
 onMounted(load);
 </script>
 <template>
-  <section class="page table-page" :aria-label="t('文件管理')">
+  <section class="page table-page" :aria-label="t('file.title')">
     <input
       ref="picker"
       type="file"
       style="display: none"
-      :aria-label="t('选择上传文件')"
+      :aria-label="t('file.uploadLabel')"
       @change="upload"
     />
     <ListPage
@@ -210,8 +217,8 @@ onMounted(load);
         ><n-input
           v-model:value="keyword"
           clearable
-          :placeholder="t('搜索文件名称')"
-          :aria-label="t('搜索文件名称')"
+          :placeholder="t('file.searchPlaceholder')"
+          :aria-label="t('file.searchPlaceholder')"
           @keyup.enter="
             page = 1;
             load();
@@ -225,15 +232,15 @@ onMounted(load);
             page = 1;
             load();
           "
-          >{{ t('查询') }}</n-button
+          >{{ t('common.search') }}</n-button
         ><n-button
           @click="
             keyword = '';
             page = 1;
             load();
           "
-          >{{ t('重置') }}</n-button
-        ><n-button quaternary @click="load">{{ t('刷新') }}</n-button></template
+          >{{ t('common.reset') }}</n-button
+        ><n-button quaternary @click="load">{{ t('common.refresh') }}</n-button></template
       >
       <template #actions
         ><n-button
@@ -241,12 +248,12 @@ onMounted(load);
           type="primary"
           :loading="uploading"
           @click="picker?.click()"
-          >{{ uploading ? t('上传中 ') + progress + '%' : t('＋ 上传文件') }}</n-button
+          >{{ uploading ? t('file.uploading') + progress + '%' : t('file.upload') }}</n-button
         ></template
       >
       <template #table
         ><n-data-table flex-height :columns="cols" :data="rows" :bordered="false" :scroll-x="890"
-          ><template #empty><n-empty :description="t('暂无记录')" /></template></n-data-table
+          ><template #empty><n-empty :description="t('file.empty')" /></template></n-data-table
       ></template>
       <template #pagination
         ><span class="list-total">{{ t('common.total', { count: total }) }}</span
@@ -262,18 +269,18 @@ onMounted(load);
   <n-modal
     v-model:show="show"
     preset="card"
-    :title="t('重命名文件')"
+    :title="t('file.renameTitle')"
     style="width: min(460px, 92vw)"
     ><n-form @submit.prevent="save"
-      ><n-form-item :label="t('文件名称')"
+      ><n-form-item :label="t('file.name')"
         ><n-input
           v-model:value="name"
           maxlength="180"
-          :placeholder="t('请输入文件名，保留所需扩展名')" /></n-form-item
+          :placeholder="t('file.namePlaceholder')" /></n-form-item
       ><n-space justify="end"
-        ><n-button @click="show = false">{{ t('取消') }}</n-button
+        ><n-button @click="show = false">{{ t('common.cancel') }}</n-button
         ><n-button type="primary" attr-type="submit" :loading="saving">{{
-          t('保存名称')
+          t('file.saveName')
         }}</n-button></n-space
       ></n-form
     ></n-modal

@@ -7,7 +7,7 @@
       <div
         v-if="hasSlot('search') || hasSlot('search-extra') || hasSlot('search-hint')"
         class="list-page__query"
-        :aria-label="t('查询条件')"
+        :aria-label="t('common.filters')"
       >
         <div v-if="hasSlot('search-hint')" class="list-page__search-hint">
           <slot name="search-hint" />
@@ -22,14 +22,16 @@
               text
               type="primary"
               @click="searchExpanded = !searchExpanded"
-              >{{ searchExpanded ? t('收起') : t('展开')
+              >{{ searchExpanded ? t('common.collapse') : t('common.expand')
               }}<n-icon :component="searchExpanded ? ChevronUpOutline : ChevronDownOutline"
             /></n-button>
             <slot name="search-actions"
               ><n-button type="primary" :loading="loading" @click="emit('search')">{{
-                searchLabel || t('查询')
+                searchLabel || t('common.search')
               }}</n-button
-              ><n-button @click="emit('reset')">{{ resetLabel || t('重置') }}</n-button></slot
+              ><n-button @click="emit('reset')">{{
+                resetLabel || t('common.reset')
+              }}</n-button></slot
             >
           </div>
         </div>
@@ -38,7 +40,7 @@
         v-if="hasSlot('actions') || hasSlot('actions-extra')"
         class="list-page__actions"
         role="group"
-        :aria-label="t('列表操作')"
+        :aria-label="t('common.listActions')"
       >
         <div v-if="hasSlot('actions')" class="list-page__actions-left"><slot name="actions" /></div>
         <div v-if="hasSlot('actions-extra')" class="list-page__actions-right">
@@ -48,7 +50,11 @@
       <div class="list-page__table-body">
         <n-spin :show="loading"><slot name="table" /></n-spin>
       </div>
-      <footer v-if="hasSlot('pagination')" class="list-page__pagination" :aria-label="t('分页')">
+      <footer
+        v-if="hasSlot('pagination')"
+        class="list-page__pagination"
+        :aria-label="t('common.pagination')"
+      >
         <slot name="pagination" />
       </footer>
     </section>

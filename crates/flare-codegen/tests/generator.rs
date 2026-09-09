@@ -122,10 +122,12 @@ fn escapes_script_and_sql_labels() {
     let mut s = spec();
     s.title = "</script>'资产".into();
     let plan = QueryHandler(memory()).preview(&s, false).unwrap();
-    assert!(
-        plan.files()["frontend/admin/src/views/TestAssetView.vue"]
-            .contains("\\u003c/script\\u003e")
-    );
+    assert!(!plan.files()["frontend/admin/src/views/TestAssetView.vue"].contains("</script>'资产"));
+    let catalog: serde_json::Value = serde_json::from_str(
+        &plan.files()["frontend/admin/src/i18n/modules/test-asset/zh-CN.json"],
+    )
+    .unwrap();
+    assert_eq!(catalog["module.test-asset.title"], s.title);
     assert!(plan.files()["migrations/0008_test_asset.sql"].contains("</script>''资产"));
 }
 #[test]
@@ -224,11 +226,33 @@ fn symlink_output_is_rejected() {
 fn generates_localized_module_labels_and_menu_metadata() {
     let mut s = spec();
     s.title_i18n.insert("en-US".into(), "Test assets".into());
+    s.fields.push(Field {
+        name: "notes".into(),
+        label: "备注".into(),
+        label_i18n: BTreeMap::from([("en-US".into(), "Notes".into())]),
+        kind: FieldType::String,
+        max_length: Some(100),
+    });
     let plan = QueryHandler(memory()).preview(&s, false).unwrap();
     assert!(
-        plan.files()["frontend/admin/src/i18n/modules/test-asset.json"].contains("Test assets")
+        plan.files()["frontend/admin/src/i18n/modules/test-asset/en-US.json"]
+            .contains("Test assets")
     );
-    assert!(plan.files()["frontend/admin/src/views/TestAssetView.vue"].contains("localizedText"));
+    assert!(
+        plan.files()["frontend/admin/src/views/TestAssetView.vue"]
+            .contains("module.test-asset.title")
+    );
+    assert!(!plan.files()["frontend/admin/src/views/TestAssetView.vue"].contains("localizedText"));
+    assert!(plan.files()["frontend/admin/src/i18n/modules/test-asset.json"].contains("title_key"));
+    let english: serde_json::Value = serde_json::from_str(
+        &plan.files()["frontend/admin/src/i18n/modules/test-asset/en-US.json"],
+    )
+    .unwrap();
+    assert_eq!(english["module.test-asset.field.notes"], "Notes");
+    assert!(
+        plan.files()["frontend/admin/src/views/TestAssetView.vue"]
+            .contains("module.test-asset.field.notes")
+    );
     s.title_i18n.insert("bad/tag".into(), "Invalid".into());
     assert!(s.validate().is_err());
 }

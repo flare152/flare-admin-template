@@ -29,7 +29,7 @@ import { useDictionary } from '@/composables/useDictionary';
 import ListPage from '@/components/ListPage/ListPage.vue';
 import { useAuthStore } from '@/stores/auth';
 import { listAsset, saveAsset, deleteAsset, type AssetInput, type AssetRecord } from '@/api/asset';
-const title = computed(() => t('资产管理')),
+const title = computed(() => t('asset.title')),
   auth = useAuthStore(),
   message = useMessage(),
   dialog = useDialog();
@@ -105,11 +105,11 @@ function edit(row?: AssetRecord) {
 async function save() {
   if (saving.value) return;
   if (!form.value.code.trim() || !form.value.name.trim()) {
-    message.warning(t('请填写资产编码与名称'));
+    message.warning(t('asset.required'));
     return;
   }
   if (form.value.quantity < 0) {
-    message.warning(t('资产数量不能为负数'));
+    message.warning(t('asset.quantityInvalid'));
     return;
   }
   if (
@@ -118,7 +118,7 @@ async function save() {
     (status.value !== 'enabled' && status.value !== 'disabled') ||
     !statusOptions.value.some((option) => option.value === status.value)
   ) {
-    message.warning(t('请从通用状态字典选择有效状态；字典值应为 enabled 或 disabled'));
+    message.warning(t('asset.statusInvalid'));
     return;
   }
   form.value.is_active = status.value === 'enabled';
@@ -126,7 +126,7 @@ async function save() {
   try {
     await saveAsset(form.value, editing.value);
     show.value = false;
-    message.success(t('保存成功'));
+    message.success(t('common.savedSuccess'));
     await load();
   } catch (e) {
     notifyError(e, message.error);
@@ -136,16 +136,16 @@ async function save() {
 }
 function remove(row: AssetRecord) {
   dialog.warning({
-    title: t('删除资产'),
+    title: t('asset.deleteTitle'),
     content: t('common.deleteNamed', { name: row.name }),
-    positiveText: t('删除'),
-    negativeText: t('取消'),
+    positiveText: t('common.delete'),
+    negativeText: t('common.cancel'),
     onPositiveClick: async () => {
       try {
         await deleteAsset(row);
         if (rows.value.length === 1 && page.value > 1) page.value--;
         await load();
-        message.success(t('已删除'));
+        message.success(t('common.deleted'));
       } catch (e) {
         notifyError(e, message.error);
         return false;
@@ -155,18 +155,18 @@ function remove(row: AssetRecord) {
 }
 const columns = computed<DataTableColumns<AssetRecord>>(() => [
   {
-    title: t('资产编码'),
+    title: t('asset.code'),
     key: 'code',
     minWidth: 150,
     render: (row) => h('span', { class: 'mono' }, row.code),
   },
-  { title: t('资产名称'), key: 'name', minWidth: 170 },
-  { title: t('存放位置'), key: 'location', minWidth: 120 },
-  { title: t('保管人'), key: 'custodian', minWidth: 120 },
-  { title: t('备注'), key: 'description', minWidth: 150, ellipsis: { tooltip: true } },
-  { title: t('数量'), key: 'quantity', width: 80, align: 'right' },
+  { title: t('asset.name'), key: 'name', minWidth: 170 },
+  { title: t('asset.location'), key: 'location', minWidth: 120 },
+  { title: t('asset.custodian'), key: 'custodian', minWidth: 120 },
+  { title: t('common.notes'), key: 'description', minWidth: 150, ellipsis: { tooltip: true } },
+  { title: t('asset.quantity'), key: 'quantity', width: 80, align: 'right' },
   {
-    title: t('状态'),
+    title: t('common.status'),
     key: 'is_active',
     width: 85,
     render: (row) =>
@@ -175,23 +175,27 @@ const columns = computed<DataTableColumns<AssetRecord>>(() => [
       ),
   },
   {
-    title: t('更新时间'),
+    title: t('common.updatedAt'),
     key: 'updated_at',
     minWidth: 180,
     render: (row) => dateTime(row.updated_at),
   },
   {
-    title: t('操作'),
+    title: t('common.actions'),
     key: 'actions',
     fixed: 'right',
     width: 120,
     render: (row) =>
       h(NSpace, {}, () => [
         auth.hasButton('admin:assets:update')
-          ? h(NButton, { text: true, type: 'primary', onClick: () => edit(row) }, () => t('编辑'))
+          ? h(NButton, { text: true, type: 'primary', onClick: () => edit(row) }, () =>
+              t('common.edit'),
+            )
           : null,
         auth.hasButton('admin:assets:delete')
-          ? h(NButton, { text: true, type: 'error', onClick: () => remove(row) }, () => t('删除'))
+          ? h(NButton, { text: true, type: 'error', onClick: () => remove(row) }, () =>
+              t('common.delete'),
+            )
           : null,
       ]),
   },
@@ -202,9 +206,7 @@ onMounted(load);
   <ListPage
     :aria-label="title"
     :loading="loading"
-    :error="
-      error || (statusError ? t('状态字典加载失败：{p0}，请点击刷新重试', { p0: statusError }) : '')
-    "
+    :error="error || (statusError ? t('asset.statusLoadFailed', { p0: statusError }) : '')"
     @search="search"
     @reset="
       keyword = '';
@@ -214,26 +216,28 @@ onMounted(load);
     <template #search
       ><n-input
         v-model:value="keyword"
-        :placeholder="t('搜索资产编码或名称')"
-        :aria-label="t('搜索资产')"
+        :placeholder="t('asset.searchPlaceholder')"
+        :aria-label="t('asset.search')"
         clearable
         @keyup.enter="search"
     /></template>
     <template #search-actions
-      ><n-button type="primary" :loading="loading" @click="search">{{ t('查询') }}</n-button
+      ><n-button type="primary" :loading="loading" @click="search">{{
+        t('common.search')
+      }}</n-button
       ><n-button
         @click="
           keyword = '';
           search();
         "
-        >{{ t('重置') }}</n-button
+        >{{ t('common.reset') }}</n-button
       ><n-button quaternary :disabled="loading" @click="refresh">{{
-        t('刷新')
+        t('common.refresh')
       }}</n-button></template
     >
     <template #actions
       ><n-button v-if="auth.hasButton('admin:assets:create')" type="primary" @click="edit()">{{
-        t('新增资产')
+        t('asset.create')
       }}</n-button></template
     >
     <template #table
@@ -244,9 +248,7 @@ onMounted(load);
         :scroll-x="1275"
         :bordered="false"
         :row-key="(row) => row.id"
-        ><template #empty
-          ><n-empty
-            :description="t('暂无匹配资产，请调整查询条件或新增资产')" /></template></n-data-table
+        ><template #empty><n-empty :description="t('asset.empty')" /></template></n-data-table
     ></template>
     <template #pagination
       ><span class="list-total">{{ t('common.total', { count: total }) }}</span
@@ -261,7 +263,7 @@ onMounted(load);
   <n-modal
     v-model:show="show"
     preset="card"
-    :title="editing ? t('编辑资产') : t('新增资产')"
+    :title="editing ? t('asset.edit') : t('asset.create')"
     :mask-closable="!saving"
     :closable="!saving"
     :close-on-esc="!saving"
@@ -269,25 +271,31 @@ onMounted(load);
   >
     <n-form label-placement="top" :disabled="saving" @submit.prevent="save">
       <n-grid cols="1 480:2" :x-gap="16">
-        <n-form-item-gi :label="t('资产编码')" required
-          ><n-input v-model:value="form.code" maxlength="64" :placeholder="t('如 LAPTOP-001')"
+        <n-form-item-gi :label="t('asset.code')" required
+          ><n-input
+            v-model:value="form.code"
+            maxlength="64"
+            :placeholder="t('asset.codePlaceholder')"
         /></n-form-item-gi>
-        <n-form-item-gi :label="t('资产名称')" required
-          ><n-input v-model:value="form.name" maxlength="128" :placeholder="t('如 办公笔记本电脑')"
+        <n-form-item-gi :label="t('asset.name')" required
+          ><n-input
+            v-model:value="form.name"
+            maxlength="128"
+            :placeholder="t('asset.namePlaceholder')"
         /></n-form-item-gi>
-        <n-form-item-gi :label="t('存放位置')"
+        <n-form-item-gi :label="t('asset.location')"
           ><n-input
             v-model:value="form.location"
             maxlength="128"
-            :placeholder="t('如 总部 · 设备室')"
+            :placeholder="t('asset.locationPlaceholder')"
         /></n-form-item-gi>
-        <n-form-item-gi :label="t('保管人')"
+        <n-form-item-gi :label="t('asset.custodian')"
           ><n-input
             v-model:value="form.custodian"
             maxlength="64"
-            :placeholder="t('姓名或负责部门')"
+            :placeholder="t('asset.custodianPlaceholder')"
         /></n-form-item-gi>
-        <n-form-item-gi :label="t('数量')" required
+        <n-form-item-gi :label="t('asset.quantity')" required
           ><n-input-number
             :value="form.quantity"
             @update:value="(v) => (form.quantity = v ?? 0)"
@@ -296,30 +304,30 @@ onMounted(load);
             :precision="0"
             style="width: 100%"
         /></n-form-item-gi>
-        <n-form-item-gi :label="t('状态')" required>
+        <n-form-item-gi :label="t('common.status')" required>
           <DictionarySelect
             v-if="show"
             v-model:value="status"
             dictionary-code="common_status"
-            :placeholder="t('请选择资产状态')"
+            :placeholder="t('asset.statusPlaceholder')"
             :clearable="false"
             :disabled="saving"
           />
         </n-form-item-gi>
       </n-grid>
-      <n-form-item :label="t('备注')"
+      <n-form-item :label="t('common.notes')"
         ><n-input
           v-model:value="form.description"
           type="textarea"
           :autosize="{ minRows: 2, maxRows: 4 }"
           maxlength="500"
           show-count
-          :placeholder="t('补充用途、型号等信息')"
+          :placeholder="t('asset.notesPlaceholder')"
       /></n-form-item>
       <n-space justify="end"
-        ><n-button :disabled="saving" @click="show = false">{{ t('取消') }}</n-button
+        ><n-button :disabled="saving" @click="show = false">{{ t('common.cancel') }}</n-button
         ><n-button type="primary" attr-type="submit" :loading="saving">{{
-          t('保存')
+          t('common.save')
         }}</n-button></n-space
       >
     </n-form></n-modal

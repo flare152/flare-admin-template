@@ -2,21 +2,31 @@ import { computed, watch } from 'vue';
 import { createI18n } from 'vue-i18n';
 import * as adapters from 'naive-ui/es/locales/index';
 import { appConfig } from '@/config';
-import config from '../../../../resources/i18n/config.json';
-const catalogs = import.meta.glob<Record<string, string>>(
-  '../../../../resources/i18n/locales/*.json',
-  { eager: true, import: 'default' },
-);
+import config from './config.json';
+const catalogs = import.meta.glob<Record<string, string>>('./locales/*.json', {
+  eager: true,
+  import: 'default',
+});
+const moduleCatalogs = import.meta.glob<Record<string, string>>('./modules/*/*.json', {
+  eager: true,
+  import: 'default',
+});
 const adapterMap = adapters as unknown as Record<string, unknown>;
 export const languages = Object.fromEntries(
   Object.entries(config.languages).map(([tag, entry]) => {
-    const messages = catalogs[`../../../../resources/i18n/locales/${tag}.json`];
+    const messages = catalogs[`./locales/${tag}.json`];
     if (!messages) throw new Error(`Missing language catalog: ${tag}`);
     return [
       tag,
       {
         label: entry.label,
-        messages,
+        messages: Object.assign(
+          {},
+          messages,
+          ...Object.entries(moduleCatalogs)
+            .filter(([path]) => path.endsWith(`/${tag}.json`))
+            .map(([, catalog]) => catalog),
+        ),
         ui: (adapterMap[entry.ui] ?? adapters.enUS) as typeof adapters.enUS,
         date: (adapterMap[entry.date] ?? adapters.dateEnUS) as typeof adapters.dateEnUS,
       },
@@ -93,31 +103,31 @@ watch(
 export function t(key: string, params: Record<string, unknown> = {}): string {
   return i18n.global.t(key, params);
 }
-/** Translate only known system text; never rewrite arbitrary user content. */
-export function systemText(value: string): string {
-  return Object.hasOwn(baseCatalog, value) ? t(value) : value;
+/** Resolve explicit system keys only; never look up user-provided text. */
+export function translateKey(value: string, fallback = value): string {
+  return Object.hasOwn(baseCatalog, value) ? t(value) : fallback;
 }
 const generatedMenus = import.meta.glob<{
   code: string;
   name: string;
-  translations: Record<string, string>;
+  title_key: string;
 }>('./modules/*.json', { eager: true, import: 'default' });
 const menuMessages: Record<string, string> = {
-  overview: '工作概览',
-  'admin:overview': '工作概览',
-  'admin:rbac': '权限管理',
-  'rbac-roles': '角色管理',
-  'rbac-employees': '用户管理',
-  'rbac-permissions': '权限管理菜单',
-  'rbac-tenants': '租户管理',
-  'admin:system': '系统管理',
-  dictionaries: '数据字典',
-  jobs: '定时任务',
-  files: '文件管理',
-  'operation-logs': '操作日志',
-  settings: '系统配置',
-  'admin:examples': '业务示例',
-  assets: '资产管理',
+  overview: 'overview.title',
+  'admin:overview': 'overview.title',
+  'admin:rbac': 'navigation.accessControl',
+  'rbac-roles': 'navigation.roles',
+  'rbac-employees': 'navigation.users',
+  'rbac-permissions': 'navigation.permissions',
+  'rbac-tenants': 'tenant.title',
+  'admin:system': 'navigation.system',
+  dictionaries: 'dictionary.title',
+  jobs: 'job.title',
+  files: 'file.title',
+  'operation-logs': 'audit.title',
+  settings: 'settings.title',
+  'admin:examples': 'navigation.examples',
+  assets: 'asset.title',
 };
 export function menuLabel(node?: {
   key: string;
@@ -126,8 +136,8 @@ export function menuLabel(node?: {
 }): string {
   if (!node) return '';
   const generated = Object.values(generatedMenus).find((item) => item.code === node.key);
-  if (generated) return localizedText(generated.name, generated.translations);
-  const customKey = `menu.${node.key}`;
+  if (generated) return translateKey(generated.title_key, generated.name);
+  const customKey = `menu.${node.key.replaceAll(':', '.')}`;
   if (Object.hasOwn(baseCatalog, customKey)) return t(customKey);
   const key = menuMessages[node.route_name || node.key];
   return key ? t(key) : node.label;
@@ -158,6 +168,6 @@ export function localizedText(fallback: string, translations?: Translations | nu
 }
 
 export function permissionLabel(code: string, fallback: string): string {
-  const key = `permission.${code}`;
+  const key = `permission.${code.replaceAll(':', '.')}`;
   return Object.hasOwn(baseCatalog, key) ? t(key) : fallback;
 }

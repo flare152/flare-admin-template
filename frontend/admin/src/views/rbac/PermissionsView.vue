@@ -2,31 +2,31 @@
   <section class="page table-page">
     <ListPage :loading="loading" @search="search" @reset="resetSearch">
       <template #search>
-        <ListPageSearchField :label="t('权限名称')">
+        <ListPageSearchField :label="t('permission.name')">
           <n-input
             v-model:value="nameKeyword"
             clearable
-            :placeholder="t('请输入权限名称')"
+            :placeholder="t('permission.namePlaceholder')"
             @keyup.enter="search"
           />
         </ListPageSearchField>
-        <ListPageSearchField :label="t('权限编码')">
+        <ListPageSearchField :label="t('permission.code')">
           <n-input
             v-model:value="codeKeyword"
             clearable
-            :placeholder="t('请输入权限编码')"
+            :placeholder="t('permission.codePlaceholder')"
             @keyup.enter="search"
           />
         </ListPageSearchField>
       </template>
 
       <template #search-extra>
-        <ListPageSearchField :label="t('权限类型')">
+        <ListPageSearchField :label="t('permission.permissionType')">
           <n-select
             v-model:value="typeFilter"
             :options="typeOptions"
             clearable
-            :placeholder="t('全部')"
+            :placeholder="t('permission.all')"
           />
         </ListPageSearchField>
       </template>
@@ -37,14 +37,12 @@
           type="primary"
           size="small"
           @click="openCreate"
-          >{{ t('新增权限') }}</n-button
+          >{{ t('permission.create') }}</n-button
         >
       </template>
 
       <template #table>
-        <n-text depth="3" class="table-hint">{{
-          t('树形展示（分页仅作用于一级权限，子权限随父级一起展示）')
-        }}</n-text>
+        <n-text depth="3" class="table-hint">{{ t('permission.treeHelp') }}</n-text>
         <n-data-table
           flex-height
           :columns="columns"
@@ -70,29 +68,29 @@
   <n-modal
     v-model:show="showModal"
     preset="card"
-    :title="editingCode ? t('编辑权限') : t('新增权限')"
+    :title="editingCode ? t('permission.edit') : t('permission.create')"
     style="width: min(920px, 95vw)"
   >
     <n-form label-placement="left" :label-width="96">
       <n-grid :cols="2" :x-gap="16">
-        <n-form-item-gi :label="t('权限名称')">
-          <n-input v-model:value="form.name" :placeholder="t('请输入权限名称')" />
+        <n-form-item-gi :label="t('permission.name')">
+          <n-input v-model:value="form.name" :placeholder="t('permission.namePlaceholder')" />
         </n-form-item-gi>
-        <n-form-item-gi :label="t('权限编码')">
+        <n-form-item-gi :label="t('permission.code')">
           <n-input
             v-model:value="form.code"
-            :placeholder="t('例如 admin:users:read')"
+            :placeholder="t('permission.codeExample')"
             :disabled="!!editingCode"
           />
         </n-form-item-gi>
-        <n-form-item-gi :label="t('类型')">
+        <n-form-item-gi :label="t('common.type')">
           <n-select v-model:value="form.resource_type" :options="typeOptions" />
         </n-form-item-gi>
-        <n-form-item-gi :label="t('父级权限')">
+        <n-form-item-gi :label="t('permission.parent')">
           <n-tree-select
             v-model:value="parentCodeForSelect"
             :options="parentSelectOptions"
-            :placeholder="t('不选则为顶级')"
+            :placeholder="t('permission.parentPlaceholder')"
             clearable
             filterable
             show-line
@@ -101,29 +99,35 @@
             style="width: 100%"
           />
         </n-form-item-gi>
-        <n-form-item-gi :label="t('路由名')">
-          <n-input v-model:value="form.route_name" :placeholder="t('例如 dashboard')" />
-        </n-form-item-gi>
-        <n-form-item-gi :label="t('路由路径')">
-          <n-input v-model:value="form.route_path" :placeholder="t('例如 /dashboard')" />
-        </n-form-item-gi>
-        <n-form-item-gi :label="t('组件路径')">
+        <n-form-item-gi :label="t('permission.routeName')">
           <n-input
-            v-model:value="form.component_path"
-            :placeholder="t('例如 views/DashboardView.vue')"
+            v-model:value="form.route_name"
+            :placeholder="t('permission.routeNamePlaceholder')"
           />
         </n-form-item-gi>
-        <n-form-item-gi :label="t('图标')">
+        <n-form-item-gi :label="t('permission.routePath')">
+          <n-input
+            v-model:value="form.route_path"
+            :placeholder="t('permission.routePathPlaceholder')"
+          />
+        </n-form-item-gi>
+        <n-form-item-gi :label="t('permission.componentPath')">
+          <n-input
+            v-model:value="form.component_path"
+            :placeholder="t('permission.componentPathPlaceholder')"
+          />
+        </n-form-item-gi>
+        <n-form-item-gi :label="t('permission.icon')">
           <IonIconPickerField v-model="form.icon" />
         </n-form-item-gi>
-        <n-form-item-gi :label="t('排序')">
+        <n-form-item-gi :label="t('common.sortOrder')">
           <n-input-number v-model:value="form.sort_order" :min="0" />
         </n-form-item-gi>
-        <n-form-item-gi :label="t('可见')">
+        <n-form-item-gi :label="t('permission.visible')">
           <n-switch v-model:value="form.visible" />
         </n-form-item-gi>
       </n-grid>
-      <n-form-item :label="t('描述')">
+      <n-form-item :label="t('permission.description')">
         <n-input
           v-model:value="form.description"
           type="textarea"
@@ -131,7 +135,7 @@
         />
       </n-form-item>
 
-      <n-divider>{{ t('资源列表（method + url）') }}</n-divider>
+      <n-divider>{{ t('permission.resources') }}</n-divider>
       <n-space vertical :size="8">
         <div v-for="(r, idx) in form.api_resources" :key="idx" class="api-resource-row">
           <n-select
@@ -153,17 +157,17 @@
             class="api-resource-row-del"
             @click="removeResource(idx)"
           >
-            {{ t('删除') }}
+            {{ t('common.delete') }}
           </n-button>
         </div>
-        <n-button dashed @click="addResource">{{ t('+ 添加资源') }}</n-button>
+        <n-button dashed @click="addResource">{{ t('permission.addResource') }}</n-button>
       </n-space>
     </n-form>
 
     <template #footer>
       <n-space justify="end">
-        <n-button @click="showModal = false">{{ t('取消') }}</n-button>
-        <n-button type="primary" @click="submitModal">{{ t('确定') }}</n-button>
+        <n-button @click="showModal = false">{{ t('common.cancel') }}</n-button>
+        <n-button type="primary" @click="submitModal">{{ t('common.confirm') }}</n-button>
       </n-space>
     </template>
   </n-modal>
@@ -234,10 +238,10 @@ const parentCodeForSelect = computed<string | null>({
 });
 
 const typeOptions = computed(() => [
-  { label: t('菜单'), value: 'menu' },
-  { label: t('菜单组'), value: 'menu_group' },
-  { label: t('按钮'), value: 'button' },
-  { label: t('接口'), value: 'api' },
+  { label: t('permission.menu'), value: 'menu' },
+  { label: t('permission.menuGroup'), value: 'menu_group' },
+  { label: t('permission.button'), value: 'button' },
+  { label: t('permission.api'), value: 'api' },
 ]);
 const methodOptions = [
   { label: 'GET', value: 'GET' },
@@ -391,12 +395,12 @@ async function submitModal() {
       .filter((x) => x.method && x.path_pattern),
   };
   if (!payload.code || !payload.name) {
-    message.warning(t('请填写权限名称和编码'));
+    message.warning(t('permission.required'));
     return;
   }
   try {
     await upsertPermission(payload);
-    message.success(t('权限保存成功'));
+    message.success(t('permission.saved'));
     showModal.value = false;
     await reload();
   } catch (e: unknown) {
@@ -406,17 +410,17 @@ async function submitModal() {
 
 function doDelete(row: PermissionDetail) {
   dialog.warning({
-    title: t('确认删除'),
-    content: t('删除“') + row.name + t('”？现有授权也会受到影响。'),
-    positiveText: t('删除'),
-    negativeText: t('取消'),
+    title: t('permission.deleteTitle'),
+    content: t('permission.deleteConfirmation', { name: row.name }),
+    positiveText: t('common.delete'),
+    negativeText: t('common.cancel'),
     onPositiveClick: () => performDelete(row),
   });
 }
 async function performDelete(row: PermissionDetail) {
   try {
     await deletePermission(row.code);
-    message.success(t('删除成功'));
+    message.success(t('permission.deleted'));
     await reload();
   } catch (e: unknown) {
     notifyError(e, message.error);
@@ -428,26 +432,30 @@ function permLink(text: string, perm: string, props: Record<string, unknown>) {
 }
 
 const columns = computed<DataTableColumns<PermissionDetail>>(() => [
-  { title: t('权限名称'), key: 'name', render: (row) => permissionLabel(row.code, row.name) },
-  { title: t('权限编码'), key: 'code' },
-  { title: t('类型'), key: 'resource_type' },
-  { title: t('路径'), key: 'route_path', render: (r) => r.route_path || '—' },
-  { title: t('排序'), key: 'sort_order', render: (r) => String(r.sort_order ?? 0) },
   {
-    title: t('状态'),
+    title: t('permission.name'),
+    key: 'name',
+    render: (row) => permissionLabel(row.code, row.name),
+  },
+  { title: t('permission.code'), key: 'code' },
+  { title: t('common.type'), key: 'resource_type' },
+  { title: t('permission.path'), key: 'route_path', render: (r) => r.route_path || '—' },
+  { title: t('common.sortOrder'), key: 'sort_order', render: (r) => String(r.sort_order ?? 0) },
+  {
+    title: t('common.status'),
     key: 'visible',
-    render: (r) => (r.visible === false ? t('禁用') : t('启用')),
+    render: (r) => (r.visible === false ? t('permission.disabled') : t('common.enabled')),
   },
   {
-    title: t('操作'),
+    title: t('common.actions'),
     key: 'actions',
     render: (r) =>
       h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;' }, [
-        permLink(t('编辑'), 'admin:rbac:permissions:update', {
+        permLink(t('common.edit'), 'admin:rbac:permissions:update', {
           style: 'cursor:pointer;color:#2080f0;',
           onClick: () => openEdit(r),
         }),
-        permLink(t('删除'), 'admin:rbac:permissions:delete', {
+        permLink(t('common.delete'), 'admin:rbac:permissions:delete', {
           style: 'cursor:pointer;color:#d03050;',
           onClick: () => {
             void doDelete(r);

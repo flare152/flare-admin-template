@@ -109,4 +109,4 @@ make test
 
 完整示例：[资产管理](docs/asset-example.md)，包含生成源、独立业务 crate、业务校验与手动验收步骤。
 
-中英文切换与新增语言请参阅 [国际化](docs/internationalization.md)。错误码、参数化校验和前端提示统一使用 [错误处理模板](docs/error-handling.md)，前后端直接共用 `resources/i18n/locales/*.json`，通过 `make check-i18n` 校验，无需同步。
+中英文切换与新增语言请参阅 [国际化](docs/internationalization.md)。错误码、参数化校验和前端提示统一使用 [错误处理模板](docs/error-handling.md)，前端 `frontend/admin/src/i18n/locales/*.json` 与后端 `resources/i18n/locales/*.json` 独立维护，统一英文语义 key；通过 `make check-i18n` 校验。

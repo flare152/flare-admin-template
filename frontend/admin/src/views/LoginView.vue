@@ -20,7 +20,7 @@ async function submit() {
   if (busy.value || !options.value || loading.value) return;
   error.value = '';
   if (!username.value.trim() || !password.value) {
-    error.value = t('请输入账号和密码');
+    error.value = t('login.credentialsRequired');
     return;
   }
   busy.value = true;
@@ -97,7 +97,7 @@ onBeforeUnmount(() => clearInterval(timer));
 </script>
 <template>
   <div class="flare-login">
-    <section class="flare-scene" :aria-label="t('Flare 管理工作台')">
+    <section class="flare-scene" :aria-label="t('login.workspaceLabel')">
       <header class="flare-brand">
         <svg viewBox="0 0 32 36" aria-hidden="true">
           <path d="M8 3H29L25 10H13L10 16H23L19 23H7L2 33H-2Z" fill="currentColor" /></svg
@@ -163,21 +163,20 @@ onBeforeUnmount(() => clearInterval(timer));
         <span class="art-caption">ONE WORKSPACE. CLEAR FOCUS.</span>
       </div>
       <div class="flare-story">
-        <p class="eyebrow">{{ t('FLARE · 工作空间') }}</p>
+        <p class="eyebrow">{{ t('login.workspaceBadge') }}</p>
         <h1>
-          {{ t('让管理，') }}<br />{{ t('聚焦于此') }}<span>{{ t('login.period') }}</span>
+          {{ t('login.headlineLead') }}<br />{{ t('login.headlineFocus')
+          }}<span>{{ t('login.period') }}</span>
         </h1>
-        <p class="story-copy">
-          {{ t('进入你的工作空间，') }}<br />{{ t('从这里开始今天的工作。') }}
-        </p>
+        <p class="story-copy">{{ t('login.welcomeLead') }}<br />{{ t('login.welcomeDetail') }}</p>
       </div>
       <footer class="scene-footer">
         <span>{{
           localizedText(options?.settings.site_name || '', options?.settings.site_name_i18n) ||
-          t('管理工作台')
+          t('login.workspace')
         }}</span
-        ><i></i><span>{{ t('精细权限') }}</span
-        ><i></i><span>{{ t('操作可追溯') }}</span>
+        ><i></i><span>{{ t('login.permissions') }}</span
+        ><i></i><span>{{ t('login.audit') }}</span>
       </footer>
     </section>
     <main class="access-panel">
@@ -185,7 +184,7 @@ onBeforeUnmount(() => clearInterval(timer));
         <LanguageSelect />
         <span>{{
           localizedText(options?.settings.site_name || '', options?.settings.site_name_i18n) ||
-          t('Flare 管理后台')
+          t('app.name')
         }}</span
         ><svg viewBox="0 0 24 24" aria-hidden="true">
           <path
@@ -206,7 +205,7 @@ onBeforeUnmount(() => clearInterval(timer));
             localizedText(
               options?.settings.login_title || '',
               options?.settings.login_title_i18n,
-            ) || t('登录工作台')
+            ) || t('login.title')
           }}
         </h2>
         <p class="access-hint">
@@ -214,31 +213,31 @@ onBeforeUnmount(() => clearInterval(timer));
             localizedText(
               options?.settings.login_description || '',
               options?.settings.login_description_i18n,
-            ) || t('正在获取登录配置…')
+            ) || t('login.settingsLoading')
           }}
         </p>
         <form @submit.prevent="submit" class="access-form">
           <div class="field">
-            <label for="flare-username">{{ t('账号') }}<span>ACCOUNT</span></label
+            <label for="flare-username">{{ t('login.account') }}<span>ACCOUNT</span></label
             ><input
               id="flare-username"
               v-model="username"
               autocomplete="username"
-              :placeholder="t('请输入账号')"
+              :placeholder="t('login.accountPlaceholder')"
               required
               maxlength="128"
               :aria-invalid="!!error"
             />
           </div>
           <div class="field">
-            <label for="flare-password">{{ t('密码') }}<span>PASSWORD</span></label>
+            <label for="flare-password">{{ t('login.password') }}<span>PASSWORD</span></label>
             <div class="password-field">
               <input
                 id="flare-password"
                 v-model="password"
                 :type="visible ? 'text' : 'password'"
                 autocomplete="current-password"
-                :placeholder="t('请输入密码')"
+                :placeholder="t('login.passwordPlaceholder')"
                 required
                 maxlength="256"
                 :aria-invalid="!!error"
@@ -246,7 +245,7 @@ onBeforeUnmount(() => clearInterval(timer));
                 type="button"
                 class="reveal"
                 @click="visible = !visible"
-                :aria-label="visible ? t('隐藏密码') : t('显示密码')"
+                :aria-label="visible ? t('login.hidePassword') : t('login.showPassword')"
                 :aria-pressed="visible"
               >
                 <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -270,7 +269,7 @@ onBeforeUnmount(() => clearInterval(timer));
             </div>
           </div>
           <div v-if="options?.settings.captcha_enabled" class="field">
-            <label for="flare-captcha">{{ t('验证码') }}<span>VERIFICATION</span></label>
+            <label for="flare-captcha">{{ t('login.captcha') }}<span>VERIFICATION</span></label>
             <div class="captcha-row">
               <input
                 id="flare-captcha"
@@ -279,7 +278,7 @@ onBeforeUnmount(() => clearInterval(timer));
                 autocomplete="off"
                 maxlength="5"
                 pattern="[0-9]{5}"
-                :placeholder="t('5 位数字')"
+                :placeholder="t('login.captchaPlaceholder')"
                 required
               />
               <button
@@ -287,22 +286,26 @@ onBeforeUnmount(() => clearInterval(timer));
                 class="captcha-image"
                 :disabled="captchaLoading"
                 @click="refreshCaptcha"
-                :aria-label="t('刷新验证码')"
+                :aria-label="t('login.refreshCaptcha')"
               >
                 <img
                   v-if="challenge && remaining > 0"
                   :src="challenge.image"
-                  :alt="t('图形验证码，点击刷新')"
-                /><span v-else>{{ captchaLoading ? t('加载中…') : t('点击刷新') }}</span>
+                  :alt="t('login.captchaImage')"
+                /><span v-else>{{ captchaLoading ? t('login.loading') : t('login.refresh') }}</span>
               </button>
             </div>
             <p class="captcha-hint">
-              {{ remaining > 0 ? t('看不清？点击图片换一张') : t('验证码已过期，请点击图片刷新')
-              }}<span v-if="challenge && remaining > 0">{{ remaining }} {{ t('秒') }}</span>
+              {{ remaining > 0 ? t('login.captchaHelp') : t('login.captchaExpired')
+              }}<span v-if="challenge && remaining > 0"
+                >{{ remaining }} {{ t('login.seconds') }}</span
+              >
             </p>
           </div>
           <label class="remember"
-            ><input v-model="remember" type="checkbox" /><span>{{ t('记住登录') }}</span></label
+            ><input v-model="remember" type="checkbox" /><span>{{
+              t('login.remember')
+            }}</span></label
           >
           <p v-if="error" role="alert" class="login-error">{{ error }}</p>
           <button
@@ -316,17 +319,23 @@ onBeforeUnmount(() => clearInterval(timer));
             "
             :aria-busy="busy || loading"
           >
-            <span>{{ busy ? t('正在进入工作台…') : loading ? t('正在加载…') : t('登录') }}</span
+            <span>{{
+              busy
+                ? t('login.signingIn')
+                : loading
+                  ? t('login.loadingWorkspace')
+                  : t('login.submit')
+            }}</span
             ><span aria-hidden="true">{{ busy ? '···' : '↗' }}</span>
           </button>
         </form>
-        <p class="access-help">{{ t('账号无法使用？请联系管理员。') }}</p>
+        <p class="access-help">{{ t('login.contactAdmin') }}</p>
         <button v-if="!options && !loading" class="entry-link" @click="loadOptions">
-          {{ t('重新加载登录配置') }}
+          {{ t('login.reloadSettings') }}
         </button>
       </div>
       <footer class="panel-footer">
-        <span>FLARE ADMIN</span><span>{{ t('专注 · 有序 · 可掌控') }}</span>
+        <span>FLARE ADMIN</span><span>{{ t('login.tagline') }}</span>
       </footer>
     </main>
   </div>

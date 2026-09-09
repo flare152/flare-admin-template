@@ -2,7 +2,7 @@
 import { errorMessage, notifyError } from '@/api/errors';
 import { computed } from 'vue';
 
-import { t, systemText } from '@/i18n';
+import { t, translateKey } from '@/i18n';
 
 import { ref, h, onMounted, onUnmounted } from 'vue';
 import {
@@ -78,7 +78,7 @@ async function save() {
     const body = { ...form.value, params: JSON.parse(params.value) };
     await systemSave('/jobs', body, editing.value);
     show.value = false;
-    message.success(t('任务已保存'));
+    message.success(t('job.saved'));
     await load();
   } catch (e) {
     notifyError(e, message.error);
@@ -89,7 +89,7 @@ async function save() {
 async function execute(r: Job) {
   try {
     await triggerJob(r.id);
-    message.success(t('任务已加入执行队列'));
+    message.success(t('job.queued'));
     await load();
   } catch (e) {
     notifyError(e, message.error);
@@ -116,10 +116,10 @@ async function history(id?: string) {
 }
 function remove(r: Job) {
   dialog.warning({
-    title: t('删除任务'),
-    content: t('删除“') + r.name + t('”？历史执行记录仍会保留。'),
-    positiveText: t('删除'),
-    negativeText: t('取消'),
+    title: t('job.deleteTitle'),
+    content: t('job.deleteConfirmation', { name: r.name }),
+    positiveText: t('common.delete'),
+    negativeText: t('common.cancel'),
     onPositiveClick: async () => {
       try {
         await systemDelete('/jobs', r.id);
@@ -132,7 +132,7 @@ function remove(r: Job) {
   });
 }
 const cols = computed<DataTableColumns<Job>>(() => [
-  { title: t('任务名称'), key: 'name', minWidth: 150 },
+  { title: t('job.name'), key: 'name', minWidth: 150 },
   {
     title: () =>
       h(
@@ -142,11 +142,10 @@ const cols = computed<DataTableColumns<Job>>(() => [
           trigger: () =>
             h(
               'button',
-              { type: 'button', class: 'schedule-label', 'aria-label': t('执行计划时区说明') },
-              t('执行计划 · UTC ⓘ'),
+              { type: 'button', class: 'schedule-label', 'aria-label': t('job.timezoneLabel') },
+              t('job.schedule'),
             ),
-          default: () =>
-            t('计划按 UTC 时区执行。北京时间为 UTC + 8；下次计划按浏览器本地时间显示。'),
+          default: () => t('job.timezoneHelp'),
         },
       ),
     key: 'cron',
@@ -154,43 +153,45 @@ const cols = computed<DataTableColumns<Job>>(() => [
     render: (r) => h('span', { class: 'mono' }, r.cron),
   },
   {
-    title: t('状态'),
+    title: t('common.status'),
     key: 'enabled',
     width: 100,
     render: (r) =>
       h(NTag, { bordered: false, type: r.enabled ? 'success' : 'default', size: 'small' }, () =>
         r.run_requested
-          ? t('待执行')
+          ? t('job.queuedStatus')
           : r.lease_until > Date.now()
-            ? t('运行中')
+            ? t('job.running')
             : r.enabled
-              ? t('已启用')
-              : t('已暂停'),
+              ? t('job.enabled')
+              : t('job.paused'),
       ),
   },
   {
-    title: t('下次计划'),
+    title: t('job.nextRun'),
     key: 'next_run_at',
     minWidth: 180,
     render: (r) => (r.enabled ? dateTime(r.next_run_at) : '—'),
   },
   {
-    title: t('操作'),
+    title: t('common.actions'),
     key: 'actions',
     width: 250,
     render: (r) =>
       h(NSpace, {}, () => [
         auth.hasButton('admin:jobs:update')
-          ? h(NButton, { text: true, onClick: () => edit(r) }, () => t('编辑'))
+          ? h(NButton, { text: true, onClick: () => edit(r) }, () => t('common.edit'))
           : null,
         auth.hasButton('admin:jobs:run')
           ? h(NButton, { text: true, type: 'primary', onClick: () => execute(r) }, () =>
-              t('执行一次'),
+              t('job.runNow'),
             )
           : null,
-        h(NButton, { text: true, onClick: () => history(r.id) }, () => t('记录')),
+        h(NButton, { text: true, onClick: () => history(r.id) }, () => t('job.history')),
         auth.hasButton('admin:jobs:delete')
-          ? h(NButton, { text: true, type: 'error', onClick: () => remove(r) }, () => t('删除'))
+          ? h(NButton, { text: true, type: 'error', onClick: () => remove(r) }, () =>
+              t('common.delete'),
+            )
           : null,
       ]),
   },
@@ -209,21 +210,26 @@ onMounted(async () => {
 });
 onUnmounted(() => clearInterval(timer));
 const runCols = computed<DataTableColumns<JobRun>>(() => [
-  { title: t('开始时间'), key: 'started_at', width: 185, render: (r) => dateTime(r.started_at) },
   {
-    title: t('状态'),
+    title: t('job.startedAt'),
+    key: 'started_at',
+    width: 185,
+    render: (r) => dateTime(r.started_at),
+  },
+  {
+    title: t('common.status'),
     key: 'status',
     width: 120,
-    render: (r) => systemText('job.status.' + r.status),
+    render: (r) => translateKey('job.status.' + r.status),
   },
   {
-    title: t('来源'),
+    title: t('job.source'),
     key: 'trigger_source',
     width: 110,
-    render: (r) => systemText('job.trigger.' + r.trigger_source),
+    render: (r) => translateKey('job.trigger.' + r.trigger_source),
   },
   {
-    title: t('执行结果'),
+    title: t('job.result'),
     key: 'output',
     render: (r) =>
       h(
@@ -231,7 +237,7 @@ const runCols = computed<DataTableColumns<JobRun>>(() => [
         { style: 'white-space:pre-wrap;font-size:12px' },
         JSON.stringify(
           r.output && typeof r.output === 'object' && 'message_key' in r.output
-            ? { ...r.output, message: systemText(String(r.output.message_key)) }
+            ? { ...r.output, message: translateKey(String(r.output.message_key)) }
             : r.output,
           null,
           2,
@@ -241,9 +247,9 @@ const runCols = computed<DataTableColumns<JobRun>>(() => [
 ]);
 </script>
 <template>
-  <section class="page table-page" :aria-label="t('定时任务')">
+  <section class="page table-page" :aria-label="t('job.title')">
     <n-alert v-if="error" type="error" style="margin-bottom: 16px"
-      >{{ error }} <n-button text @click="load">{{ t('重新加载') }}</n-button></n-alert
+      >{{ error }} <n-button text @click="load">{{ t('common.reload') }}</n-button></n-alert
     >
     <ListPage
       :loading="busy"
@@ -261,8 +267,8 @@ const runCols = computed<DataTableColumns<JobRun>>(() => [
         ><n-input
           v-model:value="keyword"
           clearable
-          :placeholder="t('搜索任务名称')"
-          :aria-label="t('搜索任务名称')"
+          :placeholder="t('job.searchPlaceholder')"
+          :aria-label="t('job.searchPlaceholder')"
           @keyup.enter="
             page = 1;
             load();
@@ -276,24 +282,26 @@ const runCols = computed<DataTableColumns<JobRun>>(() => [
             page = 1;
             load();
           "
-          >{{ t('查询') }}</n-button
+          >{{ t('common.search') }}</n-button
         ><n-button
           @click="
             keyword = '';
             page = 1;
             load();
           "
-          >{{ t('重置') }}</n-button
-        ><n-button quaternary :disabled="busy" @click="load">{{ t('刷新') }}</n-button></template
+          >{{ t('common.reset') }}</n-button
+        ><n-button quaternary :disabled="busy" @click="load">{{
+          t('common.refresh')
+        }}</n-button></template
       >
       <template #actions
         ><n-button v-if="auth.hasButton('admin:jobs:create')" type="primary" @click="edit()">{{
-          t('＋ 新建任务')
+          t('job.createWithIcon')
         }}</n-button></template
       >
       <template #table
         ><n-data-table flex-height :columns="cols" :data="rows" :bordered="false" :scroll-x="900"
-          ><template #empty><n-empty :description="t('暂无匹配任务')" /></template></n-data-table
+          ><template #empty><n-empty :description="t('job.empty')" /></template></n-data-table
       ></template>
       <template #pagination
         ><span class="list-total">{{ t('common.total', { count: total }) }}</span
@@ -307,40 +315,39 @@ const runCols = computed<DataTableColumns<JobRun>>(() => [
     </ListPage>
   </section>
   <n-drawer v-model:show="show" width="min(540px, 100vw)"
-    ><n-drawer-content :title="editing ? t('编辑任务') : t('新建任务')" closable
+    ><n-drawer-content :title="editing ? t('job.edit') : t('job.create')" closable
       ><n-form
-        ><n-form-item :label="t('任务名称')"><n-input v-model:value="form.name" /></n-form-item
-        ><n-form-item :label="t('任务处理器')"
+        ><n-form-item :label="t('job.name')"><n-input v-model:value="form.name" /></n-form-item
+        ><n-form-item :label="t('job.handler')"
           ><n-select
             v-model:value="form.handler"
             :options="
-              handlers.map((handler) => ({ ...handler, label: systemText(handler.label) }))
+              handlers.map((handler) => ({
+                ...handler,
+                label: translateKey('job.handler.' + handler.value, handler.label),
+              }))
             " /></n-form-item
-        ><n-form-item :label="t('Cron 表达式（UTC）')"
+        ><n-form-item :label="t('job.cron')"
           ><n-input v-model:value="form.cron" placeholder="0 */5 * * * *"
         /></n-form-item>
         <p style="color: #85918c">
-          {{
-            t(
-              '使用 UTC 时区（北京时间减 8 小时）。格式：秒 分 时 日 月 星期 [年]。例：0 */5 * * * * 表示每 5 分钟执行。',
-            )
-          }}
+          {{ t('job.cronHelp') }}
         </p>
-        <n-form-item :label="t('启用计划')"><n-switch v-model:value="form.enabled" /></n-form-item
-        ><n-form-item :label="t('处理器参数（JSON 对象）')"
+        <n-form-item :label="t('job.enable')"><n-switch v-model:value="form.enabled" /></n-form-item
+        ><n-form-item :label="t('job.params')"
           ><n-input v-model:value="params" type="textarea" :rows="6" /></n-form-item></n-form
       ><template #footer
         ><n-space
-          ><n-button @click="show = false">{{ t('取消') }}</n-button
+          ><n-button @click="show = false">{{ t('common.cancel') }}</n-button
           ><n-button type="primary" :loading="saving" @click="save">{{
-            t('保存任务')
+            t('job.save')
           }}</n-button></n-space
         ></template
       ></n-drawer-content
     ></n-drawer
   >
   <n-drawer v-model:show="runsShow" width="min(860px, 100vw)"
-    ><n-drawer-content :title="t('运行记录')" closable
+    ><n-drawer-content :title="t('job.runs')" closable
       ><n-data-table :columns="runCols" :data="runs" :loading="runLoading" /><n-pagination
         v-model:page="runPage"
         :item-count="runTotal"

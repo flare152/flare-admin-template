@@ -6,7 +6,7 @@
     :render-target-list="renderPermissionTargetList"
     source-filterable
     target-filterable
-    :titles="[titles[0] || t('可选权限'), titles[1] || t('已选权限')]"
+    :titles="[titles[0] || t('permission.available'), titles[1] || t('permission.selected')]"
     :disabled="disabled"
     :style="transferStyle"
   />

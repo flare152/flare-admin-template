@@ -4,7 +4,7 @@
       <n-input
         :value="modelValue"
         clearable
-        :placeholder="t('可选，或点击右侧选择图标')"
+        :placeholder="t('iconPicker.placeholder')"
         @update:value="onInputUpdate"
       >
         <template #prefix>
@@ -21,7 +21,7 @@
         <template #trigger>
           <n-button type="primary" ghost class="ion-icon-picker__trigger">
             <n-icon :component="AppsOutline" :size="18" />
-            <span class="ion-icon-picker__trigger-text">{{ t('选择') }}</span>
+            <span class="ion-icon-picker__trigger-text">{{ t('iconPicker.select') }}</span>
           </n-button>
         </template>
         <div class="ion-icon-picker__panel">
@@ -29,7 +29,7 @@
             v-model:value="filterText"
             clearable
             size="small"
-            :placeholder="t('搜索名称、英文标识或关键字…')"
+            :placeholder="t('iconPicker.searchPlaceholder')"
             class="ion-icon-picker__filter"
           >
             <template #prefix>
@@ -37,7 +37,7 @@
             </template>
           </n-input>
           <n-text v-if="filteredCatalog.length === 0" depth="3" class="ion-icon-picker__empty">
-            {{ t('无匹配图标，请换个关键词') }}
+            {{ t('iconPicker.empty') }}
           </n-text>
           <!-- 原生滚动：Naive NScrollbar 的 max-height 常无法约束内部轨道，导致一次露出过多行 -->
           <div v-else class="ion-icon-picker__scroll">
@@ -51,12 +51,12 @@
                   'ion-icon-picker__cell--active':
                     item.value === (modelValue || '').trim().toLowerCase(),
                 }"
-                :title="`${systemText('icon.' + item.value)} (${item.value})`"
+                :title="`${translateKey('icon.' + item.value)} (${item.value})`"
                 @click="selectItem(item.value)"
               >
                 <n-icon :size="22" :component="item.component" />
                 <span class="ion-icon-picker__cell-label">{{
-                  systemText('icon.' + item.value)
+                  translateKey('icon.' + item.value)
                 }}</span>
               </button>
             </div>
@@ -65,13 +65,14 @@
       </n-popover>
     </n-input-group>
     <n-text v-if="modelValue?.trim()" depth="3" class="ion-icon-picker__hint">
-      {{ t('已选标识：') }}<n-text tag="code" depth="2">{{ modelValue.trim() }}</n-text>
+      {{ t('iconPicker.selectedPrefix')
+      }}<n-text tag="code" depth="2">{{ modelValue.trim() }}</n-text>
     </n-text>
   </div>
 </template>
 
 <script setup lang="ts">
-import { t, systemText } from '@/i18n';
+import { t, translateKey } from '@/i18n';
 
 import { computed, ref, watch } from 'vue';
 import { NButton, NIcon, NInput, NInputGroup, NPopover, NText } from 'naive-ui';

@@ -28,7 +28,7 @@ fn validate(name: &str, available: bool) -> Result<()> {
 }
 ```
 
-新增错误键在共享语言包中分别填写译文，执行 `make check-i18n` 校验；不再复制或同步前端文件。
+新增错误键在后端独立语言包中分别填写译文，执行 `make check-i18n` 校验；不再复制或同步前端文件。
 
 `resources/i18n/locales/zh-CN.json`：
 ```json
@@ -80,7 +80,7 @@ import { AppError, notifyError } from '@/api/errors';
 // 请求使用统一 http + unwrap，组件内只选择一种展示位置。
 try {
   await saveRecord(input);
-  message.success(t('保存成功'));
+  message.success(t('common.savedSuccess'));
 } catch (error) {
   if (error instanceof AppError && error.status === 409) {
     // 保留输入，让用户刷新数据后再决定如何处理；不自动重放写请求。
@@ -89,7 +89,7 @@ try {
 }
 ```
 
-列表读取失败放 ListPage.error 并提供重试，保存失败使用局部 toast 并保留表单。不要同时使用全局 toast 与页面 toast。AppError 保留 status、businessCode、messageKey、params、category、requestId；message 按当前语言计算。若页面需要错误提示在语言切换时即时更新，应存储错误对象，再用 computed(() => errorMessage(failure.value)) 展示，避免永久保存翻译后的字符串。
+列表读取失败放 ListPage.error 并提供重试，保存失败使用局部 toast 并保留表单。不要同时使用全局 toast 与页面 toast。AppError 保留 status、businessCode、messageKey、params、category、requestId；message 保留后端响应时的译文，前端不查找后端错误 key、不做二次翻译。语言切换后，新请求使用新语言，已有错误保持原语言。网络异常和本地校验使用前端语言包，在错误产生时翻译。
 
 401 续签和跳转由 HTTP 层负责，页面不重复退出登录；限流仅允许现有 GET 重试；网络或业务失败不重放写操作。401 仅在续签成功后补发已被认证拒绝的请求。取消请求保持取消类型。网络错误和超时使用统一语言键。不要用 String(error)，否则会出现 Error: 前缀并丢失统一处理。
 
@@ -103,4 +103,4 @@ try {
 4. 为参数、状态、未知键回退和租户边界添加测试。
 5. 运行 make check、make test；生成器变更额外运行 make test-codegen。
 
-前端检查验证语言键、插值参数和前后端错误文案一致；接口回归验证业务键、参数、英文文案及 request_id。新增语言的注册步骤见 [国际化](internationalization.md)。
+检查分别验证两端语言键、插值参数和资源边界；前端测试确认后端错误文案原样展示；接口回归验证业务键、参数、英文文案及 request_id。新增语言的注册步骤见 [国际化](internationalization.md)。

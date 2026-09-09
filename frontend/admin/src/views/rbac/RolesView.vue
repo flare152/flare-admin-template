@@ -2,19 +2,19 @@
   <section class="page table-page">
     <ListPage :loading="loading" @search="reloadRoles" @reset="resetSearch">
       <template #search>
-        <ListPageSearchField :label="t('角色名称')">
+        <ListPageSearchField :label="t('role.name')">
           <n-input
             v-model:value="nameKeyword"
             clearable
-            :placeholder="t('请输入角色名称')"
+            :placeholder="t('role.namePlaceholder')"
             @keyup.enter="reloadRoles"
           />
         </ListPageSearchField>
-        <ListPageSearchField :label="t('角色编码')">
+        <ListPageSearchField :label="t('role.code')">
           <n-input
             v-model:value="codeKeyword"
             clearable
-            :placeholder="t('请输入角色编码')"
+            :placeholder="t('role.codePlaceholder')"
             @keyup.enter="reloadRoles"
           />
         </ListPageSearchField>
@@ -28,7 +28,7 @@
           :disabled="!effectiveTenantId"
           @click="openCreate"
         >
-          {{ t('新增角色') }}
+          {{ t('role.create') }}
         </n-button>
       </template>
 
@@ -52,17 +52,17 @@
   <n-modal
     v-model:show="showRoleModal"
     preset="card"
-    :title="editingRoleId ? t('编辑角色') : t('新增角色')"
+    :title="editingRoleId ? t('role.edit') : t('role.create')"
     style="width: min(560px, 95vw)"
   >
     <n-form label-placement="left" :label-width="90">
-      <n-form-item :label="t('角色名称')">
-        <n-input v-model:value="roleForm.name" :placeholder="t('请输入角色名称')" />
+      <n-form-item :label="t('role.name')">
+        <n-input v-model:value="roleForm.name" :placeholder="t('role.namePlaceholder')" />
       </n-form-item>
-      <n-form-item :label="t('角色编码')">
-        <n-input v-model:value="roleForm.code" :placeholder="t('请输入角色编码')" />
+      <n-form-item :label="t('role.code')">
+        <n-input v-model:value="roleForm.code" :placeholder="t('role.codePlaceholder')" />
       </n-form-item>
-      <n-form-item :label="t('描述')">
+      <n-form-item :label="t('permission.description')">
         <n-input
           v-model:value="roleForm.description"
           type="textarea"
@@ -72,8 +72,8 @@
     </n-form>
     <template #footer>
       <n-space justify="end">
-        <n-button @click="showRoleModal = false">{{ t('取消') }}</n-button>
-        <n-button type="primary" @click="submitRole">{{ t('确定') }}</n-button>
+        <n-button @click="showRoleModal = false">{{ t('common.cancel') }}</n-button>
+        <n-button type="primary" @click="submitRole">{{ t('common.confirm') }}</n-button>
       </n-space>
     </template>
   </n-modal>
@@ -81,7 +81,7 @@
   <n-modal
     v-model:show="showPermModal"
     preset="card"
-    :title="t('分配权限')"
+    :title="t('role.assign')"
     style="width: min(980px, 95vw)"
   >
     <permission-tree-transfer
@@ -90,9 +90,9 @@
     />
     <template #footer>
       <n-space justify="end">
-        <n-button @click="showPermModal = false">{{ t('取消') }}</n-button>
+        <n-button @click="showPermModal = false">{{ t('common.cancel') }}</n-button>
         <n-button type="primary" @click="submitRolePerms" :disabled="!activeRoleId">{{
-          t('确定')
+          t('common.confirm')
         }}</n-button>
       </n-space>
     </template>
@@ -191,7 +191,7 @@ async function resolveEffectiveTenantId(): Promise<boolean> {
     const id = ts[0]?.id?.trim() ?? '';
     effectiveTenantId.value = id;
     if (!id) {
-      message.error(t('无可用租户，无法加载角色'));
+      message.error(t('role.noTenant'));
       return false;
     }
     return true;
@@ -232,7 +232,7 @@ function openEdit(row: IamRole) {
 
 async function submitRole() {
   if (!effectiveTenantId.value) {
-    message.warning(t('缺少租户上下文'));
+    message.warning(t('role.tenantRequired'));
     return;
   }
   const payload = {
@@ -241,16 +241,16 @@ async function submitRole() {
     description: roleForm.value.description.trim() || undefined,
   };
   if (!payload.code || !payload.name) {
-    message.warning(t('请填写完整角色信息'));
+    message.warning(t('role.required'));
     return;
   }
   try {
     if (editingRoleId.value) {
       await updateRole(editingRoleId.value, payload, effectiveTenantId.value);
-      message.success(t('角色更新成功'));
+      message.success(t('role.updated'));
     } else {
       await createRole(payload, effectiveTenantId.value);
-      message.success(t('角色创建成功'));
+      message.success(t('role.created'));
     }
     showRoleModal.value = false;
     await reloadRoles();
@@ -282,7 +282,7 @@ async function submitRolePerms() {
       selectedPermCodes.value,
       effectiveTenantId.value,
     );
-    message.success(t('权限分配成功'));
+    message.success(t('role.assignmentsSaved'));
     showPermModal.value = false;
     await reloadRoles();
   } catch (e: unknown) {
@@ -292,17 +292,17 @@ async function submitRolePerms() {
 
 function doDelete(row: IamRole) {
   dialog.warning({
-    title: t('确认删除'),
-    content: t('删除“') + row.name + t('”？现有授权也会受到影响。'),
-    positiveText: t('删除'),
-    negativeText: t('取消'),
+    title: t('permission.deleteTitle'),
+    content: t('permission.deleteConfirmation', { name: row.name }),
+    positiveText: t('common.delete'),
+    negativeText: t('common.cancel'),
     onPositiveClick: () => performDelete(row),
   });
 }
 async function performDelete(row: IamRole) {
   try {
     await deleteRole(row.id, effectiveTenantId.value);
-    message.success(t('角色删除成功'));
+    message.success(t('role.deleted'));
     await reloadRoles();
   } catch (e: unknown) {
     notifyError(e, message.error);
@@ -314,25 +314,25 @@ function permLink(text: string, perm: string, props: Record<string, unknown>) {
 }
 
 const columns = computed<DataTableColumns<IamRole>>(() => [
-  { title: t('角色名称'), key: 'name' },
-  { title: t('角色编码'), key: 'code' },
-  { title: t('描述'), key: 'description', render: (r) => r.description || '—' },
+  { title: t('role.name'), key: 'name' },
+  { title: t('role.code'), key: 'code' },
+  { title: t('permission.description'), key: 'description', render: (r) => r.description || '—' },
   {
-    title: t('操作'),
+    title: t('common.actions'),
     key: 'actions',
     render: (r) =>
       h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;' }, [
-        permLink(t('编辑'), 'admin:rbac:roles:update', {
+        permLink(t('common.edit'), 'admin:rbac:roles:update', {
           style: 'cursor:pointer;color:#2080f0;',
           onClick: () => openEdit(r),
         }),
-        permLink(t('分配权限'), 'admin:rbac:roles:assign', {
+        permLink(t('role.assign'), 'admin:rbac:roles:assign', {
           style: 'cursor:pointer;color:#2080f0;',
           onClick: () => {
             void openPermAssign(r);
           },
         }),
-        permLink(t('删除'), 'admin:rbac:roles:delete', {
+        permLink(t('common.delete'), 'admin:rbac:roles:delete', {
           style: 'cursor:pointer;color:#d03050;',
           onClick: () => {
             void doDelete(r);

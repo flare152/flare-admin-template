@@ -11,13 +11,6 @@ fn js(value: &str) -> String {
         .replace('>', "\\u003e")
         .replace('&', "\\u0026")
 }
-fn js_translations(value: &BTreeMap<String, String>) -> String {
-    serde_json::to_string(value)
-        .expect("translations serialize")
-        .replace('<', "\\u003c")
-        .replace('>', "\\u003e")
-        .replace('&', "\\u0026")
-}
 fn html(value: &str) -> String {
     value
         .replace('&', "&amp;")
@@ -59,8 +52,7 @@ pub fn files(
         ("Entity", spec.entity()),
         ("table", spec.table()),
         ("sql_title", format!("'{}'", spec.title.replace('\'', "''"))),
-        ("js_title", js(&spec.title)),
-        ("title_i18n", js_translations(&spec.title_i18n)),
+        ("title_key", js(&format!("module.{}.title", spec.name))),
         (
             "input_fields",
             fields
@@ -183,12 +175,11 @@ pub fn files(
                 .iter()
                 .map(|f| {
                     format!(
-                        "{{title:localizedText({},{}),key:{},minWidth:120{}}},",
-                        js(&f.label),
-                        js_translations(&f.label_i18n),
+                        "{{title:t({}),key:{},minWidth:120{}}},",
+                        js(&format!("module.{}.field.{}", spec.name, f.name)),
                         js(&f.name),
                         if f.kind == FieldType::Boolean {
-                            format!(",render:row=>row.{}?t('是'):t('否')", f.name)
+                            format!(",render:row=>row.{}?t('common.yes'):t('common.no')", f.name)
                         } else {
                             String::new()
                         }
@@ -219,7 +210,7 @@ pub fn files(
             FieldType::Integer=>format!("<n-input-number :value=\"form.{0}\" @update:value=\"v=>form.{0}=v ?? 0\" :min=\"-2147483648\" :max=\"2147483647\" :precision=\"0\" />",f.name),
             FieldType::Boolean=>format!("<n-switch v-model:value=\"form.{}\" />",f.name),
         };
-        format!("<n-form-item :label=\"localizedText({},{})\">{widget}</n-form-item>",html(&js(&f.label)),html(&js_translations(&f.label_i18n)))
+        format!("<n-form-item :label=\"t({})\">{widget}</n-form-item>",html(&js(&format!("module.{}.field.{}",spec.name,f.name))))
     }).collect::<Vec<_>>().join("\n");
     values.insert("form_fields", forms);
     values.insert("grants",if grant_admin {
@@ -276,6 +267,47 @@ pub fn files(
         .into_iter()
         .map(|(path, text)| Ok((path, render(text, &values)?)))
         .collect::<Result<_>>()?;
-    output.insert(format!("frontend/admin/src/i18n/modules/{}.json", spec.name), serde_json::to_string_pretty(&serde_json::json!({"code":format!("admin:{}",spec.resource),"name":spec.title,"translations":spec.title_i18n}))? + "\n");
+    output.insert(format!("frontend/admin/src/i18n/modules/{}.json", spec.name), serde_json::to_string_pretty(&serde_json::json!({"code":format!("admin:{}",spec.resource),"name":spec.title,"title_key":format!("module.{}.title",spec.name)}))? + "\n");
+    let locales: std::collections::BTreeSet<&str> = ["zh-CN", "en-US"]
+        .into_iter()
+        .chain(spec.title_i18n.keys().map(String::as_str))
+        .chain(
+            fields
+                .iter()
+                .flat_map(|field| field.label_i18n.keys().map(String::as_str)),
+        )
+        .collect();
+    for locale in locales {
+        let translated = |fallback: &str, translations: &BTreeMap<String, String>| {
+            translations
+                .iter()
+                .find(|(key, _)| key.eq_ignore_ascii_case(locale))
+                .or_else(|| {
+                    translations.iter().find(|(key, _)| {
+                        key.eq_ignore_ascii_case(locale.split('-').next().unwrap())
+                    })
+                })
+                .map(|(_, value)| value.as_str())
+                .unwrap_or(fallback)
+                .to_owned()
+        };
+        let mut catalog = BTreeMap::from([(
+            format!("module.{}.title", spec.name),
+            translated(&spec.title, &spec.title_i18n),
+        )]);
+        for field in fields {
+            catalog.insert(
+                format!("module.{}.field.{}", spec.name, field.name),
+                translated(&field.label, &field.label_i18n),
+            );
+        }
+        output.insert(
+            format!(
+                "frontend/admin/src/i18n/modules/{}/{locale}.json",
+                spec.name
+            ),
+            serde_json::to_string_pretty(&catalog)? + "\n",
+        );
+    }
     Ok(output)
 }

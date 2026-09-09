@@ -12,10 +12,10 @@ const auth = useAuthStore(),
   error = ref(''),
   loading = ref(false);
 const metrics = computed(() => [
-  ['employees', t('管理用户')],
-  ['dictionaries', t('数据字典')],
-  ['jobs', t('定时任务')],
-  ['operations', t('操作记录')],
+  ['employees', t('overview.users')],
+  ['dictionaries', t('dictionary.title')],
+  ['jobs', t('job.title')],
+  ['operations', t('overview.operations')],
 ]);
 async function load() {
   loading.value = true;
@@ -34,19 +34,19 @@ onMounted(load);
   <section class="page">
     <header class="page-heading">
       <div>
-        <h1>{{ t('工作概览') }}</h1>
-        <p>{{ auth.meName }}{{ t('，欢迎回来。这里是你的管理工作空间。') }}</p>
+        <h1>{{ t('overview.title') }}</h1>
+        <p>{{ t('overview.welcome', { name: auth.meName }) }}</p>
       </div>
-      <n-button @click="load" :loading="loading">{{ t('刷新概览') }}</n-button>
+      <n-button @click="load" :loading="loading">{{ t('overview.refresh') }}</n-button>
     </header>
     <n-alert v-if="error" type="error">{{ error }}</n-alert>
     <div class="section-note">
       {{
         auth.appMode === 'single'
-          ? t('你正在管理当前应用的数据与任务。')
+          ? t('overview.applicationScope')
           : auth.tenantId
-            ? t('你正在管理当前租户的数据与任务。')
-            : t('你正在管理平台租户与权限。业务数据请使用对应租户账号管理。')
+            ? t('overview.tenantScope')
+            : t('overview.platformScope')
       }}
     </div>
     <n-grid :cols="4" :x-gap="18" responsive="screen" item-responsive
@@ -58,31 +58,26 @@ onMounted(load);
           </div></n-card
         ></n-grid-item
       ></n-grid
-    ><n-card :title="t('今日关注')"
-      ><n-alert v-if="stats.failed_runs" type="warning"
-        >{{ t('过去 24 小时有') }} {{ stats.failed_runs }}
-        {{ t('次任务执行失败或超时，请查看运行记录。') }}</n-alert
-      ><n-empty
-        v-else
-        :description="t('过去 24 小时暂无失败任务')"
-        style="padding: 38px 0" /></n-card
-    ><n-card :title="t('工作空间说明')" style="margin-top: 20px"
+    ><n-card :title="t('overview.attention')"
+      ><n-alert v-if="stats.failed_runs" type="warning">{{
+        t('overview.failedRuns', { count: stats.failed_runs })
+      }}</n-alert
+      ><n-empty v-else :description="t('overview.noFailures')" style="padding: 38px 0" /></n-card
+    ><n-card :title="t('overview.about')" style="margin-top: 20px"
       ><n-grid :cols="3" :x-gap="24"
         ><n-grid-item
-          ><strong>{{ t('权限有边界') }}</strong>
-          <p>{{ t('菜单、按钮和接口遵循统一权限规则。') }}</p></n-grid-item
+          ><strong>{{ t('overview.permissions') }}</strong>
+          <p>{{ t('overview.permissionsHelp') }}</p></n-grid-item
         ><n-grid-item
-          ><strong>{{ t('数据有归属') }}</strong>
+          ><strong>{{ t('overview.ownership') }}</strong>
           <p>
             {{
-              auth.appMode === 'single'
-                ? t('业务数据由应用账号与权限保护。')
-                : t('业务数据随账号绑定的租户隔离。')
+              auth.appMode === 'single' ? t('overview.applicationData') : t('overview.tenantData')
             }}
           </p></n-grid-item
         ><n-grid-item
-          ><strong>{{ t('操作可追溯') }}</strong>
-          <p>{{ t('管理变更保存操作结果和请求编号。') }}</p></n-grid-item
+          ><strong>{{ t('login.audit') }}</strong>
+          <p>{{ t('overview.auditHelp') }}</p></n-grid-item
         ></n-grid
       ></n-card
     >
