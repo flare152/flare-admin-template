@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { t } from '@/i18n';
+import { t, localizedText } from '@/i18n';
 
 import { ref, computed, h, onMounted } from 'vue';
 import {
@@ -21,6 +21,7 @@ import {
   type DictionaryCategory,
   type Page,
 } from '@/api/system';
+import TranslationFields from '@/components/TranslationFields.vue';
 import DictionarySelect from '@/components/DictionarySelect.vue';
 import ListPage from '@/components/ListPage/ListPage.vue';
 import { useAuthStore } from '@/stores/auth';
@@ -44,6 +45,7 @@ const preview = ref<Dictionary | null>(null),
 const blank = () => ({
   code: '',
   name: '',
+  name_i18n: {} as Record<string, string> | undefined,
   category_id: null as string | null,
   description: '',
   is_active: true,
@@ -54,7 +56,7 @@ const canEdit = computed(() =>
   auth.hasButton(editing.value ? 'admin:dictionaries:update' : 'admin:dictionaries:create'),
 );
 const categoryOptions = computed(() =>
-  categories.value.map((c) => ({ label: c.name, value: c.id })),
+  categories.value.map((c) => ({ label: localizedText(c.name, c.name_i18n), value: c.id })),
 );
 const filterOptions = computed(() => [
   { label: t('全部字典'), value: 'all' },
@@ -116,7 +118,7 @@ async function edit(row?: Dictionary) {
   editing.value = row?.id || '';
   try {
     form.value = row
-      ? await systemGet<Dictionary>('/dictionaries/' + row.id)
+      ? { ...blank(), ...(await systemGet<Dictionary>('/dictionaries/' + row.id)) }
       : {
           ...blank(),
           category_id: categoryOptions.value.some((c) => c.value === category.value)
@@ -163,12 +165,18 @@ function remove(row: Dictionary) {
 const categoryShow = ref(false),
   categoryEditing = ref(''),
   categorySaving = ref(false);
-const categoryForm = ref({ code: '', name: '', sort_order: 0 });
+const categoryForm = ref({
+  code: '',
+  name: '',
+  name_i18n: {} as Record<string, string>,
+  sort_order: 0,
+});
 function editCategory(row?: DictionaryCategory) {
   categoryEditing.value = row?.id || '';
   categoryForm.value = {
     code: row?.code || '',
     name: row?.name || '',
+    name_i18n: row?.name_i18n ?? {},
     sort_order: row?.sort_order || 0,
   };
   categoryShow.value = true;
@@ -214,7 +222,9 @@ const cols = computed<DataTableColumns<Dictionary>>(() => [
       h('div', { class: 'dictionary-name' }, [
         h('span', { class: 'dictionary-symbol' }, h(NIcon, { component: BookOutline })),
         h('div', {}, [
-          h(NButton, { text: true, onClick: () => selectPreview(r) }, () => r.name),
+          h(NButton, { text: true, onClick: () => selectPreview(r) }, () =>
+            localizedText(r.name, r.name_i18n),
+          ),
           h('div', { class: 'mono dictionary-code' }, r.code),
         ]),
       ]),
@@ -223,7 +233,8 @@ const cols = computed<DataTableColumns<Dictionary>>(() => [
     title: t('分类'),
     key: 'category_id',
     minWidth: 110,
-    render: (r) => categories.value.find((c) => c.id === r.category_id)?.name || t('未分类'),
+    render: (r) =>
+      categoryOptions.value.find((c) => c.value === r.category_id)?.label || t('未分类'),
   },
   { title: t('选项'), key: 'item_count', width: 70 },
   {
@@ -306,7 +317,7 @@ onMounted(load);
             :class="{ active: category === c.id }"
             @click="filter(c.id)"
           >
-            <span>{{ c.name }}</span
+            <span>{{ localizedText(c.name, c.name_i18n) }}</span
             ><span class="category-count">{{ c.dictionary_count }}</span>
           </button>
           <p v-if="!categories.length" class="category-hint">
@@ -396,7 +407,7 @@ onMounted(load);
   <n-modal
     v-model:show="previewShow"
     preset="card"
-    :title="preview?.name + t(' · 选项预览')"
+    :title="localizedText(preview?.name ?? '', preview?.name_i18n) + t(' · 选项预览')"
     style="width: min(440px, 94vw)"
   >
     <template v-if="preview">
@@ -406,7 +417,7 @@ onMounted(load);
         :key="previewVersion"
         v-model:value="previewValue"
         :dictionary-code="preview.code"
-        :aria-label="preview.name + t('选择预览')"
+        :aria-label="localizedText(preview.name, preview.name_i18n) + t('选择预览')"
       />
       <n-alert v-else type="info">{{ t('字典已停用，暂无可选项。') }}</n-alert>
       <p class="preview-description">
@@ -429,6 +440,7 @@ onMounted(load);
               :placeholder="t('例如 order_status')"
               maxlength="64" /></n-form-item-gi
         ></n-grid>
+        <TranslationFields v-model:value="form.name_i18n" :disabled="!canEdit || saving" />
         <n-form-item :label="t('所属分类')"
           ><n-select
             v-model:value="form.category_id"
@@ -461,12 +473,15 @@ onMounted(load);
             ><span></span>
           </div>
           <div v-for="(item, index) in form.items" :key="index" class="dictionary-item-row">
+            <div>
+              <n-input
+                v-model:value="item.label"
+                :placeholder="t('如 待处理')"
+                maxlength="128"
+                :aria-label="t('字典标签')"
+              /><TranslationFields v-model:value="item.label_i18n" :disabled="!canEdit || saving" />
+            </div>
             <n-input
-              v-model:value="item.label"
-              :placeholder="t('如 待处理')"
-              maxlength="128"
-              :aria-label="t('字典标签')"
-            /><n-input
               v-model:value="item.value"
               :placeholder="t('如 pending')"
               maxlength="128"
@@ -496,6 +511,7 @@ onMounted(load);
           @click="
             form.items.push({
               label: '',
+              label_i18n: {},
               value: '',
               sort_order: form.items.length,
               is_active: true,
@@ -527,7 +543,9 @@ onMounted(load);
           v-model:value="categoryForm.name"
           maxlength="128"
           :placeholder="t('例如 订单与交易')" /></n-form-item
-      ><n-form-item :label="t('分类编码')" required
+      ><TranslationFields
+        v-model:value="categoryForm.name_i18n"
+        :disabled="categorySaving" /><n-form-item :label="t('分类编码')" required
         ><n-input
           v-model:value="categoryForm.code"
           maxlength="64"

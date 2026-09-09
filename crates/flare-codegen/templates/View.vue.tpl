@@ -2,11 +2,11 @@
 import {ref,h,onMounted,computed} from 'vue';
 import {NButton,NSpace,NInput,@@widget_imports@@NForm,NFormItem,NModal,NDataTable,NPagination,NEmpty,useMessage,useDialog,type DataTableColumns} from 'naive-ui';
 import {dateTime} from '@/api/system';
-import {t,systemText} from '@/i18n';
+import {t,localizedText} from '@/i18n';
 import ListPage from '@/components/ListPage/ListPage.vue';
 import {useAuthStore} from '@/stores/auth';
 import {list@@Entity@@,save@@Entity@@,delete@@Entity@@,type @@Entity@@Input,type @@Entity@@Record} from '@/api/@@name@@';
-const title=computed(()=>systemText(@@js_title@@)),auth=useAuthStore(),message=useMessage(),dialog=useDialog();
+const title=computed(()=>localizedText(@@js_title@@,@@title_i18n@@)),auth=useAuthStore(),message=useMessage(),dialog=useDialog();
 const rows=ref<@@Entity@@Record[]>([]),total=ref(0),page=ref(1),keyword=ref(''),loading=ref(false),error=ref(''),show=ref(false),saving=ref(false),editing=ref<@@Entity@@Record>();
 const empty=():@@Entity@@Input=>({code:'',name:'',@@js_defaults@@});
 const form=ref<@@Entity@@Input>(empty());

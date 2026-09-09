@@ -28,13 +28,20 @@ const { options, loading, error, reload, labelOf } = useDictionary('common_statu
 // labelOf('enabled')，未找到时返回原始值。
 ```
 
-响应式编码可传 ref 或 getter。状态按实例保存，编码、租户或登录令牌改变即清空并重新查询；旧请求不能覆盖新请求。失败显示错误和重试，停用字典返回 404，停用项不返回，选项按 sort_order/id 排序。
+响应式编码可传 ref 或 getter。状态按实例保存，编码、语言、租户或登录令牌改变即清空并重新查询；旧请求不能覆盖新请求。失败显示错误和重试，停用字典返回 404，停用项不返回，选项按 sort_order/id 排序。
 
 ## API 与授权
 
-- `GET /api/v1/admin/system/dictionary-options/{code}`：已登录租户用户可读，仅返回启用选项的 label/value。它是业务公共枚举入口，不要求后台管理菜单权限；字典中不要存储敏感数据。
+- `GET /api/v1/admin/system/dictionary-options/{code}`：已登录租户用户可读，返回启用选项的 label/value/label_i18n；label 按 Accept-Language 解析。它是业务公共枚举入口，不要求后台管理菜单权限；字典中不要存储敏感数据。
 - `/api/v1/admin/system/dictionary-categories`：GET 查询分类及数量，POST 新建；`/{id}` PUT 修改、DELETE 删除。分别沿用字典查看、新建、编辑、删除权限。
 - `/api/v1/admin/system/dictionaries`：支持 category_id 或 uncategorized=true，二者互斥，保留 keyword/page/page_size。
 - 字典保存增加可选 category_id，传 null 移至未分类；旧请求未传该字段仍可使用。
 
 租户身份只取已验证 Actor，平台账号不操作租户字典。迁移 `0008_dictionary_categories.sql` 保留旧数据与原有权限分配。
+
+
+## 多语言数据
+
+字典和分类的 `name_i18n`、字典项的 `label_i18n` 保存可选翻译对象，例如 `{"en-US":"Common status"}`。默认 name/label 始终保留。保存为完整替换语义，更新时应携带需要保留的翻译；未传对象等同空对象。后台编辑器自动读取、维护翻译。
+
+`DictionarySelect` 和 `useDictionary` 自动响应语言变化，显示本地化标签，存储值保持不变。接口先匹配完整语言标签，再匹配基础语言，缺失时使用默认标签。参见 [国际化](internationalization.md)。

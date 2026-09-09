@@ -1,11 +1,14 @@
 use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ModuleSpec {
     pub name: String,
     pub resource: String,
     pub title: String,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub title_i18n: BTreeMap<String, String>,
     #[serde(default)]
     pub fields: Vec<Field>,
 }
@@ -14,6 +17,8 @@ pub struct ModuleSpec {
 pub struct Field {
     pub name: String,
     pub label: String,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub label_i18n: BTreeMap<String, String>,
     #[serde(rename = "type")]
     pub kind: FieldType,
     pub max_length: Option<usize>,
@@ -75,6 +80,22 @@ impl ModuleSpec {
         }
         if self.fields.len() > 20 {
             return Err(Error("At most 20 custom fields are supported".into()));
+        }
+        for texts in
+            std::iter::once(&self.title_i18n).chain(self.fields.iter().map(|f| &f.label_i18n))
+        {
+            if texts.len() > 20
+                || texts.iter().any(|(key, value)| {
+                    key.len() < 2
+                        || key.len() > 35
+                        || !key
+                            .split('-')
+                            .all(|p| !p.is_empty() && p.bytes().all(|c| c.is_ascii_alphanumeric()))
+                        || !label(value)
+                })
+            {
+                return Err(Error("Invalid localized title or label".into()));
+            }
         }
         let mut seen = std::collections::HashSet::from([
             "id",

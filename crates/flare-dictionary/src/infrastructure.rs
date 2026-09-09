@@ -22,7 +22,7 @@ impl DictionaryRepository for Postgres {
             .await
             .map_err(flare_persistence::map_error)?;
         let id = if let Some(id) = id {
-            let count=sqlx::query("UPDATE flare_dictionaries SET code=$3,name=$4,description=$5,is_active=$6,category_id=$7,updated_at=ms_now() WHERE tenant_id=$1 AND id=$2")
+            let count=sqlx::query("UPDATE flare_dictionaries SET code=$3,name=$4,description=$5,is_active=$6,category_id=$7,name_i18n=$8,updated_at=ms_now() WHERE tenant_id=$1 AND id=$2")
             .bind(t)
             .bind(&id)
             .bind(b.code.trim())
@@ -30,6 +30,7 @@ impl DictionaryRepository for Postgres {
             .bind(&b.description)
             .bind(b.is_active)
             .bind(&b.category_id)
+            .bind(serde_json::json!(b.name_i18n))
             .execute(&mut *tx)
             .await
             .map_err(flare_persistence::map_error)?.rows_affected();
@@ -38,13 +39,14 @@ impl DictionaryRepository for Postgres {
             }
             id
         } else {
-            sqlx::query_scalar("INSERT INTO flare_dictionaries(tenant_id,code,name,description,is_active,category_id) VALUES($1,$2,$3,$4,$5,$6) RETURNING id")
+            sqlx::query_scalar("INSERT INTO flare_dictionaries(tenant_id,code,name,description,is_active,category_id,name_i18n) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id")
             .bind(t)
             .bind(b.code.trim())
             .bind(b.name.trim())
             .bind(&b.description)
             .bind(b.is_active)
             .bind(&b.category_id)
+            .bind(serde_json::json!(b.name_i18n))
             .fetch_one(&mut *tx)
             .await
             .map_err(flare_persistence::map_error)?
@@ -56,13 +58,14 @@ impl DictionaryRepository for Postgres {
             .await
             .map_err(flare_persistence::map_error)?;
         for i in &b.items {
-            sqlx::query("INSERT INTO flare_dictionary_items(tenant_id,dictionary_id,label,value,sort_order,is_active) VALUES($1,$2,$3,$4,$5,$6)")
+            sqlx::query("INSERT INTO flare_dictionary_items(tenant_id,dictionary_id,label,value,sort_order,is_active,label_i18n) VALUES($1,$2,$3,$4,$5,$6,$7)")
             .bind(t)
             .bind(&id)
             .bind(i.label.trim())
             .bind(i.value.trim())
             .bind(i.sort_order)
             .bind(i.is_active)
+            .bind(serde_json::json!(i.label_i18n))
             .execute(&mut *tx)
             .await
             .map_err(flare_persistence::map_error)?;
@@ -140,6 +143,7 @@ impl DictionaryReadModel for Postgres {
             .flatten()
             .map(|item| DictionaryOption {
                 label: item["label"].as_str().unwrap_or_default().to_owned(),
+                label_i18n: serde_json::from_value(item["label_i18n"].clone()).unwrap_or_default(),
                 value: item["value"].as_str().unwrap_or_default().to_owned(),
             })
             .collect())
@@ -163,16 +167,16 @@ impl CategoryRepository for Postgres {
     ) -> Result<String> {
         let b = entity.data();
         if let Some(id) = id {
-            let n = sqlx::query("UPDATE flare_dictionary_categories SET code=$3,name=$4,sort_order=$5 WHERE tenant_id=$1 AND id=$2")
-                .bind(t.as_str()).bind(&id).bind(&b.code).bind(b.name.trim()).bind(b.sort_order)
+            let n = sqlx::query("UPDATE flare_dictionary_categories SET code=$3,name=$4,sort_order=$5,name_i18n=$6 WHERE tenant_id=$1 AND id=$2")
+                .bind(t.as_str()).bind(&id).bind(&b.code).bind(b.name.trim()).bind(b.sort_order).bind(serde_json::json!(b.name_i18n))
                 .execute(&self.pool).await.map_err(flare_persistence::map_error)?.rows_affected();
             if n == 0 {
                 return Err(Error::missing());
             }
             Ok(id)
         } else {
-            sqlx::query_scalar("INSERT INTO flare_dictionary_categories(tenant_id,code,name,sort_order) VALUES($1,$2,$3,$4) RETURNING id")
-                .bind(t.as_str()).bind(&b.code).bind(b.name.trim()).bind(b.sort_order)
+            sqlx::query_scalar("INSERT INTO flare_dictionary_categories(tenant_id,code,name,sort_order,name_i18n) VALUES($1,$2,$3,$4,$5) RETURNING id")
+                .bind(t.as_str()).bind(&b.code).bind(b.name.trim()).bind(b.sort_order).bind(serde_json::json!(b.name_i18n))
                 .fetch_one(&self.pool).await.map_err(flare_persistence::map_error)
         }
     }

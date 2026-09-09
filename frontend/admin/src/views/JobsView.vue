@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
-import { t } from '@/i18n';
+import { t, systemText } from '@/i18n';
 
 import { ref, h, onMounted, onUnmounted } from 'vue';
 import {
@@ -209,13 +209,33 @@ onMounted(async () => {
 onUnmounted(() => clearInterval(timer));
 const runCols = computed<DataTableColumns<JobRun>>(() => [
   { title: t('开始时间'), key: 'started_at', width: 185, render: (r) => dateTime(r.started_at) },
-  { title: t('状态'), key: 'status', width: 100 },
-  { title: t('来源'), key: 'trigger_source', width: 90 },
+  {
+    title: t('状态'),
+    key: 'status',
+    width: 120,
+    render: (r) => systemText('job.status.' + r.status),
+  },
+  {
+    title: t('来源'),
+    key: 'trigger_source',
+    width: 110,
+    render: (r) => systemText('job.trigger.' + r.trigger_source),
+  },
   {
     title: t('执行结果'),
     key: 'output',
     render: (r) =>
-      h('pre', { style: 'white-space:pre-wrap;font-size:12px' }, JSON.stringify(r.output, null, 2)),
+      h(
+        'pre',
+        { style: 'white-space:pre-wrap;font-size:12px' },
+        JSON.stringify(
+          r.output && typeof r.output === 'object' && 'message_key' in r.output
+            ? { ...r.output, message: systemText(String(r.output.message_key)) }
+            : r.output,
+          null,
+          2,
+        ),
+      ),
   },
 ]);
 </script>
@@ -290,7 +310,11 @@ const runCols = computed<DataTableColumns<JobRun>>(() => [
       ><n-form
         ><n-form-item :label="t('任务名称')"><n-input v-model:value="form.name" /></n-form-item
         ><n-form-item :label="t('任务处理器')"
-          ><n-select v-model:value="form.handler" :options="handlers" /></n-form-item
+          ><n-select
+            v-model:value="form.handler"
+            :options="
+              handlers.map((handler) => ({ ...handler, label: systemText(handler.label) }))
+            " /></n-form-item
         ><n-form-item :label="t('Cron 表达式（UTC）')"
           ><n-input v-model:value="form.cron" placeholder="0 */5 * * * *"
         /></n-form-item>

@@ -7,12 +7,21 @@
       "name": "content",
       "label": "正文",
       "type": "string",
-      "max_length": 2000
+      "max_length": 2000,
+      "label_i18n": {
+        "en-US": "Content"
+      }
     },
     {
       "name": "is_active",
       "label": "启用",
-      "type": "boolean"
+      "type": "boolean",
+      "label_i18n": {
+        "en-US": "Enabled"
+      }
     }
-  ]
+  ],
+  "title_i18n": {
+    "en-US": "Articles"
+  }
 }

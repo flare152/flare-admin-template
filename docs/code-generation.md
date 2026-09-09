@@ -11,9 +11,10 @@
   "name": "article",
   "resource": "articles",
   "title": "内容管理",
+  "title_i18n": {"en-US": "Articles"},
   "fields": [
-    {"name": "content", "label": "正文", "type": "string", "max_length": 2000},
-    {"name": "is_active", "label": "启用", "type": "boolean"}
+    {"name": "content", "label": "正文", "label_i18n": {"en-US": "Content"}, "type": "string", "max_length": 2000},
+    {"name": "is_active", "label": "启用", "label_i18n": {"en-US": "Enabled"}, "type": "boolean"}
   ]
 }
 ```
@@ -83,3 +84,8 @@ make test-codegen
 此命令在临时项目中生成样例模块，运行架构检查、Rust 格式/Clippy/测试、前端格式/类型/构建，再在临时 PostgreSQL 数据库验证 CRUD、参数错误、唯一冲突、乐观锁、权限与跨租户访问。临时项目和数据库会清理，不会在当前模板中添加业务模块。测试复用当前 Cargo 构建缓存，结束后 make 目标重建当前应用二进制。
 
 库 API 和独立安装方式见 [flare-codegen README](../crates/flare-codegen/README.md)。
+
+
+## 多语言生成
+
+`title_i18n` 和字段 `label_i18n` 为可选翻译对象，键为语言标签。缺省时使用原 title/label。生成的页面标题、表头、表单和 `src/i18n/modules/<name>.json` 菜单描述自动接入语言切换，公共交互使用模板语言包。增加语言及错误映射见 [国际化](internationalization.md)。

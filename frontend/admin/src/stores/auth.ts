@@ -1,4 +1,4 @@
-import { t } from '@/i18n';
+import { t, localizedText } from '@/i18n';
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { resetDynamicAdminRoutes } from '@/router';
@@ -43,7 +43,9 @@ function initialTenantIdFromStorage(): string {
 export const useAuthStore = defineStore('auth', () => {
   const token = ref<string>(readInitialToken());
   const appMode = ref<'single' | 'multi'>('multi'),
-    siteName = ref(appConfig.name || t('Flare 管理后台'));
+    siteNameSource = ref(appConfig.name || t('Flare 管理后台'));
+  const siteNameI18n = ref<Record<string, string>>({});
+  const siteName = computed(() => localizedText(siteNameSource.value, siteNameI18n.value));
   const meId = ref<string>('');
   /** 展示名（优先真实姓名） */
   const meName = ref<string>('');
@@ -119,7 +121,8 @@ export const useAuthStore = defineStore('auth', () => {
       const { fetchAdminMe } = await import('@/api/admin');
       const me = await fetchAdminMe();
       appMode.value = me.app_mode;
-      siteName.value = me.site_name;
+      siteNameSource.value = me.site_name;
+      siteNameI18n.value = me.site_name_i18n ?? {};
       meId.value = me.id;
       meUsername.value = me.username?.trim() ?? '';
       const display = me.name?.trim();

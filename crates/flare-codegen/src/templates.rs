@@ -11,6 +11,13 @@ fn js(value: &str) -> String {
         .replace('>', "\\u003e")
         .replace('&', "\\u0026")
 }
+fn js_translations(value: &BTreeMap<String, String>) -> String {
+    serde_json::to_string(value)
+        .expect("translations serialize")
+        .replace('<', "\\u003c")
+        .replace('>', "\\u003e")
+        .replace('&', "\\u0026")
+}
 fn html(value: &str) -> String {
     value
         .replace('&', "&amp;")
@@ -47,7 +54,7 @@ pub fn files(
     let fields = &spec.fields;
     let mut values=BTreeMap::from([
         ("name",spec.name.clone()),("resource",spec.resource.clone()),("snake",spec.snake()),("Entity",spec.entity()),("table",spec.table()),
-        ("sql_title",format!("'{}'",spec.title.replace('\'',"''"))), ("js_title",js(&spec.title)),
+        ("sql_title",format!("'{}'",spec.title.replace('\'',"''"))), ("js_title",js(&spec.title)), ("title_i18n",js_translations(&spec.title_i18n)),
         ("input_fields",fields.iter().map(|f|format!("    pub {}: {},",f.name,f.rust_type())).collect::<Vec<_>>().join("\n")),
         ("validation",fields.iter().filter(|f|f.kind==FieldType::String).map(|f|format!("        if input.{}.chars().count()>{} {{ return Err(Error::bad(\"{} exceeds {} characters\")); }}",f.name,f.max(),f.name,f.max())).collect::<Vec<_>>().join("\n")),
         ("rust_defaults",fields.iter().map(|f|format!("{}:{}",f.name,f.rust_default())).collect::<Vec<_>>().join(",")),
@@ -60,7 +67,7 @@ pub fn files(
         ("sql_fields",fields.iter().map(|f|format!(" \"{}\" {} NOT NULL,",f.name,match f.kind{FieldType::String=>format!("VARCHAR({})",f.max()),FieldType::Integer=>"INTEGER".into(),FieldType::Boolean=>"BOOLEAN".into()})).collect::<Vec<_>>().join("\n")),
         ("ts_fields",fields.iter().map(|f|format!("{}:{};",f.name,f.ts_type())).collect()),
         ("edit_fields",fields.iter().map(|f|format!("{}:row.{}",f.name,f.name)).collect::<Vec<_>>().join(",")),
-        ("columns",fields.iter().map(|f|format!("{{title:systemText({}),key:{},minWidth:120{}}},",js(&f.label),js(&f.name),if f.kind==FieldType::Boolean{format!(",render:row=>row.{}?t('是'):t('否')",f.name)}else{String::new()})).collect()),
+        ("columns",fields.iter().map(|f|format!("{{title:localizedText({},{}),key:{},minWidth:120{}}},",js(&f.label),js_translations(&f.label_i18n),js(&f.name),if f.kind==FieldType::Boolean{format!(",render:row=>row.{}?t('是'):t('否')",f.name)}else{String::new()})).collect()),
         ("widget_imports",format!("{}{}",if fields.iter().any(|f|f.kind==FieldType::Integer){"NInputNumber,"}else{""},if fields.iter().any(|f|f.kind==FieldType::Boolean){"NSwitch,"}else{""})),
     ]);
     let forms=fields.iter().map(|f| {
@@ -69,7 +76,7 @@ pub fn files(
             FieldType::Integer=>format!("<n-input-number :value=\"form.{0}\" @update:value=\"v=>form.{0}=v ?? 0\" :min=\"-2147483648\" :max=\"2147483647\" :precision=\"0\" />",f.name),
             FieldType::Boolean=>format!("<n-switch v-model:value=\"form.{}\" />",f.name),
         };
-        format!("<n-form-item :label=\"systemText({})\">{widget}</n-form-item>",html(&js(&f.label)))
+        format!("<n-form-item :label=\"localizedText({},{})\">{widget}</n-form-item>",html(&js(&f.label)),html(&js_translations(&f.label_i18n)))
     }).collect::<Vec<_>>().join("\n");
     values.insert("form_fields", forms);
     values.insert("grants",if grant_admin {
@@ -122,8 +129,10 @@ pub fn files(
             include_str!("../templates/View.vue.tpl"),
         ),
     ];
-    entries
+    let mut output: BTreeMap<String, String> = entries
         .into_iter()
         .map(|(path, text)| Ok((path, render(text, &values)?)))
-        .collect()
+        .collect::<Result<_>>()?;
+    output.insert(format!("frontend/admin/src/i18n/modules/{}.json", spec.name), serde_json::to_string_pretty(&serde_json::json!({"code":format!("admin:{}",spec.resource),"name":spec.title,"translations":spec.title_i18n}))? + "\n");
+    Ok(output)
 }

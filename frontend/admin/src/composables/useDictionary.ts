@@ -1,4 +1,4 @@
-import { t } from '@/i18n';
+import { t, locale } from '@/i18n';
 import { ref, watch, toValue, onScopeDispose, type MaybeRefOrGetter } from 'vue';
 import { systemGet } from '@/api/system';
 import { useAuthStore } from '@/stores/auth';
@@ -33,7 +33,7 @@ export function useDictionary(code: MaybeRefOrGetter<string>) {
       if (current === sequence) loading.value = false;
     }
   }
-  watch([() => toValue(code), () => auth.tenantId, () => auth.token], reload, {
+  watch([() => toValue(code), () => auth.tenantId, () => auth.token, () => locale.value], reload, {
     immediate: true,
     flush: 'sync',
   });

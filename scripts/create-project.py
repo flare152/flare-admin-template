@@ -4,8 +4,10 @@ import argparse, os, pathlib, re, shutil, subprocess
 parser=argparse.ArgumentParser()
 parser.add_argument("destination",type=pathlib.Path)
 parser.add_argument("--title",default="Flare 管理后台",help="User-facing application title")
+parser.add_argument("--title-en",default=None,help="Optional English application title")
 args=parser.parse_args()
 if not args.title.strip() or len(args.title)>64 or any(ord(c)<32 for c in args.title):raise SystemExit("Title must contain 1–64 visible characters.")
+if args.title_en is not None and (not args.title_en.strip() or len(args.title_en)>64 or any(ord(c)<32 for c in args.title_en)):raise SystemExit("English title must contain 1–64 visible characters.")
 source=pathlib.Path(__file__).resolve().parents[1]
 target=args.destination.expanduser().resolve()
 name=target.name
@@ -23,7 +25,12 @@ import json
 p=target/"frontend/admin/src/config.ts"
 p.write_text("export const appConfig = "+json.dumps({"name":args.title,"subtitle":name.upper(),"storagePrefix":name.replace("-","_"),"homeRoute":"overview"},ensure_ascii=False,indent=2)+";\n")
 p=target/"crates/flare-settings/src/domain.rs"
-p.write_text(p.read_text().replace('site_name: "Flare 管理后台".into()', 'site_name: '+json.dumps(args.title,ensure_ascii=False)+'.into()'))
+settings_source=p.read_text().replace('site_name: "Flare 管理后台".into()', 'site_name: '+json.dumps(args.title,ensure_ascii=False)+'.into()')
+if args.title_en is not None:
+    settings_source=settings_source.replace('"Flare Admin".into()', json.dumps(args.title_en,ensure_ascii=False)+".into()")
+elif args.title != "Flare 管理后台":
+    settings_source=settings_source.replace('Translations::from([("en-US".into(), "Flare Admin".into())])', "Translations::new()")
+p.write_text(settings_source)
 p=target/"frontend/admin/index.html";p.write_text(p.read_text().replace("Flare 管理后台",args.title.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;")))
 p=target/"compose.yaml";p.write_text(p.read_text().replace("name: flare-admin","name: "+name))
 # setup generates a project-specific local database, avoiding reuse of the template database.

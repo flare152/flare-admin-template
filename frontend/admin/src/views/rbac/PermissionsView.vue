@@ -170,7 +170,7 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@/i18n';
+import { t, permissionLabel } from '@/i18n';
 
 import { useAuthStore } from '@/stores/auth';
 const auth = useAuthStore();
@@ -427,7 +427,7 @@ function permLink(text: string, perm: string, props: Record<string, unknown>) {
 }
 
 const columns = computed<DataTableColumns<PermissionDetail>>(() => [
-  { title: t('权限名称'), key: 'name' },
+  { title: t('权限名称'), key: 'name', render: (row) => permissionLabel(row.code, row.name) },
   { title: t('权限编码'), key: 'code' },
   { title: t('类型'), key: 'resource_type' },
   { title: t('路径'), key: 'route_path', render: (r) => r.route_path || '—' },

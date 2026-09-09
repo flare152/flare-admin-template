@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { t, systemText } from '@/i18n';
+import { t, localizedText } from '@/i18n';
 
 import LanguageSelect from '@/components/LanguageSelect.vue';
-import { ref, onMounted, onBeforeUnmount } from 'vue';
+import { ref, onMounted, onBeforeUnmount, watchEffect } from 'vue';
 import { useRouter } from 'vue-router';
 import { login, loginOptions, issueCaptcha, type LoginOptions, type Challenge } from '@/api/admin';
 import { useAuthStore } from '@/stores/auth';
@@ -41,6 +41,13 @@ async function submit() {
   }
 }
 const options = ref<LoginOptions>();
+watchEffect(() => {
+  if (options.value)
+    document.title = localizedText(
+      options.value.settings.site_name,
+      options.value.settings.site_name_i18n,
+    );
+});
 const challenge = ref<Challenge>();
 const answer = ref('');
 const loading = ref(true),
@@ -68,7 +75,6 @@ async function loadOptions() {
   options.value = undefined;
   try {
     options.value = await loginOptions();
-    document.title = options.value.settings.site_name;
     if (options.value.settings.captcha_enabled) await refreshCaptcha();
     else {
       challenge.value = undefined;
@@ -165,14 +171,21 @@ onBeforeUnmount(() => clearInterval(timer));
         </p>
       </div>
       <footer class="scene-footer">
-        <span>{{ options?.settings.site_name || t('管理工作台') }}</span
+        <span>{{
+          localizedText(options?.settings.site_name || '', options?.settings.site_name_i18n) ||
+          t('管理工作台')
+        }}</span
         ><i></i><span>{{ t('精细权限') }}</span
         ><i></i><span>{{ t('操作可追溯') }}</span>
       </footer>
     </section>
     <main class="access-panel">
       <div class="panel-top">
-        <LanguageSelect /> <span>{{ options?.settings.site_name || t('Flare 管理后台') }}</span
+        <LanguageSelect />
+        <span>{{
+          localizedText(options?.settings.site_name || '', options?.settings.site_name_i18n) ||
+          t('Flare 管理后台')
+        }}</span
         ><svg viewBox="0 0 24 24" aria-hidden="true">
           <path
             d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6zM8 11l3 3 5-5"
@@ -183,10 +196,25 @@ onBeforeUnmount(() => clearInterval(timer));
         </svg>
       </div>
       <div class="access-content">
-        <span class="access-eyebrow">{{ options?.settings.site_name || 'FLARE ADMIN' }}</span>
-        <h2>{{ systemText(options?.settings.login_title || '') || t('登录工作台') }}</h2>
+        <span class="access-eyebrow">{{
+          localizedText(options?.settings.site_name || '', options?.settings.site_name_i18n) ||
+          'FLARE ADMIN'
+        }}</span>
+        <h2>
+          {{
+            localizedText(
+              options?.settings.login_title || '',
+              options?.settings.login_title_i18n,
+            ) || t('登录工作台')
+          }}
+        </h2>
         <p class="access-hint">
-          {{ systemText(options?.settings.login_description || '') || t('正在获取登录配置…') }}
+          {{
+            localizedText(
+              options?.settings.login_description || '',
+              options?.settings.login_description_i18n,
+            ) || t('正在获取登录配置…')
+          }}
         </p>
         <form @submit.prevent="submit" class="access-form">
           <div class="field">

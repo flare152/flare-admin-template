@@ -51,11 +51,13 @@
                   'ion-icon-picker__cell--active':
                     item.value === (modelValue || '').trim().toLowerCase(),
                 }"
-                :title="`${item.label} (${item.value})`"
+                :title="`${systemText('icon.' + item.value)} (${item.value})`"
                 @click="selectItem(item.value)"
               >
                 <n-icon :size="22" :component="item.component" />
-                <span class="ion-icon-picker__cell-label">{{ item.label }}</span>
+                <span class="ion-icon-picker__cell-label">{{
+                  systemText('icon.' + item.value)
+                }}</span>
               </button>
             </div>
           </div>
@@ -69,7 +71,7 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@/i18n';
+import { t, systemText } from '@/i18n';
 
 import { computed, ref, watch } from 'vue';
 import { NButton, NIcon, NInput, NInputGroup, NPopover, NText } from 'naive-ui';

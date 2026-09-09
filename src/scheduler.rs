@@ -15,7 +15,7 @@ impl TaskHandler for Heartbeat {
         "系统心跳检查"
     }
     async fn execute(&self, c: &Claim) -> Result<Value> {
-        Ok(json!({"message":"调度服务正常","run_id":c.run_id}))
+        Ok(json!({"message_key":"job.heartbeat.ok","run_id":c.run_id}))
     }
 }
 struct DictionaryStatistics(flare_dictionary::infrastructure::Postgres);

@@ -150,25 +150,3 @@ pub async fn access(State(s): State<AppState>, mut req: Request, next: Next) -> 
         .insert("x-request-id", request_id.parse().unwrap());
     response
 }
-pub async fn normalize_error(req: Request, next: Next) -> Response {
-    let response = next.run(req).await;
-    if (response.status().is_client_error() || response.status().is_server_error())
-        && !response
-            .headers()
-            .get("content-type")
-            .is_some_and(|h| h.to_str().unwrap_or("").contains("application/json"))
-    {
-        let status = response.status();
-        let headers = response.headers().clone();
-        let mut out = ApiError(
-            status,
-            status.canonical_reason().unwrap_or("Request failed").into(),
-        )
-        .into_response();
-        if let Some(v) = headers.get("x-request-id") {
-            out.headers_mut().insert("x-request-id", v.clone());
-        }
-        return out;
-    }
-    response
-}

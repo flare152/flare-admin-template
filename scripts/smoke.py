@@ -16,19 +16,21 @@ env={**os.environ,"DATABASE_URL":f"postgresql://{credential}@{host}:{pgport}/{db
 proc=None
 second=None
 checks=0
-def call(method,path,body=None,token=None,status=200,headers=None):
+def call(method,path,body=None,token=None,status=200,headers=None,envelope=False):
     global checks
     h={"Content-Type":"application/json",**(headers or {})}
     if token:h["Authorization"]="Bearer "+token
     req=urllib.request.Request(f"http://127.0.0.1:{port}"+path,data=json.dumps(body).encode() if body is not None else None,headers=h,method=method)
     try:
-        with urllib.request.urlopen(req,timeout=10) as r:code=r.status;raw=r.read()
-    except urllib.error.HTTPError as e:code=e.code;raw=e.read()
+        with urllib.request.urlopen(req,timeout=10) as r:code=r.status;raw=r.read();response_headers=r.headers
+    except urllib.error.HTTPError as e:code=e.code;raw=e.read();response_headers=e.headers
+    assert response_headers.get("Content-Language") == ("en-US" if h.get("Accept-Language","").startswith("en") else "zh-CN")
+    assert "accept-language" in response_headers.get("Vary","").lower()
     assert code==status,(method,path,code,raw.decode())
     checks+=1
     data=json.loads(raw) if raw else {}
     if code==200 and "code" in data:assert data["code"]==200,data
-    return data.get("data",data)
+    return data if envelope else data.get("data",data)
 def login(name,tenant=None):
     return call("POST","/api/v1/admin/rbac/auth/login",{"username":name,"password":password},headers={"Host":"b.example.test"} if tenant=="tenant_b" else None)["access_token"]
 base="/api/v1/admin"
@@ -47,7 +49,7 @@ try:
     assert "admin:dictionaries" in nav["permission_codes"]
     call("GET",base+"/system/dictionaries",status=401)
     assert call("GET",base+"/system/dictionaries?page=1&page_size=20&keyword=&uncategorized=false",token=admin)["total"]==1
-    dictionary={"code":"order_status","name":"订单状态","description":"smoke","is_active":True,"items":[{"label":"待处理","value":"pending","sort_order":0,"is_active":True}]}
+    dictionary={"code":"order_status","name":"订单状态","name_i18n":{"en-US":"Order status"},"description":"smoke","is_active":True,"items":[{"label":"待处理","label_i18n":{"en-US":"Pending"},"value":"pending","sort_order":0,"is_active":True}]}
     d=call("POST",base+"/system/dictionaries",dictionary,admin)
     call("POST",base+"/system/dictionaries",dictionary,admin,status=409)
     got=call("GET",base+"/system/dictionaries/by-code/order_status",token=admin)
@@ -87,7 +89,16 @@ try:
     call("GET",option_path,status=401)
     call("GET",option_path,token=other,status=404)
     call("GET",option_path,token=platform,status=400)
-    assert call("GET",option_path,token=without_grants)==[{"label":"待处理","value":"pending"}]
+    assert call("GET",option_path,token=without_grants)==[{"label":"待处理","label_i18n":{"en-US":"Pending"},"value":"pending"}]
+    assert call("GET",option_path,token=without_grants,headers={"Accept-Language":"en-GB"})[0]["label"]=="Pending"
+    assert call("GET",option_path,token=without_grants,headers={"Accept-Language":"fr"})[0]["label"]=="待处理"
+    assert got["name_i18n"]["en-US"]=="Order status"
+    invalid_translation={**dictionary,"name_i18n":{"en-US":""}}
+    failure=call("POST",base+"/system/dictionaries",invalid_translation,admin,status=400,headers={"Accept-Language":"en-US"},envelope=True)
+    assert failure["error"]["message_key"]=="error.localization.invalid"
+    assert failure["message"].startswith("Invalid translations")
+    denied=call("GET",option_path,status=401,headers={"Accept-Language":"en-US"},envelope=True)
+    assert denied["message"].isascii() and denied["error"]["message_key"].startswith("error.")
     call("PUT",base+"/system/dictionaries/"+d["id"],{**dictionary,"is_active":False},admin)
     call("GET",option_path,token=without_grants,status=404)
     dictionary["category_id"]=None
@@ -137,7 +148,11 @@ try:
     assert call("GET",base+"/auth/options")["settings"]["captcha_enabled"]
     call("POST",base+"/rbac/auth/login",{"username":"admin","password":password},status=400)
     b=call("GET",settings_path,token=other)["snapshot"]
-    b=call("PUT",settings_path,{"overrides":{"captcha_enabled":False,"site_name":"Tenant B"},"revision":b["revision"]},other)["snapshot"]
+    b=call("PUT",settings_path,{"overrides":{"captcha_enabled":False,"site_name":"Tenant B","login_title_i18n":{"en-US":"Tenant B login"}},"revision":b["revision"]},other)["snapshot"]
+    assert b['effective']['login_title_i18n']['en-US']=='Tenant B login'
+    assert call('GET',base+'/auth/options',headers={'Host':'b.example.test','Accept-Language':'en-US'})['settings']['login_title_i18n']['en-US']=='Tenant B login'
+    assert call('GET',settings_path,token=admin)['snapshot']['effective']['login_title_i18n'].get('en-US')!='Tenant B login'
+
     assert not call("GET",base+"/auth/options",headers={"Host":"b.example.test"})["settings"]["captcha_enabled"]
     login("admin","tenant_b")
     challenge=call("POST",base+"/auth/captcha",{})

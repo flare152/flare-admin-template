@@ -29,6 +29,7 @@ pub struct DictionaryFilter {
 #[derive(serde::Serialize)]
 pub struct DictionaryOption {
     pub label: String,
+    pub label_i18n: flare_kernel::localization::Translations,
     pub value: String,
 }
 #[async_trait]

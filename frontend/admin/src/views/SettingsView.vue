@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { t } from '@/i18n';
+import { localizedText, t, type Translations } from '@/i18n';
 
+import TranslationFields from '@/components/TranslationFields.vue';
 import { ref, computed, onMounted } from 'vue';
 import {
   NCard,
@@ -19,6 +20,9 @@ import { http, unwrap, type ApiResponse } from '@/api/http';
 import { listTenants } from '@/modules/iam/api/tenants';
 import { useAuthStore } from '@/stores/auth';
 type Values = {
+  site_name_i18n?: Translations | null;
+  login_title_i18n?: Translations | null;
+  login_description_i18n?: Translations | null;
   site_name: string | null;
   login_title: string | null;
   login_description: string | null;
@@ -52,9 +56,14 @@ const scopes = computed(() => [{ label: t('系统默认配置'), value: '' }, ..
 const fields = computed(
   () =>
     [
-      { key: 'site_name', label: t('应用名称'), max: 64 },
-      { key: 'login_title', label: t('登录标题'), max: 64 },
-      { key: 'login_description', label: t('登录说明'), max: 160 },
+      { key: 'site_name', translation: 'site_name_i18n', label: t('应用名称'), max: 64 },
+      { key: 'login_title', translation: 'login_title_i18n', label: t('登录标题'), max: 64 },
+      {
+        key: 'login_description',
+        translation: 'login_description_i18n',
+        label: t('登录说明'),
+        max: 160,
+      },
     ] as const,
 );
 const params = () => (selected.value ? { tenant_id: selected.value } : {});
@@ -176,18 +185,32 @@ onMounted(async () => {
                 v-model:value="values[field.key]"
                 :maxlength="field.max"
                 :placeholder="field.label"
-              /><span v-else class="inherited">{{ data.snapshot.inherited[field.key] }}</span>
-            </div></n-form-item
-          >
+              /><span v-else class="inherited">{{
+                localizedText(
+                  String(data.snapshot.inherited[field.key] ?? ''),
+                  data.snapshot.inherited[field.translation],
+                )
+              }}</span>
+              <n-checkbox
+                :checked="values[field.translation] == null"
+                @update:checked="values[field.translation] = $event ? null : {}"
+                >{{ t('i18n.inheritTranslations') }}</n-checkbox
+              >
+              <TranslationFields
+                v-if="values[field.translation] != null"
+                v-model:value="values[field.translation]"
+                :max-length="field.max"
+                :disabled="saving || !auth.hasButton('admin:settings:update')"
+              /></div
+          ></n-form-item>
           <n-form-item :label="t('登录验证码')"
             ><n-select
               :options="
                 [
                   {
-                    label:
-                      t('继承默认值（') +
-                      (data.snapshot.inherited.captcha_enabled ? t('开启') : t('关闭')) +
-                      '）',
+                    label: t('i18n.inheritedValue', {
+                      value: data.snapshot.inherited.captcha_enabled ? t('开启') : t('关闭'),
+                    }),
                     value: 'inherit',
                   },
                   { label: t('开启图形验证码'), value: 'on' },

@@ -6,6 +6,7 @@ use crate::{
 use axum::{
     Json,
     extract::{Extension, Path, Query, State},
+    http::HeaderMap,
 };
 use flare_dictionary::{
     application::{
@@ -128,10 +129,16 @@ pub async fn options(
     State(s): State<AppState>,
     Extension(a): Extension<Actor>,
     Path(code): Path<String>,
+    headers: HeaderMap,
 ) -> ApiResult {
-    ok(serde_json::json!(
-        QueryHandler(repo(&s))
-            .options(&TenantId::new(a.tenant()?)?, &code)
-            .await?
-    ))
+    let locale = crate::localization::request_locale(&headers);
+    let mut options = QueryHandler(repo(&s))
+        .options(&TenantId::new(a.tenant()?)?, &code)
+        .await?;
+    for option in &mut options {
+        option.label =
+            flare_kernel::localization::translated(&option.label_i18n, locale, &option.label)
+                .to_owned();
+    }
+    ok(serde_json::json!(options))
 }

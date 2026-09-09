@@ -1,8 +1,11 @@
+use flare_kernel::localization::{Translations, validate_translations};
 use flare_kernel::{Error, required};
 use serde::Deserialize;
 #[derive(Deserialize)]
 pub struct Item {
     pub label: String,
+    #[serde(default)]
+    pub label_i18n: Translations,
     pub value: String,
     #[serde(default)]
     pub sort_order: i32,
@@ -19,6 +22,8 @@ pub struct Input {
     pub code: String,
     pub name: String,
     #[serde(default)]
+    pub name_i18n: Translations,
+    #[serde(default)]
     pub description: String,
     #[serde(default = "yes")]
     pub is_active: bool,
@@ -31,6 +36,7 @@ fn validate(b: &Input) -> Result<(), Error> {
     }
     required(&b.code, "字典编码", 64)?;
     required(&b.name, "字典名称", 128)?;
+    validate_translations(&b.name_i18n, 128)?;
     if !b
         .code
         .bytes()
@@ -44,6 +50,7 @@ fn validate(b: &Input) -> Result<(), Error> {
     let mut values = std::collections::HashSet::new();
     for i in &b.items {
         required(&i.label, "字典标签", 128)?;
+        validate_translations(&i.label_i18n, 128)?;
         required(&i.value, "字典值", 128)?;
         if !values.insert(i.value.trim()) {
             return Err(Error::bad("字典值不能重复"));
@@ -72,17 +79,20 @@ mod tests {
             category_id: None,
             code: "state".into(),
             name: "状态".into(),
+            name_i18n: Default::default(),
             description: String::new(),
             is_active: true,
             items: vec![
                 Item {
                     label: "a".into(),
+                    label_i18n: Default::default(),
                     value: "x".into(),
                     sort_order: 0,
                     is_active: true,
                 },
                 Item {
                     label: "b".into(),
+                    label_i18n: Default::default(),
                     value: " x ".into(),
                     sort_order: 1,
                     is_active: true,
@@ -99,6 +109,8 @@ pub struct CategoryInput {
     pub code: String,
     pub name: String,
     #[serde(default)]
+    pub name_i18n: Translations,
+    #[serde(default)]
     pub sort_order: i32,
 }
 pub struct Category(CategoryInput);
@@ -106,6 +118,7 @@ impl Category {
     pub fn create(input: CategoryInput) -> Result<Self, Error> {
         required(&input.code, "分类编码", 64)?;
         required(&input.name, "分类名称", 128)?;
+        validate_translations(&input.name_i18n, 128)?;
         if !input
             .code
             .bytes()

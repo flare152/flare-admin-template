@@ -1,3 +1,4 @@
+import { permissionLabel } from '@/i18n';
 import type { TransferOption } from 'naive-ui';
 import type { PermissionDetail } from '../api/types';
 
@@ -25,7 +26,7 @@ function visitPermissions(
     const parent = p.parent_code?.trim() || inferredParent || '' || null;
     const next: FlatPerm = {
       code: p.code,
-      name: p.name,
+      name: permissionLabel(p.code, p.name),
       parent_code: parent,
       sort_order: p.sort_order ?? 0,
     };

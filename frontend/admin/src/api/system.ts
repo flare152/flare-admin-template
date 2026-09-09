@@ -8,11 +8,13 @@ export interface Page<T> {
 }
 export interface DictionaryItem {
   label: string;
+  label_i18n?: Record<string, string>;
   value: string;
   sort_order: number;
   is_active: boolean;
 }
 export interface DictionaryCategory {
+  name_i18n?: Record<string, string>;
   id: string;
   code: string;
   name: string;
@@ -20,6 +22,7 @@ export interface DictionaryCategory {
   dictionary_count: number;
 }
 export interface Dictionary {
+  name_i18n?: Record<string, string>;
   category_id: string | null;
   id: string;
   code: string;

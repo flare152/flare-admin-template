@@ -17,6 +17,7 @@ fn spec() -> ModuleSpec {
         name: "test-asset".into(),
         resource: "test-assets".into(),
         title: "资产管理".into(),
+        title_i18n: BTreeMap::new(),
         fields: Vec::new(),
     }
 }
@@ -84,6 +85,7 @@ fn rejects_injection_and_reserved_fields() {
         s.fields.push(Field {
             name: name.into(),
             label: "字段".into(),
+            label_i18n: BTreeMap::new(),
             kind: FieldType::String,
             max_length: None,
         });
@@ -102,6 +104,7 @@ fn rejects_duplicate_fields_and_invalid_lengths() {
     let field = Field {
         name: "notes".into(),
         label: "说明".into(),
+        label_i18n: BTreeMap::new(),
         kind: FieldType::String,
         max_length: Some(20),
     };
@@ -146,6 +149,7 @@ fn preserves_types_and_optimistic_tenant_checks() {
         s.fields.push(Field {
             name: name.into(),
             label: name.into(),
+            label_i18n: BTreeMap::new(),
             kind,
             max_length: None,
         });
@@ -214,4 +218,17 @@ fn symlink_output_is_rejected() {
         .unwrap();
     assert!(CommandHandler(workspace).generate(plan).is_err());
     assert!(!outside.0.join("flare-test-asset").exists());
+}
+
+#[test]
+fn generates_localized_module_labels_and_menu_metadata() {
+    let mut s = spec();
+    s.title_i18n.insert("en-US".into(), "Test assets".into());
+    let plan = QueryHandler(memory()).preview(&s, false).unwrap();
+    assert!(
+        plan.files()["frontend/admin/src/i18n/modules/test-asset.json"].contains("Test assets")
+    );
+    assert!(plan.files()["frontend/admin/src/views/TestAssetView.vue"].contains("localizedText"));
+    s.title_i18n.insert("bad/tag".into(), "Invalid".into());
+    assert!(s.validate().is_err());
 }

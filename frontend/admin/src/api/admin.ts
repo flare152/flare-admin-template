@@ -7,6 +7,7 @@ export interface AuthToken {
 export interface AdminMe {
   app_mode: 'single' | 'multi';
   site_name: string;
+  site_name_i18n?: Record<string, string>;
   id: string;
   username: string;
   name: string;
@@ -54,8 +55,11 @@ export interface LoginOptions {
   mode: 'single' | 'multi';
   settings: {
     site_name: string;
+    site_name_i18n?: Record<string, string>;
     login_title: string;
+    login_title_i18n?: Record<string, string>;
     login_description: string;
+    login_description_i18n?: Record<string, string>;
     captcha_enabled: boolean;
   };
 }

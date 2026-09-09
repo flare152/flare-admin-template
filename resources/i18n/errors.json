@@ -1,0 +1,524 @@
+[
+  {
+    "key": "error.auth.expired",
+    "source": "登录已失效，请重新登录",
+    "zh-CN": "登录已失效，请重新登录",
+    "en-US": "Your session has expired. Please sign in again."
+  },
+  {
+    "key": "error.auth.failed",
+    "source": "unauthorized",
+    "zh-CN": "账号或密码错误",
+    "en-US": "Incorrect account or password."
+  },
+  {
+    "key": "error.auth.forbidden",
+    "source": "没有访问权限",
+    "zh-CN": "没有访问权限",
+    "en-US": "You do not have permission to access this resource."
+  },
+  {
+    "key": "error.auth.tenant",
+    "source": "请使用租户账号管理租户业务数据",
+    "zh-CN": "请使用租户账号管理租户业务数据",
+    "en-US": "Use a tenant account to manage tenant data."
+  },
+  {
+    "key": "error.auth.policy",
+    "source": "权限策略暂不可用",
+    "zh-CN": "权限策略暂不可用",
+    "en-US": "Permission policies are temporarily unavailable."
+  },
+  {
+    "key": "error.request.rate",
+    "source": "请求过于频繁，请稍后重试",
+    "zh-CN": "请求过于频繁，请稍后重试",
+    "en-US": "Too many requests. Please try again later."
+  },
+  {
+    "key": "error.record.missing",
+    "source": "记录不存在或不属于当前租户",
+    "zh-CN": "记录不存在或不属于当前租户",
+    "en-US": "The record does not exist or belongs to another tenant."
+  },
+  {
+    "key": "error.record.duplicate",
+    "source": "编码或名称已存在",
+    "zh-CN": "编码或名称已存在",
+    "en-US": "The code or name already exists."
+  },
+  {
+    "key": "error.record.referenced",
+    "source": "记录仍被引用或关联记录不存在",
+    "zh-CN": "记录仍被引用或关联记录不存在",
+    "en-US": "The record is referenced, or a related record does not exist."
+  },
+  {
+    "key": "error.record.conflict",
+    "source": "记录已变更，请重新加载后编辑",
+    "zh-CN": "记录已变更，请重新加载后编辑",
+    "en-US": "This record has changed. Reload it before editing."
+  },
+  {
+    "key": "error.record.revision",
+    "source": "记录版本无效",
+    "zh-CN": "记录版本无效",
+    "en-US": "Invalid record version."
+  },
+  {
+    "key": "error.service.unavailable",
+    "source": "服务暂不可用",
+    "zh-CN": "服务暂不可用",
+    "en-US": "The service is temporarily unavailable."
+  },
+  {
+    "key": "error.tenant.id",
+    "source": "租户 ID 无效",
+    "zh-CN": "租户 ID 无效",
+    "en-US": "Invalid tenant ID."
+  },
+  {
+    "key": "error.code.invalid",
+    "source": "编码仅支持字母、数字、下划线和短横线",
+    "zh-CN": "编码仅支持字母、数字、下划线和短横线",
+    "en-US": "Codes may contain only letters, digits, underscores and hyphens."
+  },
+  {
+    "key": "error.dictionary.limit",
+    "source": "字典最多 200 项，说明最多 1000 字",
+    "zh-CN": "字典最多 200 项，说明最多 1000 字",
+    "en-US": "A dictionary supports up to 200 options and a 1000-character description."
+  },
+  {
+    "key": "error.dictionary.duplicate",
+    "source": "字典值不能重复",
+    "zh-CN": "字典值不能重复",
+    "en-US": "Dictionary values must be unique."
+  },
+  {
+    "key": "error.dictionary.filter",
+    "source": "不能同时筛选分类与未分类",
+    "zh-CN": "不能同时筛选分类与未分类",
+    "en-US": "Select either a category or uncategorized, not both."
+  },
+  {
+    "key": "error.category.code",
+    "source": "分类编码仅支持字母、数字、下划线和短横线",
+    "zh-CN": "分类编码仅支持字母、数字、下划线和短横线",
+    "en-US": "Category codes may contain only letters, digits, underscores and hyphens."
+  },
+  {
+    "key": "error.category.referenced",
+    "source": "分类仍有字典，请先移动字典后再删除",
+    "zh-CN": "分类仍有字典，请先移动字典后再删除",
+    "en-US": "Move this category's dictionaries before deleting it."
+  },
+  {
+    "key": "error.localization.invalid",
+    "source": "多语言配置无效：最多 20 种语言，语言代码和文本长度须合法",
+    "zh-CN": "多语言配置无效：最多 20 种语言，语言代码和文本长度须合法",
+    "en-US": "Invalid translations. Use valid language tags and nonempty bounded text, with at most 20 languages."
+  },
+  {
+    "key": "error.asset.location",
+    "source": "存放位置不能超过 128 个字符",
+    "zh-CN": "存放位置不能超过 128 个字符",
+    "en-US": "Location must be 128 characters or fewer."
+  },
+  {
+    "key": "error.asset.custodian",
+    "source": "保管人不能超过 64 个字符",
+    "zh-CN": "保管人不能超过 64 个字符",
+    "en-US": "Custodian must be 64 characters or fewer."
+  },
+  {
+    "key": "error.asset.notes",
+    "source": "备注不能超过 500 个字符",
+    "zh-CN": "备注不能超过 500 个字符",
+    "en-US": "Notes must be 500 characters or fewer."
+  },
+  {
+    "key": "error.asset.quantity",
+    "source": "资产数量不能为负数",
+    "zh-CN": "资产数量不能为负数",
+    "en-US": "Asset quantity cannot be negative."
+  },
+  {
+    "key": "error.captcha.expired",
+    "source": "验证码已过期或已使用，请刷新",
+    "zh-CN": "验证码已过期或已使用，请刷新",
+    "en-US": "The CAPTCHA has expired or was already used. Refresh it."
+  },
+  {
+    "key": "error.captcha.invalid",
+    "source": "验证码不正确，请重新输入",
+    "zh-CN": "验证码不正确，请重新输入",
+    "en-US": "Incorrect CAPTCHA. Please try again."
+  },
+  {
+    "key": "error.captcha.disabled",
+    "source": "当前未开启验证码",
+    "zh-CN": "当前未开启验证码",
+    "en-US": "CAPTCHA is not enabled."
+  },
+  {
+    "key": "error.password.length",
+    "source": "密码长度须为 12–256 字节",
+    "zh-CN": "密码长度须为 12–256 字节",
+    "en-US": "The password must be 12–256 bytes long."
+  },
+  {
+    "key": "error.file.name",
+    "source": "文件名不能包含路径或控制字符",
+    "zh-CN": "文件名不能包含路径或控制字符",
+    "en-US": "File names cannot contain paths or control characters."
+  },
+  {
+    "key": "error.file.size",
+    "source": "文件须为 1 字节至 10 MB",
+    "zh-CN": "文件须为 1 字节至 10 MB",
+    "en-US": "The file must be between 1 byte and 10 MB."
+  },
+  {
+    "key": "error.file.read",
+    "source": "无法读取上传文件",
+    "zh-CN": "无法读取上传文件",
+    "en-US": "Could not read the uploaded file."
+  },
+  {
+    "key": "error.file.required",
+    "source": "请选择文件",
+    "zh-CN": "请选择文件",
+    "en-US": "Choose a file."
+  },
+  {
+    "key": "error.file.field",
+    "source": "使用 file 字段上传单个文件",
+    "zh-CN": "使用 file 字段上传单个文件",
+    "en-US": "Upload one file using the file field."
+  },
+  {
+    "key": "error.file.filename",
+    "source": "缺少文件名",
+    "zh-CN": "缺少文件名",
+    "en-US": "A file name is required."
+  },
+  {
+    "key": "error.file.large",
+    "source": "文件不能超过 10 MB",
+    "zh-CN": "文件不能超过 10 MB",
+    "en-US": "The file must not exceed 10 MB."
+  },
+  {
+    "key": "error.file.format",
+    "source": "上传格式无效",
+    "zh-CN": "上传格式无效",
+    "en-US": "Invalid upload format."
+  },
+  {
+    "key": "error.file.single",
+    "source": "每次只能上传一个文件",
+    "zh-CN": "每次只能上传一个文件",
+    "en-US": "Upload one file at a time."
+  },
+  {
+    "key": "error.file.invalid_name",
+    "source": "文件名无效",
+    "zh-CN": "文件名无效",
+    "en-US": "Invalid file name."
+  },
+  {
+    "key": "error.job.handler",
+    "source": "请选择已注册的任务处理器",
+    "zh-CN": "请选择已注册的任务处理器",
+    "en-US": "Select a registered task handler."
+  },
+  {
+    "key": "error.job.cron",
+    "source": "Cron 使用 6 或 7 段格式：秒 分 时 日 月 星期 [年]，时区 UTC",
+    "zh-CN": "Cron 使用 6 或 7 段格式：秒 分 时 日 月 星期 [年]，时区 UTC",
+    "en-US": "Use a 6 or 7 field UTC Cron expression: second minute hour day month weekday [year]."
+  },
+  {
+    "key": "error.job.future",
+    "source": "Cron 没有未来执行时间",
+    "zh-CN": "Cron 没有未来执行时间",
+    "en-US": "The Cron schedule has no future run time."
+  },
+  {
+    "key": "error.job.params",
+    "source": "任务参数必须是 8KB 以内的 JSON 对象",
+    "zh-CN": "任务参数必须是 8KB 以内的 JSON 对象",
+    "en-US": "Task parameters must be a JSON object of at most 8 KB."
+  },
+  {
+    "key": "error.job.busy",
+    "source": "任务已排队或正在运行，请稍后重试",
+    "zh-CN": "任务已排队或正在运行，请稍后重试",
+    "en-US": "The task is queued or running. Please try again later."
+  },
+  {
+    "key": "error.job.duplicate",
+    "source": "处理器重复注册",
+    "zh-CN": "处理器重复注册",
+    "en-US": "The handler is already registered."
+  },
+  {
+    "key": "error.audit.result",
+    "source": "操作结果无效",
+    "zh-CN": "操作结果无效",
+    "en-US": "Invalid operation result."
+  },
+  {
+    "key": "error.audit.complete",
+    "source": "操作已完成或不存在",
+    "zh-CN": "操作已完成或不存在",
+    "en-US": "The operation is complete or does not exist."
+  },
+  {
+    "key": "error.settings.revision",
+    "source": "配置版本无效",
+    "zh-CN": "配置版本无效",
+    "en-US": "Invalid settings revision."
+  },
+  {
+    "key": "error.settings.conflict",
+    "source": "配置已变更，请刷新后重试",
+    "zh-CN": "配置已变更，请刷新后重试",
+    "en-US": "Settings have changed. Refresh and try again."
+  },
+  {
+    "key": "error.domain.lowercase",
+    "source": "域名请使用小写，不含协议、端口或路径",
+    "zh-CN": "域名请使用小写，不含协议、端口或路径",
+    "en-US": "Use a lowercase domain without a protocol, port or path."
+  },
+  {
+    "key": "error.domain.invalid",
+    "source": "域名无效，请使用 ASCII 域名",
+    "zh-CN": "域名无效，请使用 ASCII 域名",
+    "en-US": "Invalid domain. Use an ASCII domain name."
+  },
+  {
+    "key": "error.domain.limit",
+    "source": "域名绑定最多 1000 项",
+    "zh-CN": "域名绑定最多 1000 项",
+    "en-US": "At most 1000 domain bindings are allowed."
+  },
+  {
+    "key": "error.domain.duplicate",
+    "source": "域名重复或与应用主入口冲突",
+    "zh-CN": "域名重复或与应用主入口冲突",
+    "en-US": "The domain is duplicated or conflicts with the main entry point."
+  },
+  {
+    "key": "error.domain.required",
+    "source": "缺少访问域名",
+    "zh-CN": "缺少访问域名",
+    "en-US": "A request host is required."
+  },
+  {
+    "key": "error.domain.host",
+    "source": "访问域名无效",
+    "zh-CN": "访问域名无效",
+    "en-US": "Invalid request host."
+  },
+  {
+    "key": "error.profile.serialize",
+    "source": "资料序列化失败",
+    "zh-CN": "资料序列化失败",
+    "en-US": "Could not process profile data."
+  },
+  {
+    "key": "error.iam.api_resource_method_path_pattern_required",
+    "source": "api resource method/path_pattern required",
+    "zh-CN": "接口方法和路径不能为空",
+    "en-US": "Api resource method/path_pattern required."
+  },
+  {
+    "key": "error.iam.attrs_must_be_a_json_object",
+    "source": "attrs must be a JSON object",
+    "zh-CN": "attrs 必须为 JSON 对象",
+    "en-US": "Attrs must be a JSON object."
+  },
+  {
+    "key": "error.iam.employee_id_required",
+    "source": "employee id required",
+    "zh-CN": "用户 ID 不能为空",
+    "en-US": "Employee id required."
+  },
+  {
+    "key": "error.iam.employee_not_found",
+    "source": "employee not found",
+    "zh-CN": "用户不存在",
+    "en-US": "Employee not found."
+  },
+  {
+    "key": "error.iam.id_and_tenant_id_required",
+    "source": "id and tenant_id required",
+    "zh-CN": "ID 和租户 ID 不能为空",
+    "en-US": "Id and tenant_id required."
+  },
+  {
+    "key": "error.iam.initial_admin_username_already_exists_in_this_tenant",
+    "source": "initial_admin username already exists in this tenant",
+    "zh-CN": "该租户的初始管理员账号已存在",
+    "en-US": "Initial_admin username already exists in this tenant."
+  },
+  {
+    "key": "error.iam.initial_admin_username_and_password_required",
+    "source": "initial_admin username and password required",
+    "zh-CN": "初始管理员账号和密码不能为空",
+    "en-US": "Initial_admin username and password required."
+  },
+  {
+    "key": "error.iam.initial_admin_attrs_must_be_a_json_object",
+    "source": "initial_admin.attrs must be a JSON object",
+    "zh-CN": "管理员 attrs 必须为 JSON 对象",
+    "en-US": "Initial_admin.attrs must be a JSON object."
+  },
+  {
+    "key": "error.iam.method_required",
+    "source": "method required",
+    "zh-CN": "请求方法不能为空",
+    "en-US": "Method required."
+  },
+  {
+    "key": "error.iam.obj_act_required",
+    "source": "obj/act required",
+    "zh-CN": "对象和操作不能为空",
+    "en-US": "Obj/act required."
+  },
+  {
+    "key": "error.iam.one_or_more_permission_codes_are_not_assigned_to_this_tenant",
+    "source": "one or more permission codes are not assigned to this tenant",
+    "zh-CN": "部分权限不在当前租户权限池内",
+    "en-US": "One or more permission codes are not assigned to this tenant."
+  },
+  {
+    "key": "error.iam.one_or_more_permission_codes_do_not_exist",
+    "source": "one or more permission codes do not exist",
+    "zh-CN": "部分权限编码不存在",
+    "en-US": "One or more permission codes do not exist."
+  },
+  {
+    "key": "error.iam.path_pattern_required",
+    "source": "path_pattern required",
+    "zh-CN": "路径不能为空",
+    "en-US": "Path_pattern required."
+  },
+  {
+    "key": "error.iam.permission_code_is_reserved_for_platform_operators_and_cannot_be_assigned_to_tenant_roles",
+    "source": "permission code is reserved for platform operators and cannot be assigned to tenant roles",
+    "zh-CN": "平台权限不能分配给租户角色",
+    "en-US": "Permission code is reserved for platform operators and cannot be assigned to tenant roles."
+  },
+  {
+    "key": "error.iam.permission_code_required",
+    "source": "permission code required",
+    "zh-CN": "权限编码不能为空",
+    "en-US": "Permission code required."
+  },
+  {
+    "key": "error.iam.permission_code_name_required",
+    "source": "permission code/name required",
+    "zh-CN": "权限编码和名称不能为空",
+    "en-US": "Permission code/name required."
+  },
+  {
+    "key": "error.iam.permission_denied",
+    "source": "permission denied",
+    "zh-CN": "没有访问权限",
+    "en-US": "Permission denied."
+  },
+  {
+    "key": "error.iam.permission_name_required",
+    "source": "permission name required",
+    "zh-CN": "权限名称不能为空",
+    "en-US": "Permission name required."
+  },
+  {
+    "key": "error.iam.permission_id_must_be_a_decimal_id_string",
+    "source": "permission_id must be a decimal id string",
+    "zh-CN": "权限 ID 必须为数字字符串",
+    "en-US": "Permission_id must be a decimal id string."
+  },
+  {
+    "key": "error.iam.role_code_name_required",
+    "source": "role code/name required",
+    "zh-CN": "角色编码和名称不能为空",
+    "en-US": "Role code/name required."
+  },
+  {
+    "key": "error.iam.role_does_not_belong_to_tenant",
+    "source": "role does not belong to tenant",
+    "zh-CN": "角色不属于当前租户",
+    "en-US": "Role does not belong to tenant."
+  },
+  {
+    "key": "error.iam.role_not_found",
+    "source": "role not found",
+    "zh-CN": "角色不存在",
+    "en-US": "Role not found."
+  },
+  {
+    "key": "error.iam.role_not_found_in_tenant_or_tenant_mismatch",
+    "source": "role not found in tenant or tenant mismatch",
+    "zh-CN": "当前租户中没有该角色",
+    "en-US": "Role not found in tenant or tenant mismatch."
+  },
+  {
+    "key": "error.iam.settings_extra_must_be_a_json_object",
+    "source": "settings_extra must be a JSON object",
+    "zh-CN": "settings_extra 必须为 JSON 对象",
+    "en-US": "Settings_extra must be a JSON object."
+  },
+  {
+    "key": "error.iam.tenant_code_name_required",
+    "source": "tenant code/name required",
+    "zh-CN": "租户编码和名称不能为空",
+    "en-US": "Tenant code/name required."
+  },
+  {
+    "key": "error.iam.tenant_id_required",
+    "source": "tenant_id required",
+    "zh-CN": "租户 ID 不能为空",
+    "en-US": "Tenant_id required."
+  },
+  {
+    "key": "error.iam.tenant_id_code_name_required",
+    "source": "tenant_id/code/name required",
+    "zh-CN": "租户 ID、编码和名称不能为空",
+    "en-US": "Tenant_id/code/name required."
+  },
+  {
+    "key": "error.iam.unknown_or_inactive_tenant_code",
+    "source": "unknown or inactive tenant code",
+    "zh-CN": "租户不存在或已停用",
+    "en-US": "Unknown or inactive tenant code."
+  },
+  {
+    "key": "error.iam.user_sub_required",
+    "source": "user_sub required",
+    "zh-CN": "用户标识不能为空",
+    "en-US": "User_sub required."
+  },
+  {
+    "key": "error.iam.username_already_exists_in_this_tenant",
+    "source": "username already exists in this tenant",
+    "zh-CN": "该租户中用户名已存在",
+    "en-US": "Username already exists in this tenant."
+  },
+  {
+    "key": "error.iam.username_and_password_required",
+    "source": "username and password required",
+    "zh-CN": "用户名和密码不能为空",
+    "en-US": "Username and password required."
+  },
+  {
+    "key": "error.iam.x_tenant_id_required",
+    "source": "x-tenant-id required",
+    "zh-CN": "租户标识不能为空",
+    "en-US": "X-tenant-id required."
+  }
+]

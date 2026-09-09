@@ -2,6 +2,7 @@ pub mod auth;
 pub mod config;
 pub mod error;
 pub mod guard;
+pub mod localization;
 pub mod modules;
 pub mod scheduler;
 
@@ -63,7 +64,7 @@ pub fn router(state: AppState) -> Router {
             ),
         )
         .layer(axum::extract::DefaultBodyLimit::max(1024 * 1024))
-        .layer(middleware::from_fn(guard::normalize_error))
+        .layer(middleware::from_fn(localization::response_language))
         .with_state(state)
 }
 

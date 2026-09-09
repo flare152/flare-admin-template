@@ -79,6 +79,11 @@ export function t(key: string, params: Record<string, unknown> = {}): string {
 export function systemText(value: string): string {
   return Object.hasOwn(zh, value) ? t(value) : value;
 }
+const generatedMenus = import.meta.glob<{
+  code: string;
+  name: string;
+  translations: Record<string, string>;
+}>('./modules/*.json', { eager: true, import: 'default' });
 const menuMessages: Record<string, string> = {
   overview: '工作概览',
   'admin:overview': '工作概览',
@@ -102,6 +107,8 @@ export function menuLabel(node?: {
   label: string;
 }): string {
   if (!node) return '';
+  const generated = Object.values(generatedMenus).find((item) => item.code === node.key);
+  if (generated) return localizedText(generated.name, generated.translations);
   const customKey = `menu.${node.key}`;
   if (Object.hasOwn(zh, customKey)) return t(customKey);
   const key = menuMessages[node.route_name || node.key];
@@ -119,4 +126,20 @@ export function localizedDateTime(value: string | number | Date): string {
     second: '2-digit',
     hour12: false,
   }).format(date);
+}
+
+export type Translations = Record<string, string>;
+/** Explicit translations only; arbitrary source data is never a catalog lookup. */
+export function localizedText(fallback: string, translations?: Translations | null): string {
+  if (!translations) return fallback;
+  const current = locale.value.toLowerCase();
+  const key =
+    Object.keys(translations).find((key) => key.toLowerCase() === current) ??
+    Object.keys(translations).find((key) => key.toLowerCase() === current.split('-')[0]);
+  return (key && translations[key]) || fallback;
+}
+
+export function permissionLabel(code: string, fallback: string): string {
+  const key = `permission.${code}`;
+  return Object.hasOwn(zh, key) ? t(key) : fallback;
 }

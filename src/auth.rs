@@ -66,13 +66,9 @@ pub async fn me(State(s): State<AppState>, Extension(a): Extension<Actor>) -> Ap
     let mut profile = serde_json::to_value(queries(&s).profile(&a).await?)
         .map_err(|_| ApiError::bad("资料序列化失败"))?;
     profile["app_mode"] = json!(s.deployment.mode);
-    profile["site_name"] = json!(
-        settings(&s)
-            .get(a.tenant_id.as_deref())
-            .await?
-            .effective
-            .site_name
-    );
+    let effective = settings(&s).get(a.tenant_id.as_deref()).await?.effective;
+    profile["site_name"] = json!(effective.site_name);
+    profile["site_name_i18n"] = json!(effective.site_name_i18n);
     ok(profile)
 }
 pub async fn update_me(
