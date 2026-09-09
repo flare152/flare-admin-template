@@ -1,0 +1,16 @@
+[package]
+name = "iam-core"
+version = "0.1.0"
+edition = "2024"
+description = "IAM 基础：统一 HTTP 契约、JWT（签发/校验/续签）、主体上下文、Axum 常用抽取"
+license = "MIT"
+
+[dependencies]
+argon2 = "0.5"
+axum.workspace = true
+chrono = { version = "0.4", features = ["serde"] }
+jsonwebtoken = "9.2"
+serde.workspace = true
+thiserror.workspace = true
+
+uuid = { version = "1", features = ["v4"] }

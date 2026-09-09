@@ -1,0 +1,14 @@
+[package]
+name = "iam-rbac-core"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow.workspace = true
+async-trait.workspace = true
+casbin.workspace = true
+chrono = { version = "0.4", features = ["serde"] }
+iam-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

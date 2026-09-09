@@ -1,0 +1,38 @@
+pub mod dictionary;
+pub mod jobs;
+pub mod logs;
+use crate::AppState;
+use axum::{
+    Router,
+    routing::{get, post},
+};
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/api/v1/admin/system/overview", get(logs::overview))
+        .route(
+            "/api/v1/admin/system/dictionaries",
+            get(dictionary::list).post(dictionary::create),
+        )
+        .route(
+            "/api/v1/admin/system/dictionaries/{id}",
+            get(dictionary::detail)
+                .put(dictionary::update)
+                .delete(dictionary::delete),
+        )
+        .route(
+            "/api/v1/admin/system/dictionaries/by-code/{code}",
+            get(dictionary::by_code),
+        )
+        .route(
+            "/api/v1/admin/system/jobs",
+            get(jobs::list).post(jobs::create),
+        )
+        .route(
+            "/api/v1/admin/system/jobs/{id}",
+            axum::routing::put(jobs::update).delete(jobs::delete),
+        )
+        .route("/api/v1/admin/system/jobs/{id}/run", post(jobs::trigger))
+        .route("/api/v1/admin/system/jobs/{id}/runs", get(jobs::runs))
+        .route("/api/v1/admin/system/job-handlers", get(jobs::handlers))
+        .route("/api/v1/admin/system/operation-logs", get(logs::list))
+}
