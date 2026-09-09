@@ -109,7 +109,9 @@ function search() {
   page.value = 1;
   void load();
 }
+const previewShow = ref(false);
 function selectPreview(row: Dictionary) {
+  previewShow.value = true;
   preview.value = row;
   previewValue.value = null;
   previewVersion.value++;
@@ -243,9 +245,10 @@ const cols: DataTableColumns<Dictionary> = [
   {
     title: '操作',
     key: 'actions',
-    width: 140,
+    width: 190,
     render: (r) =>
       h(NSpace, {}, () => [
+        h(NButton, { text: true, type: 'primary', onClick: () => selectPreview(r) }, () => '预览'),
         h(NButton, { text: true, type: 'primary', onClick: () => edit(r) }, () =>
           auth.hasButton('admin:dictionaries:update') ? '编辑' : '查看',
         ),
@@ -258,12 +261,10 @@ const cols: DataTableColumns<Dictionary> = [
 onMounted(load);
 </script>
 <template>
-  <section class="page dictionary-page">
-    <header class="page-heading">
+  <section class="page dictionary-page management-page">
+    <header class="page-heading management-heading">
       <div>
-        <div class="page-kicker">系统管理 / 基础数据</div>
         <h1>数据字典</h1>
-        <p>集中维护业务选项，让每个表单使用一致的数据。</p>
       </div>
       <n-button v-if="auth.hasButton('admin:dictionaries:create')" type="primary" @click="edit()"
         ><template #icon><n-icon :component="AddOutline" /></template>新建字典</n-button
@@ -272,8 +273,8 @@ onMounted(load);
     <n-alert v-if="error" type="error" style="margin-bottom: 16px"
       >{{ error }} <n-button text @click="load">重新加载</n-button></n-alert
     >
-    <div class="dictionary-workspace">
-      <aside class="panel category-panel">
+    <div class="panel dictionary-workspace">
+      <aside class="category-panel">
         <div class="category-heading">
           <span><n-icon :component="FolderOpenOutline" /> 字典分类</span
           ><n-button
@@ -346,7 +347,7 @@ onMounted(load);
       </aside>
       <div class="dictionary-main">
         <ListPage
-          class="dictionary-table"
+          class="dictionary-table compact-list"
           :loading="loading"
           @search="search"
           @reset="
@@ -398,37 +399,30 @@ onMounted(load);
               @update:page="load"
           /></template>
         </ListPage>
-        <div class="panel dictionary-preview">
-          <div class="preview-copy">
-            <span class="preview-mark"><n-icon :component="BookOutline" /></span>
-            <div>
-              <h2>{{ preview ? preview.name + ' · 选择预览' : '字典选项，即用即选' }}</h2>
-              <p>
-                {{
-                  preview
-                    ? '预览当前启用的选项，选择不会修改字典数据。'
-                    : '点击列表中的字典名称，查看业务表单中的实际选择效果。'
-                }}
-              </p>
-            </div>
-          </div>
-          <div v-if="preview" class="preview-control">
-            <DictionarySelect
-              v-if="preview.is_active"
-              :key="previewVersion"
-              v-model:value="previewValue"
-              :dictionary-code="preview.code"
-              :aria-label="preview.name + '选择预览'"
-            /><n-tag v-else>字典已停用，业务选择器不可用</n-tag
-            ><small v-if="previewValue"
-              >已选值：<code>{{ previewValue }}</code></small
-            >
-          </div>
-          <span v-else class="preview-caption">启用选项 · 自动排序 · 支持搜索</span>
-        </div>
       </div>
     </div>
   </section>
+  <n-modal
+    v-model:show="previewShow"
+    preset="card"
+    :title="preview?.name + ' · 选项预览'"
+    style="width: min(440px, 94vw)"
+  >
+    <template v-if="preview">
+      <p class="preview-description">仅预览启用选项，不会修改字典。</p>
+      <DictionarySelect
+        v-if="preview.is_active"
+        :key="previewVersion"
+        v-model:value="previewValue"
+        :dictionary-code="preview.code"
+        :aria-label="preview.name + '选择预览'"
+      />
+      <n-alert v-else type="info">字典已停用，暂无可选项。</n-alert>
+      <p class="preview-description">
+        存储值：<code>{{ previewValue ?? '未选择' }}</code>
+      </p>
+    </template>
+  </n-modal>
   <n-drawer v-model:show="show" width="min(760px, 100vw)" :mask-closable="!saving">
     <n-drawer-content :title="editing ? '字典详情' : '新建字典'" closable>
       <n-form label-placement="top" :disabled="!canEdit || saving">
@@ -561,21 +555,15 @@ onMounted(load);
   </n-modal>
 </template>
 <style scoped>
-.page-kicker {
-  color: var(--console-muted);
-  font-size: 11px;
-  letter-spacing: 1px;
-  margin-bottom: 12px;
-}
 .dictionary-workspace {
   display: grid;
-  grid-template-columns: 224px minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 0;
+  align-items: stretch;
 }
 .category-panel {
   padding: 14px 12px;
-  min-height: 340px;
+  border-right: 1px solid var(--console-line);
 }
 .category-heading {
   display: flex;
@@ -682,53 +670,15 @@ onMounted(load);
 }
 .dictionary-table .table-pad {
   padding: 0 22px 16px;
-  min-height: 250px;
+  min-height: 0;
 }
-.dictionary-preview {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 20px;
-  padding: 24px;
+.preview-description {
+  color: #748298;
+  font-size: 13px;
+  margin: 0 0 16px;
 }
-.preview-copy {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-.preview-mark {
-  display: grid;
-  place-items: center;
-  color: var(--console-blue);
-  background: var(--console-soft);
-  width: 40px;
-  height: 44px;
-  border-radius: 10px 10px 10px 3px;
-  flex-shrink: 0;
-  font-size: 21px;
-}
-.preview-copy h2 {
-  font-size: 14px;
-  color: var(--console-ink);
-  margin: 0 0 6px;
-  font-weight: 600;
-}
-.preview-copy p,
-.preview-caption {
-  color: var(--console-muted);
-  font-size: 12px;
-  margin: 0;
-  line-height: 1.8;
-}
-.preview-control {
-  width: 280px;
-  max-width: 100%;
-}
-.preview-control small {
-  display: block;
-  margin-top: 8px;
-  color: var(--console-muted);
+.preview-description:last-child {
+  margin: 16px 0 0;
 }
 :deep(.dictionary-name) {
   display: flex;
@@ -774,8 +724,8 @@ onMounted(load);
 }
 @media (max-width: 1100px) {
   .dictionary-workspace {
-    grid-template-columns: 190px minmax(0, 1fr);
-    gap: 16px;
+    grid-template-columns: 180px minmax(0, 1fr);
+    gap: 0;
   }
 }
 @media (max-width: 800px) {
@@ -783,6 +733,8 @@ onMounted(load);
     grid-template-columns: minmax(0, 1fr);
   }
   .category-panel {
+    border-right: 0;
+    border-bottom: 1px solid var(--console-line);
     min-height: 0;
     padding: 12px 16px;
   }
@@ -801,19 +753,13 @@ onMounted(load);
   }
   .dictionary-table .table-pad {
     padding: 0 12px 12px;
-    min-height: 190px;
+    min-height: 0;
   }
   .dictionary-table-heading {
     padding: 14px 14px 0;
   }
   .dictionary-table .toolbar {
     padding: 14px;
-  }
-  .dictionary-preview {
-    padding: 18px;
-  }
-  .preview-caption {
-    display: none;
   }
 }
 
@@ -855,6 +801,22 @@ onMounted(load);
   }
   .dictionary-table-heading {
     padding: 0;
+  }
+}
+
+.dictionary-table :deep(.list-page__panel) {
+  border: 0;
+  border-radius: 0;
+}
+.dictionary-table :deep(.list-page__search-main) {
+  justify-content: flex-start;
+}
+.dictionary-table :deep(.list-page__search-grid) {
+  flex: 0 1 320px;
+}
+@media (max-width: 720px) {
+  .dictionary-table :deep(.list-page__search-grid) {
+    flex: auto;
   }
 }
 </style>

@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import { ref, h, onMounted, onUnmounted } from 'vue';
-import { NButton, NTag, NSpace, useMessage, useDialog, type DataTableColumns } from 'naive-ui';
+import {
+  NButton,
+  NTag,
+  NSpace,
+  NTooltip,
+  useMessage,
+  useDialog,
+  type DataTableColumns,
+} from 'naive-ui';
 import {
   systemGet,
   systemSave,
@@ -11,6 +19,7 @@ import {
   type Job,
   type JobRun,
 } from '@/api/system';
+import ListPage from '@/components/ListPage/ListPage.vue';
 import { useAuthStore } from '@/stores/auth';
 const auth = useAuthStore(),
   message = useMessage(),
@@ -47,7 +56,7 @@ async function load() {
     rows.value = p.items;
     total.value = p.total;
   } catch (e) {
-    error.value = String(e);
+    error.value = e instanceof Error ? e.message : '请求失败，请重试';
   } finally {
     busy.value = false;
   }
@@ -67,7 +76,7 @@ async function save() {
     message.success('任务已保存');
     await load();
   } catch (e) {
-    message.error(String(e));
+    message.error(e instanceof Error ? e.message : '请求失败，请重试');
   } finally {
     saving.value = false;
   }
@@ -78,7 +87,7 @@ async function execute(r: Job) {
     message.success('任务已加入执行队列');
     await load();
   } catch (e) {
-    message.error(String(e));
+    message.error(e instanceof Error ? e.message : '请求失败，请重试');
   }
 }
 async function history(id?: string) {
@@ -95,7 +104,7 @@ async function history(id?: string) {
     runs.value = p.items;
     runTotal.value = p.total;
   } catch (e) {
-    message.error(String(e));
+    message.error(e instanceof Error ? e.message : '请求失败，请重试');
   } finally {
     runLoading.value = false;
   }
@@ -111,7 +120,7 @@ function remove(r: Job) {
         await systemDelete('/jobs', r.id);
         await load();
       } catch (e) {
-        message.error(String(e));
+        message.error(e instanceof Error ? e.message : '请求失败，请重试');
         return false;
       }
     },
@@ -120,7 +129,20 @@ function remove(r: Job) {
 const cols: DataTableColumns<Job> = [
   { title: '任务名称', key: 'name', minWidth: 150 },
   {
-    title: '执行计划 · UTC',
+    title: () =>
+      h(
+        NTooltip,
+        { trigger: 'click' },
+        {
+          trigger: () =>
+            h(
+              'button',
+              { type: 'button', class: 'schedule-label', 'aria-label': '执行计划时区说明' },
+              '执行计划 · UTC ⓘ',
+            ),
+          default: () => '计划按 UTC 时区执行。北京时间为 UTC + 8；下次计划按浏览器本地时间显示。',
+        },
+      ),
     key: 'cron',
     minWidth: 160,
     render: (r) => h('span', { class: 'mono' }, r.cron),
@@ -171,7 +193,7 @@ onMounted(async () => {
   try {
     handlers.value = await systemGet('/job-handlers');
   } catch (e) {
-    message.error(String(e));
+    message.error(e instanceof Error ? e.message : '请求失败，请重试');
   }
   timer = setInterval(() => {
     if (runsShow.value) void history();
@@ -191,53 +213,74 @@ const runCols: DataTableColumns<JobRun> = [
 ];
 </script>
 <template>
-  <section class="page">
-    <header class="page-heading">
-      <div>
-        <h1>定时任务</h1>
-        <p>按计划执行工作，保留每一次运行结果。</p>
-      </div>
+  <section class="page management-page">
+    <header class="page-heading management-heading">
+      <h1>
+        定时任务 <span class="heading-count">{{ total }}</span>
+      </h1>
       <n-button v-if="auth.hasButton('admin:jobs:create')" type="primary" @click="edit()"
         >＋ 新建任务</n-button
       >
     </header>
-    <div class="section-note">
-      执行计划统一使用 UTC 时区。任务可暂停，也可随时执行一次。中国标准时间为 UTC + 8。
-    </div>
-    <n-alert v-if="error" type="error">{{ error }}</n-alert>
-    <div class="panel">
-      <div class="toolbar">
-        <n-input
+    <n-alert v-if="error" type="error" style="margin-bottom: 16px"
+      >{{ error }} <n-button text @click="load">重新加载</n-button></n-alert
+    >
+    <ListPage
+      class="compact-list"
+      :loading="busy"
+      @search="
+        page = 1;
+        load();
+      "
+      @reset="
+        keyword = '';
+        page = 1;
+        load();
+      "
+    >
+      <template #search
+        ><n-input
           v-model:value="keyword"
+          clearable
           placeholder="搜索任务名称"
-          style="max-width: 320px"
+          aria-label="搜索任务名称"
           @keyup.enter="
             page = 1;
             load();
           "
-        /><n-space
-          ><n-button
-            @click="
-              page = 1;
-              load();
-            "
-            >查询</n-button
-          ><n-button @click="load">刷新</n-button></n-space
-        >
-      </div>
-      <div class="table-pad">
-        <n-data-table
-          :columns="cols"
-          :data="rows"
+      /></template>
+      <template #search-actions
+        ><n-button
+          type="primary"
           :loading="busy"
-          :bordered="false"
-          :scroll-x="900"
-        />
-      </div>
-      <div class="pagination">
-        <n-pagination v-model:page="page" :item-count="total" :page-size="20" @update:page="load" />
-      </div>
-    </div>
+          @click="
+            page = 1;
+            load();
+          "
+          >查询</n-button
+        ><n-button
+          @click="
+            keyword = '';
+            page = 1;
+            load();
+          "
+          >重置</n-button
+        ><n-button quaternary :disabled="busy" @click="load">刷新</n-button></template
+      >
+      <template #table
+        ><n-data-table :columns="cols" :data="rows" :bordered="false" :scroll-x="900"
+          ><template #empty><n-empty description="暂无匹配任务" /></template></n-data-table
+      ></template>
+      <template #pagination
+        ><span class="list-total">共 {{ total }} 项</span
+        ><n-pagination
+          v-model:page="page"
+          :item-count="total"
+          :page-size="20"
+          :page-slot="5"
+          @update:page="load"
+      /></template>
+    </ListPage>
   </section>
   <n-drawer v-model:show="show" width="min(540px, 100vw)"
     ><n-drawer-content :title="editing ? '编辑任务' : '新建任务'" closable
@@ -249,7 +292,8 @@ const runCols: DataTableColumns<JobRun> = [
           ><n-input v-model:value="form.cron" placeholder="0 */5 * * * *"
         /></n-form-item>
         <p style="color: #85918c">
-          格式：秒 分 时 日 月 星期 [年]。例：0 */5 * * * * 表示每 5 分钟执行。
+          使用 UTC 时区（北京时间减 8 小时）。格式：秒 分 时 日 月 星期 [年]。例：0 */5 * * * *
+          表示每 5 分钟执行。
         </p>
         <n-form-item label="启用计划"><n-switch v-model:value="form.enabled" /></n-form-item
         ><n-form-item label="处理器参数（JSON 对象）"
