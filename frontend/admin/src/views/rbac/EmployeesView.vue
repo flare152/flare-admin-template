@@ -2,48 +2,48 @@
   <section class="page table-page">
     <ListPage :loading="loading" @search="searchEmployees" @reset="resetSearch">
       <template #search>
-        <ListPageSearchField v-if="!auth.tenantId" label="目标租户"
+        <ListPageSearchField v-if="!auth.tenantId" :label="t('目标租户')"
           ><n-select
             v-model:value="selectedTenant"
             :options="tenantOptions"
-            placeholder="请选择租户"
+            :placeholder="t('请选择租户')"
             @update:value="
               page = 1;
               reload();
             "
         /></ListPageSearchField>
-        <ListPageSearchField label="用户名">
+        <ListPageSearchField :label="t('用户名')">
           <n-input
             v-model:value="filters.username"
             clearable
-            placeholder="请输入用户名"
+            :placeholder="t('请输入用户名')"
             @keyup.enter="searchEmployees"
           />
         </ListPageSearchField>
-        <ListPageSearchField label="显示名">
+        <ListPageSearchField :label="t('显示名')">
           <n-input
             v-model:value="filters.display_name"
             clearable
-            placeholder="请输入显示名"
+            :placeholder="t('请输入显示名')"
             @keyup.enter="searchEmployees"
           />
         </ListPageSearchField>
-        <ListPageSearchField label="手机">
+        <ListPageSearchField :label="t('手机')">
           <n-input
             v-model:value="filters.phone"
             clearable
-            placeholder="请输入手机号"
+            :placeholder="t('请输入手机号')"
             @keyup.enter="searchEmployees"
           />
         </ListPageSearchField>
       </template>
 
       <template #search-extra>
-        <ListPageSearchField label="邮箱">
+        <ListPageSearchField :label="t('邮箱')">
           <n-input
             v-model:value="filters.email"
             clearable
-            placeholder="请输入邮箱"
+            :placeholder="t('请输入邮箱')"
             @keyup.enter="searchEmployees"
           />
         </ListPageSearchField>
@@ -55,7 +55,7 @@
           type="primary"
           size="small"
           @click="openCreate"
-          >新增用户</n-button
+          >{{ t('新增用户') }}</n-button
         >
       </template>
 
@@ -80,49 +80,53 @@
   <n-modal
     v-model:show="showModal"
     preset="card"
-    :title="editingId ? '编辑用户' : '新增用户'"
+    :title="editingId ? t('编辑用户') : t('新增用户')"
     style="width: min(600px, 95vw)"
   >
     <n-form label-placement="left" :label-width="96">
-      <n-form-item label="用户名">
-        <n-input v-model:value="form.username" :disabled="!!editingId" placeholder="登录账号" />
+      <n-form-item :label="t('用户名')">
+        <n-input
+          v-model:value="form.username"
+          :disabled="!!editingId"
+          :placeholder="t('登录账号')"
+        />
       </n-form-item>
-      <n-form-item v-if="!editingId" label="密码">
+      <n-form-item v-if="!editingId" :label="t('密码')">
         <n-input
           v-model:value="form.password"
           type="password"
           show-password-on="click"
-          placeholder="初始密码"
+          :placeholder="t('初始密码')"
         />
       </n-form-item>
-      <n-form-item label="显示名">
-        <n-input v-model:value="form.display_name" placeholder="可选，默认同用户名" />
+      <n-form-item :label="t('显示名')">
+        <n-input v-model:value="form.display_name" :placeholder="t('可选，默认同用户名')" />
       </n-form-item>
-      <n-form-item label="头像 URL">
-        <n-input v-model:value="form.avatar" clearable placeholder="可选，图片地址" />
+      <n-form-item :label="t('头像 URL')">
+        <n-input v-model:value="form.avatar" clearable :placeholder="t('可选，图片地址')" />
       </n-form-item>
-      <n-form-item label="手机号">
-        <n-input v-model:value="form.phone" clearable placeholder="可选" />
+      <n-form-item :label="t('手机号')">
+        <n-input v-model:value="form.phone" clearable :placeholder="t('可选')" />
       </n-form-item>
-      <n-form-item label="邮箱">
-        <n-input v-model:value="form.email" clearable placeholder="可选" />
+      <n-form-item :label="t('邮箱')">
+        <n-input v-model:value="form.email" clearable :placeholder="t('可选')" />
       </n-form-item>
-      <n-form-item label="扩展 attrs">
+      <n-form-item :label="t('扩展 attrs')">
         <n-input
           v-model:value="form.attrs_raw"
           type="textarea"
           :rows="6"
-          placeholder='JSON 对象，如 {"dept":"ops"}'
+          :placeholder="t('JSON 对象，如 {&quot;dept&quot;:&quot;ops&quot;}')"
         />
       </n-form-item>
-      <n-form-item v-if="editingId" label="启用">
+      <n-form-item v-if="editingId" :label="t('启用')">
         <n-switch v-model:value="form.is_active" />
       </n-form-item>
     </n-form>
     <template #footer>
       <n-space justify="end">
-        <n-button @click="showModal = false">取消</n-button>
-        <n-button type="primary" @click="submitModal">确定</n-button>
+        <n-button @click="showModal = false">{{ t('取消') }}</n-button>
+        <n-button type="primary" @click="submitModal">{{ t('确定') }}</n-button>
       </n-space>
     </template>
   </n-modal>
@@ -135,41 +139,43 @@
   >
     <n-space vertical :size="14">
       <n-alert type="info" :bordered="false">
-        填写新密码即为<strong>修改密码</strong>；留空则为<strong>重置密码</strong>，系统将生成随机口令并在下方展示，请及时复制发给用户（仅本次可见）。
+        {{ t('填写新密码即为') }}<strong>{{ t('修改密码') }}</strong
+        >{{ t('；留空则为') }}<strong>{{ t('重置密码') }}</strong
+        >{{ t('，系统将生成随机口令并在下方展示，请及时复制发给用户（仅本次可见）。') }}
       </n-alert>
       <n-form label-placement="left" :label-width="88">
-        <n-form-item label="新密码">
+        <n-form-item :label="t('新密码')">
           <n-input
             v-model:value="pwdForm.password"
             type="password"
             show-password-on="click"
             clearable
             :disabled="!!pwdResultPlain"
-            placeholder="留空则重置为随机密码"
+            :placeholder="t('留空则重置为随机密码')"
           />
         </n-form-item>
       </n-form>
       <template v-if="pwdResultPlain">
-        <n-alert type="success" :bordered="false" title="重置后的口令">
+        <n-alert type="success" :bordered="false" :title="t('重置后的口令')">
           <n-space vertical :size="8" style="margin-top: 8px; width: 100%">
             <n-input readonly :value="pwdResultPlain" />
-            <n-button type="primary" secondary size="small" @click="copyPwdResult"
-              >一键复制</n-button
-            >
+            <n-button type="primary" secondary size="small" @click="copyPwdResult">{{
+              t('一键复制')
+            }}</n-button>
           </n-space>
         </n-alert>
       </template>
     </n-space>
     <template #footer>
       <n-space justify="end">
-        <n-button @click="closePwdModal">{{ pwdResultPlain ? '关闭' : '取消' }}</n-button>
+        <n-button @click="closePwdModal">{{ pwdResultPlain ? t('关闭') : t('取消') }}</n-button>
         <n-button
           v-if="!pwdResultPlain"
           type="primary"
           :loading="pwdSubmitting"
           @click="submitPwdModal"
         >
-          确定
+          {{ t('确定') }}
         </n-button>
       </n-space>
     </template>
@@ -183,22 +189,26 @@
   >
     <n-space vertical size="medium" style="width: 100%">
       <n-alert v-if="!auth.tenantId" type="warning" :bordered="false">
-        请先在布局右上角选择<strong>当前租户</strong>；权限按「租户 + 用户 JWT
-        sub（iam_employees.id）」解析。
+        {{ t('请先在布局右上角选择') }}<strong>{{ t('当前租户') }}</strong
+        >{{ t('；权限按「租户 + 用户 JWT sub（iam_employees.id）」解析。') }}
       </n-alert>
       <n-alert v-else type="info" :bordered="false">
-        下列角色与「权限分配」页一致：写入
+        {{ t('下列角色与「权限分配」页一致：写入') }}
         <code>iam_user_roles</code>
-        后，该用户重新登录即可获得对应菜单与接口权限（角色本身须在「角色管理」中配置权限码）。
+        {{
+          t(
+            '后，该用户重新登录即可获得对应菜单与接口权限（角色本身须在「角色管理」中配置权限码）。',
+          )
+        }}
       </n-alert>
       <n-alert
         v-if="auth.tenantId && canOpenRolesModal && !canSaveRoleBinding"
         type="warning"
         :bordered="false"
       >
-        当前账号仅有查看权限（<code>{{ RBAC_EMPLOYEES_ASSIGN_ROLES }}</code> 或
-        <code>{{ RBAC_ASSIGNMENT_VIEW }}</code
-        >），保存需 <code>{{ RBAC_EMPLOYEES_ASSIGN_ROLES_MANAGE }}</code> 或
+        {{ t('当前账号仅有查看权限（') }}<code>{{ RBAC_EMPLOYEES_ASSIGN_ROLES }}</code>
+        {{ t('或') }} <code>{{ RBAC_ASSIGNMENT_VIEW }}</code
+        >{{ t('），保存需') }} <code>{{ RBAC_EMPLOYEES_ASSIGN_ROLES_MANAGE }}</code> {{ t('或') }}
         <code>{{ RBAC_ASSIGNMENT_MANAGE }}</code
         >。
       </n-alert>
@@ -210,13 +220,13 @@
           clearable
           :options="roleSelectOptions"
           :disabled="!canSaveRoleBinding || !auth.tenantId"
-          placeholder="选择租户内角色（可多选）"
+          :placeholder="t('选择租户内角色（可多选）')"
         />
       </n-spin>
     </n-space>
     <template #footer>
       <n-space justify="end">
-        <n-button @click="showRoles = false">关闭</n-button>
+        <n-button @click="showRoles = false">{{ t('关闭') }}</n-button>
         <n-button
           v-if="canSaveRoleBinding"
           type="primary"
@@ -224,7 +234,7 @@
           :disabled="!auth.tenantId || !roleBindingSubject"
           @click="submitRoleBinding"
         >
-          保存绑定
+          {{ t('保存绑定') }}
         </n-button>
       </n-space>
     </template>
@@ -232,6 +242,8 @@
 </template>
 
 <script setup lang="ts">
+import { t } from '@/i18n';
+
 import { computed, h, onMounted, ref, withDirectives } from 'vue';
 import { ListPage, ListPageSearchField } from '@/components/ListPage';
 import {
@@ -325,14 +337,14 @@ const form = ref({
 
 const showPwdModal = ref(false);
 const pwdSubmitting = ref(false);
-const pwdTitle = ref('密码');
+const pwdTitle = ref(t('密码'));
 const pwdResultPlain = ref('');
 const pwdSubject = ref<IamEmployee | null>(null);
 const pwdForm = ref({ password: '' });
 
 function openPwdModal(row: IamEmployee) {
   pwdSubject.value = row;
-  pwdTitle.value = `密码 — ${(row.display_name ?? '').trim() || row.username}`;
+  pwdTitle.value = t('密码 — {p0}', { p0: (row.display_name ?? '').trim() || row.username });
   pwdForm.value = { password: '' };
   pwdResultPlain.value = '';
   showPwdModal.value = true;
@@ -357,37 +369,37 @@ async function submitPwdModal() {
     const res = await setEmployeePassword(row.id, body, selectedTenant.value.trim() || undefined);
     if (res.new_password) {
       pwdResultPlain.value = res.new_password;
-      message.success('已重置密码，请复制并告知用户');
+      message.success(t('已重置密码，请复制并告知用户'));
     } else {
-      message.success('密码已更新');
+      message.success(t('密码已更新'));
       closePwdModal();
       await reload();
     }
   } catch (e: unknown) {
-    message.error(e instanceof Error ? e.message : '操作失败');
+    message.error(e instanceof Error ? e.message : t('操作失败'));
   } finally {
     pwdSubmitting.value = false;
   }
 }
 
 async function copyPwdResult() {
-  const t = pwdResultPlain.value;
-  if (!t) return;
+  const passwordText = pwdResultPlain.value;
+  if (!passwordText) return;
   try {
-    await navigator.clipboard.writeText(t);
-    message.success('已复制到剪贴板');
+    await navigator.clipboard.writeText(passwordText);
+    message.success(t('已复制到剪贴板'));
   } catch {
-    message.error('复制失败，请手动选中复制');
+    message.error(t('复制失败，请手动选中复制'));
   }
 }
 
 async function confirmDeleteEmployee(row: IamEmployee) {
   try {
     await deleteEmployee(row.id, selectedTenant.value.trim() || undefined);
-    message.success('已删除');
+    message.success(t('已删除'));
     await reload();
   } catch (e: unknown) {
-    message.error(e instanceof Error ? e.message : '删除失败');
+    message.error(e instanceof Error ? e.message : t('删除失败'));
   }
 }
 
@@ -409,7 +421,7 @@ async function reload() {
     itemCount.value =
       data.length < pageSize.value ? offset + data.length : offset + data.length + 1;
   } catch (e: unknown) {
-    message.error(e instanceof Error ? e.message : '加载失败');
+    message.error(e instanceof Error ? e.message : t('加载失败'));
   } finally {
     loading.value = false;
   }
@@ -470,7 +482,7 @@ async function submitModal() {
   const u = form.value.username.trim();
   if (!editingId.value) {
     if (!u || !form.value.password.trim()) {
-      message.warning('请填写用户名与密码');
+      message.warning(t('请填写用户名与密码'));
       return;
     }
   }
@@ -480,12 +492,12 @@ async function submitModal() {
     try {
       const parsed = JSON.parse(raw) as unknown;
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        message.warning('attrs 须为 JSON 对象');
+        message.warning(t('attrs 须为 JSON 对象'));
         return;
       }
       attrs = parsed as Record<string, unknown>;
     } catch {
-      message.warning('attrs JSON 不正确');
+      message.warning(t('attrs JSON 不正确'));
       return;
     }
   }
@@ -499,7 +511,7 @@ async function submitModal() {
         email: form.value.email.trim() || undefined,
         attrs,
       });
-      message.success('已保存');
+      message.success(t('已保存'));
     } else {
       await createEmployee(
         {
@@ -513,12 +525,12 @@ async function submitModal() {
         },
         selectedTenant.value.trim() || undefined,
       );
-      message.success('已创建；可在本表「分配角色」为其绑定租户内角色');
+      message.success(t('已创建；可在本表「分配角色」为其绑定租户内角色'));
     }
     showModal.value = false;
     await reload();
   } catch (e: unknown) {
-    message.error(e instanceof Error ? e.message : '保存失败');
+    message.error(e instanceof Error ? e.message : t('保存失败'));
   }
 }
 
@@ -527,10 +539,10 @@ function optStr(v: string | null | undefined) {
 }
 
 const columns = computed<DataTableColumns<IamEmployee>>(() => [
-  { title: '用户名', key: 'username', width: 140 },
-  { title: '显示名', key: 'display_name', minWidth: 100 },
+  { title: t('用户名'), key: 'username', width: 140 },
+  { title: t('显示名'), key: 'display_name', minWidth: 100 },
   {
-    title: '头像',
+    title: t('头像'),
     key: 'avatar',
     width: 56,
     render: (r) =>
@@ -542,23 +554,28 @@ const columns = computed<DataTableColumns<IamEmployee>>(() => [
           })
         : '—',
   },
-  { title: '手机', key: 'phone', width: 120, render: (r) => optStr(r.phone) },
+  { title: t('手机'), key: 'phone', width: 120, render: (r) => optStr(r.phone) },
   {
-    title: '邮箱',
+    title: t('邮箱'),
     key: 'email',
     minWidth: 160,
     ellipsis: { tooltip: true },
     render: (r) => optStr(r.email),
   },
   {
-    title: '已设密码',
+    title: t('已设密码'),
     key: 'has_password',
     width: 88,
-    render: (r) => (r.has_password ? '是' : '否'),
+    render: (r) => (r.has_password ? t('是') : t('否')),
   },
-  { title: '启用', key: 'is_active', width: 72, render: (r) => (r.is_active ? '是' : '否') },
   {
-    title: '操作',
+    title: t('启用'),
+    key: 'is_active',
+    width: 72,
+    render: (r) => (r.is_active ? t('是') : t('否')),
+  },
+  {
+    title: t('操作'),
     key: 'actions',
     width: 300,
     render: (r) =>
@@ -568,7 +585,7 @@ const columns = computed<DataTableColumns<IamEmployee>>(() => [
         {
           default: () => {
             const cells: ReturnType<typeof h>[] = [
-              permLink('编辑', 'admin:rbac:employees:update', {
+              permLink(t('编辑'), 'admin:rbac:employees:update', {
                 style: 'cursor:pointer;color:#2080f0;',
                 onClick: () => openEdit(r),
               }),
@@ -588,7 +605,7 @@ const columns = computed<DataTableColumns<IamEmployee>>(() => [
                         label: (r.display_name ?? '').trim() || r.username,
                       }),
                   },
-                  () => '角色分配',
+                  () => t('角色分配'),
                 ),
               );
             }
@@ -602,7 +619,7 @@ const columns = computed<DataTableColumns<IamEmployee>>(() => [
                     secondary: true,
                     onClick: () => openPwdModal(r),
                   },
-                  () => '密码',
+                  () => t('密码'),
                 ),
                 [[permBtnDirective, 'admin:rbac:employees:password']],
               ),
@@ -619,11 +636,11 @@ const columns = computed<DataTableColumns<IamEmployee>>(() => [
                 {
                   trigger: () =>
                     withDirectives(
-                      h(NButton, { size: 'tiny', type: 'error', secondary: true }, () => '删除'),
+                      h(NButton, { size: 'tiny', type: 'error', secondary: true }, () => t('删除')),
                       [[permBtnDirective, 'admin:rbac:employees:delete']],
                     ),
                   default: () =>
-                    '确认删除该用户？将清除其在本租户下的角色绑定与管理员关联，且不可恢复。',
+                    t('确认删除该用户？将清除其在本租户下的角色绑定与管理员关联，且不可恢复。'),
                 },
               ),
             );

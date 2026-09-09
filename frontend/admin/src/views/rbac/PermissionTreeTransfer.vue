@@ -6,13 +6,15 @@
     :render-target-list="renderPermissionTargetList"
     source-filterable
     target-filterable
-    :titles="titles"
+    :titles="[titles[0] || t('可选权限'), titles[1] || t('已选权限')]"
     :disabled="disabled"
     :style="transferStyle"
   />
 </template>
 
 <script setup lang="ts">
+import { t } from '@/i18n';
+
 import { computed, h } from 'vue';
 import { NTransfer, NTree, type TransferRenderSourceList, type TreeOption } from 'naive-ui';
 import type { PermissionDetail } from '@/modules/iam/api';
@@ -36,7 +38,7 @@ const props = withDefaults(
     disabled?: boolean;
   }>(),
   {
-    titles: () => ['可选权限', '已选权限'],
+    titles: () => ['', ''],
     height: '420px',
     disabled: false,
   },

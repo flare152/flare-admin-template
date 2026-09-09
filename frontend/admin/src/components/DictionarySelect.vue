@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { t } from '@/i18n';
+
 import { NSelect, NButton } from 'naive-ui';
 import { useDictionary } from '@/composables/useDictionary';
 defineOptions({ inheritAttrs: false });
@@ -11,7 +13,7 @@ const props = withDefaults(
     placeholder?: string;
     clearable?: boolean;
   }>(),
-  { value: null, multiple: false, disabled: false, placeholder: '请选择', clearable: true },
+  { value: null, multiple: false, disabled: false, placeholder: '', clearable: true },
 );
 const emit = defineEmits<{ 'update:value': [value: string | string[] | null] }>();
 const { options, loading, error, reload } = useDictionary(() => props.dictionaryCode);
@@ -26,16 +28,17 @@ defineExpose({ reload });
       :loading="loading"
       :multiple="multiple"
       :disabled="disabled || !dictionaryCode || loading || !!error"
-      :placeholder="placeholder"
+      :placeholder="placeholder || t('请选择')"
       :clearable="clearable"
       filterable
       :status="error ? 'error' : undefined"
       @update:value="(v: string | string[] | null) => emit('update:value', v)"
     >
-      <template #empty>暂无可选项，请检查字典是否启用。</template>
+      <template #empty>{{ t('暂无可选项，请检查字典是否启用。') }}</template>
     </n-select>
     <div v-if="error" role="alert" class="dictionary-select-error">
-      {{ error }} <n-button text type="primary" size="tiny" @click="reload">重试</n-button>
+      {{ error }}
+      <n-button text type="primary" size="tiny" @click="reload">{{ t('重试') }}</n-button>
     </div>
   </div>
 </template>

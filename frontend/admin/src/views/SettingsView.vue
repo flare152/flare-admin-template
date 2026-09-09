@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { t } from '@/i18n';
+
 import { ref, computed, onMounted } from 'vue';
 import {
   NCard,
@@ -46,12 +48,15 @@ const tenants = ref<{ label: string; value: string }[]>([]),
   domainSaving = ref(false),
   domainsReady = ref(false);
 const isPlatform = computed(() => !auth.tenantId && auth.appMode === 'multi');
-const scopes = computed(() => [{ label: '系统默认配置', value: '' }, ...tenants.value]);
-const fields = [
-  { key: 'site_name', label: '应用名称', max: 64 },
-  { key: 'login_title', label: '登录标题', max: 64 },
-  { key: 'login_description', label: '登录说明', max: 160 },
-] as const;
+const scopes = computed(() => [{ label: t('系统默认配置'), value: '' }, ...tenants.value]);
+const fields = computed(
+  () =>
+    [
+      { key: 'site_name', label: t('应用名称'), max: 64 },
+      { key: 'login_title', label: t('登录标题'), max: 64 },
+      { key: 'login_description', label: t('登录说明'), max: 160 },
+    ] as const,
+);
 const params = () => (selected.value ? { tenant_id: selected.value } : {});
 async function load() {
   loading.value = true;
@@ -81,7 +86,7 @@ async function save() {
     );
     values.value = { ...data.value.snapshot.overrides };
     await auth.ensureMe(true);
-    message.success('配置已保存，下次登录立即生效');
+    message.success(t('配置已保存，下次登录立即生效'));
   } catch (e) {
     message.error(String(e));
   } finally {
@@ -94,7 +99,7 @@ async function saveDomains() {
     bindings.value = await unwrap(
       http.put<ApiResponse<Binding[]>>('/api/v1/admin/system/domains', bindings.value),
     );
-    message.success('域名绑定已保存');
+    message.success(t('域名绑定已保存'));
   } catch (e) {
     message.error(String(e));
   } finally {
@@ -113,7 +118,7 @@ async function loadPlatform() {
     bindings.value = domains;
     domainsReady.value = true;
   } catch (e) {
-    message.error('租户域名加载失败：' + String(e));
+    message.error(t('租户域名加载失败：') + String(e));
   }
 }
 onMounted(async () => {
@@ -125,33 +130,35 @@ onMounted(async () => {
   <section class="page settings-page">
     <header class="page-heading">
       <div>
-        <h1>系统配置</h1>
+        <h1>{{ t('系统配置') }}</h1>
         <p>
           {{
             auth.appMode === 'single'
-              ? '管理应用品牌与登录验证。'
-              : '统一默认配置，为每个租户保留独立设置。'
+              ? t('管理应用品牌与登录验证。')
+              : t('统一默认配置，为每个租户保留独立设置。')
           }}
         </p>
       </div>
-      <n-tag>{{ auth.appMode === 'single' ? '单应用模式' : '多租户模式' }}</n-tag>
+      <n-tag>{{ auth.appMode === 'single' ? t('单应用模式') : t('多租户模式') }}</n-tag>
     </header>
     <n-alert v-if="error" type="error"
-      >{{ error }}<n-button @click="load">重新加载</n-button></n-alert
+      >{{ error }}<n-button @click="load">{{ t('重新加载') }}</n-button></n-alert
     >
-    <n-card title="应用与登录" :segmented="{ content: true }"
+    <n-card :title="t('应用与登录')" :segmented="{ content: true }"
       ><n-form
         @submit.prevent="save"
         :disabled="loading || saving || !auth.hasButton('admin:settings:update')"
       >
-        <n-form-item v-if="isPlatform" label="配置范围"
+        <n-form-item v-if="isPlatform" :label="t('配置范围')"
           ><n-select
             v-model:value="selected"
             :options="scopes"
             :disabled="loading || saving"
             @update:value="load"
         /></n-form-item>
-        <p class="setting-note">勾选“继承默认值”后，该项会跟随系统默认配置；取消勾选可单独设置。</p>
+        <p class="setting-note">
+          {{ t('勾选“继承默认值”后，该项会跟随系统默认配置；取消勾选可单独设置。') }}
+        </p>
         <template v-if="data"
           ><n-form-item v-for="field in fields" :key="field.key" :label="field.label"
             ><div class="setting-field">
@@ -163,7 +170,7 @@ onMounted(async () => {
                       ? null
                       : String(data!.snapshot.inherited[field.key] || ''))
                 "
-                >继承默认值</n-checkbox
+                >{{ t('继承默认值') }}</n-checkbox
               ><n-input
                 v-if="values[field.key] !== null"
                 v-model:value="values[field.key]"
@@ -172,19 +179,19 @@ onMounted(async () => {
               /><span v-else class="inherited">{{ data.snapshot.inherited[field.key] }}</span>
             </div></n-form-item
           >
-          <n-form-item label="登录验证码"
+          <n-form-item :label="t('登录验证码')"
             ><n-select
               :options="
                 [
                   {
                     label:
-                      '继承默认值（' +
-                      (data.snapshot.inherited.captcha_enabled ? '开启' : '关闭') +
+                      t('继承默认值（') +
+                      (data.snapshot.inherited.captcha_enabled ? t('开启') : t('关闭')) +
                       '）',
                     value: 'inherit',
                   },
-                  { label: '开启图形验证码', value: 'on' },
-                  { label: '关闭图形验证码', value: 'off' },
+                  { label: t('开启图形验证码'), value: 'on' },
+                  { label: t('关闭图形验证码'), value: 'off' },
                 ].map((x) => ({ ...x, value: x.value }))
               "
               :value="
@@ -193,10 +200,16 @@ onMounted(async () => {
               @update:value="(v) => (values.captcha_enabled = v === 'inherit' ? null : v === 'on')"
           /></n-form-item>
           <p class="setting-note">
-            开启后，账号密码登录必须通过图形验证码验证。验证码有效期 2 分钟，仅可使用一次。
+            {{
+              t('开启后，账号密码登录必须通过图形验证码验证。验证码有效期 2 分钟，仅可使用一次。')
+            }}
           </p>
           <p v-if="auth.appMode === 'multi'" class="setting-note">
-            平台与默认应用共用主入口，任一开启验证码则主入口统一验证；独立租户域名使用各自配置。
+            {{
+              t(
+                '平台与默认应用共用主入口，任一开启验证码则主入口统一验证；独立租户域名使用各自配置。',
+              )
+            }}
           </p>
           <n-space
             ><n-button
@@ -204,21 +217,24 @@ onMounted(async () => {
               type="primary"
               attr-type="submit"
               :loading="saving"
-              >保存配置</n-button
-            ><n-button :disabled="saving" @click="load">重新加载</n-button></n-space
+              >{{ t('保存配置') }}</n-button
+            ><n-button :disabled="saving" @click="load">{{ t('重新加载') }}</n-button></n-space
           ></template
         >
-        <p v-else-if="loading">正在加载配置…</p></n-form
+        <p v-else-if="loading">{{ t('正在加载配置…') }}</p></n-form
       ></n-card
     >
     <n-card
       v-if="isPlatform"
-      title="租户登录域名"
+      :title="t('租户登录域名')"
       :segmented="{ content: true }"
       style="margin-top: 24px"
       ><p class="setting-note">
-        每个域名对应一个租户，访问该域名即可登录，无需输入租户编码。请先完成 DNS
-        与反向代理配置。填写小写域名，不含协议或端口。
+        {{
+          t(
+            '每个域名对应一个租户，访问该域名即可登录，无需输入租户编码。请先完成 DNS 与反向代理配置。填写小写域名，不含协议或端口。',
+          )
+        }}
       </p>
       <template v-if="domainsReady"
         ><div v-for="(binding, i) in bindings" :key="i" class="domain-row">
@@ -226,25 +242,29 @@ onMounted(async () => {
             v-model:value="binding.hostname"
             placeholder="team.example.com"
             :disabled="domainSaving"
-            :aria-label="'域名 ' + (i + 1)"
+            :aria-label="t('域名 ') + (i + 1)"
           /><n-select
             v-model:value="binding.tenant_id"
             :options="tenants"
-            placeholder="选择租户"
+            :placeholder="t('选择租户')"
             :disabled="domainSaving"
-          /><n-button :disabled="domainSaving" @click="bindings.splice(i, 1)">移除</n-button>
+          /><n-button :disabled="domainSaving" @click="bindings.splice(i, 1)">{{
+            t('移除')
+          }}</n-button>
         </div>
-        <p v-if="!bindings.length" class="setting-note">暂无独立域名。主入口仍使用默认工作空间。</p>
+        <p v-if="!bindings.length" class="setting-note">
+          {{ t('暂无独立域名。主入口仍使用默认工作空间。') }}
+        </p>
         <n-space
           ><n-button
             :disabled="domainSaving"
             @click="bindings.push({ hostname: '', tenant_id: '' })"
-            >添加域名</n-button
-          ><n-button type="primary" :loading="domainSaving" @click="saveDomains"
-            >保存域名绑定</n-button
-          ></n-space
+            >{{ t('添加域名') }}</n-button
+          ><n-button type="primary" :loading="domainSaving" @click="saveDomains">{{
+            t('保存域名绑定')
+          }}</n-button></n-space
         ></template
-      ><n-button v-else @click="loadPlatform">加载租户域名</n-button></n-card
+      ><n-button v-else @click="loadPlatform">{{ t('加载租户域名') }}</n-button></n-card
     >
   </section>
 </template>

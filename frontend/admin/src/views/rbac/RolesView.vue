@@ -2,19 +2,19 @@
   <section class="page table-page">
     <ListPage :loading="loading" @search="reloadRoles" @reset="resetSearch">
       <template #search>
-        <ListPageSearchField label="角色名称">
+        <ListPageSearchField :label="t('角色名称')">
           <n-input
             v-model:value="nameKeyword"
             clearable
-            placeholder="请输入角色名称"
+            :placeholder="t('请输入角色名称')"
             @keyup.enter="reloadRoles"
           />
         </ListPageSearchField>
-        <ListPageSearchField label="角色编码">
+        <ListPageSearchField :label="t('角色编码')">
           <n-input
             v-model:value="codeKeyword"
             clearable
-            placeholder="请输入角色编码"
+            :placeholder="t('请输入角色编码')"
             @keyup.enter="reloadRoles"
           />
         </ListPageSearchField>
@@ -28,7 +28,7 @@
           :disabled="!effectiveTenantId"
           @click="openCreate"
         >
-          新增角色
+          {{ t('新增角色') }}
         </n-button>
       </template>
 
@@ -52,17 +52,17 @@
   <n-modal
     v-model:show="showRoleModal"
     preset="card"
-    :title="editingRoleId ? '编辑角色' : '新增角色'"
+    :title="editingRoleId ? t('编辑角色') : t('新增角色')"
     style="width: min(560px, 95vw)"
   >
     <n-form label-placement="left" :label-width="90">
-      <n-form-item label="角色名称">
-        <n-input v-model:value="roleForm.name" placeholder="请输入角色名称" />
+      <n-form-item :label="t('角色名称')">
+        <n-input v-model:value="roleForm.name" :placeholder="t('请输入角色名称')" />
       </n-form-item>
-      <n-form-item label="角色编码">
-        <n-input v-model:value="roleForm.code" placeholder="请输入角色编码" />
+      <n-form-item :label="t('角色编码')">
+        <n-input v-model:value="roleForm.code" :placeholder="t('请输入角色编码')" />
       </n-form-item>
-      <n-form-item label="描述">
+      <n-form-item :label="t('描述')">
         <n-input
           v-model:value="roleForm.description"
           type="textarea"
@@ -72,8 +72,8 @@
     </n-form>
     <template #footer>
       <n-space justify="end">
-        <n-button @click="showRoleModal = false">取消</n-button>
-        <n-button type="primary" @click="submitRole">确定</n-button>
+        <n-button @click="showRoleModal = false">{{ t('取消') }}</n-button>
+        <n-button type="primary" @click="submitRole">{{ t('确定') }}</n-button>
       </n-space>
     </template>
   </n-modal>
@@ -81,7 +81,7 @@
   <n-modal
     v-model:show="showPermModal"
     preset="card"
-    title="分配权限"
+    :title="t('分配权限')"
     style="width: min(980px, 95vw)"
   >
     <permission-tree-transfer
@@ -90,14 +90,18 @@
     />
     <template #footer>
       <n-space justify="end">
-        <n-button @click="showPermModal = false">取消</n-button>
-        <n-button type="primary" @click="submitRolePerms" :disabled="!activeRoleId">确定</n-button>
+        <n-button @click="showPermModal = false">{{ t('取消') }}</n-button>
+        <n-button type="primary" @click="submitRolePerms" :disabled="!activeRoleId">{{
+          t('确定')
+        }}</n-button>
       </n-space>
     </template>
   </n-modal>
 </template>
 
 <script setup lang="ts">
+import { t } from '@/i18n';
+
 import { computed, h, onMounted, ref, withDirectives } from 'vue';
 import { ListPage, ListPageSearchField } from '@/components/ListPage';
 import {
@@ -186,12 +190,12 @@ async function resolveEffectiveTenantId(): Promise<boolean> {
     const id = ts[0]?.id?.trim() ?? '';
     effectiveTenantId.value = id;
     if (!id) {
-      message.error('无可用租户，无法加载角色');
+      message.error(t('无可用租户，无法加载角色'));
       return false;
     }
     return true;
   } catch (e: unknown) {
-    message.error(e instanceof Error ? e.message : '解析租户失败');
+    message.error(e instanceof Error ? e.message : t('解析租户失败'));
     return false;
   }
 }
@@ -203,7 +207,7 @@ async function reloadRoles() {
   try {
     roles.value = await listRoles(effectiveTenantId.value);
   } catch (e: unknown) {
-    message.error(e instanceof Error ? e.message : '加载角色失败');
+    message.error(e instanceof Error ? e.message : t('加载角色失败'));
   } finally {
     loading.value = false;
   }
@@ -227,7 +231,7 @@ function openEdit(row: IamRole) {
 
 async function submitRole() {
   if (!effectiveTenantId.value) {
-    message.warning('缺少租户上下文');
+    message.warning(t('缺少租户上下文'));
     return;
   }
   const payload = {
@@ -236,21 +240,21 @@ async function submitRole() {
     description: roleForm.value.description.trim() || undefined,
   };
   if (!payload.code || !payload.name) {
-    message.warning('请填写完整角色信息');
+    message.warning(t('请填写完整角色信息'));
     return;
   }
   try {
     if (editingRoleId.value) {
       await updateRole(editingRoleId.value, payload, effectiveTenantId.value);
-      message.success('角色更新成功');
+      message.success(t('角色更新成功'));
     } else {
       await createRole(payload, effectiveTenantId.value);
-      message.success('角色创建成功');
+      message.success(t('角色创建成功'));
     }
     showRoleModal.value = false;
     await reloadRoles();
   } catch (e: unknown) {
-    message.error(e instanceof Error ? e.message : '保存角色失败');
+    message.error(e instanceof Error ? e.message : t('保存角色失败'));
   }
 }
 
@@ -265,7 +269,7 @@ async function openPermAssign(row: IamRole) {
     permissionListForTransfer.value = poolPerms;
     selectedPermCodes.value = selected;
   } catch (e: unknown) {
-    message.error(e instanceof Error ? e.message : '加载权限分配数据失败');
+    message.error(e instanceof Error ? e.message : t('加载权限分配数据失败'));
   }
 }
 
@@ -277,30 +281,30 @@ async function submitRolePerms() {
       selectedPermCodes.value,
       effectiveTenantId.value,
     );
-    message.success('权限分配成功');
+    message.success(t('权限分配成功'));
     showPermModal.value = false;
     await reloadRoles();
   } catch (e: unknown) {
-    message.error(e instanceof Error ? e.message : '保存权限分配失败');
+    message.error(e instanceof Error ? e.message : t('保存权限分配失败'));
   }
 }
 
 function doDelete(row: IamRole) {
   dialog.warning({
-    title: '确认删除',
-    content: '删除“' + row.name + '”？现有授权也会受到影响。',
-    positiveText: '删除',
-    negativeText: '取消',
+    title: t('确认删除'),
+    content: t('删除“') + row.name + t('”？现有授权也会受到影响。'),
+    positiveText: t('删除'),
+    negativeText: t('取消'),
     onPositiveClick: () => performDelete(row),
   });
 }
 async function performDelete(row: IamRole) {
   try {
     await deleteRole(row.id, effectiveTenantId.value);
-    message.success('角色删除成功');
+    message.success(t('角色删除成功'));
     await reloadRoles();
   } catch (e: unknown) {
-    message.error(e instanceof Error ? e.message : '删除角色失败');
+    message.error(e instanceof Error ? e.message : t('删除角色失败'));
   }
 }
 
@@ -308,26 +312,26 @@ function permLink(text: string, perm: string, props: Record<string, unknown>) {
   return withDirectives(h('a', props, text), [[permBtnDirective, perm]]);
 }
 
-const columns: DataTableColumns<IamRole> = [
-  { title: '角色名称', key: 'name' },
-  { title: '角色编码', key: 'code' },
-  { title: '描述', key: 'description', render: (r) => r.description || '—' },
+const columns = computed<DataTableColumns<IamRole>>(() => [
+  { title: t('角色名称'), key: 'name' },
+  { title: t('角色编码'), key: 'code' },
+  { title: t('描述'), key: 'description', render: (r) => r.description || '—' },
   {
-    title: '操作',
+    title: t('操作'),
     key: 'actions',
     render: (r) =>
       h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;' }, [
-        permLink('编辑', 'admin:rbac:roles:update', {
+        permLink(t('编辑'), 'admin:rbac:roles:update', {
           style: 'cursor:pointer;color:#2080f0;',
           onClick: () => openEdit(r),
         }),
-        permLink('分配权限', 'admin:rbac:roles:assign', {
+        permLink(t('分配权限'), 'admin:rbac:roles:assign', {
           style: 'cursor:pointer;color:#2080f0;',
           onClick: () => {
             void openPermAssign(r);
           },
         }),
-        permLink('删除', 'admin:rbac:roles:delete', {
+        permLink(t('删除'), 'admin:rbac:roles:delete', {
           style: 'cursor:pointer;color:#d03050;',
           onClick: () => {
             void doDelete(r);
@@ -335,14 +339,14 @@ const columns: DataTableColumns<IamRole> = [
         }),
       ]),
   },
-];
+]);
 
 onMounted(async () => {
   try {
     const ok = await resolveEffectiveTenantId();
     if (ok) await reloadRoles();
   } catch (e: unknown) {
-    message.error(e instanceof Error ? e.message : '初始化失败');
+    message.error(e instanceof Error ? e.message : t('初始化失败'));
   }
 });
 </script>

@@ -7,7 +7,7 @@
       <div
         v-if="hasSlot('search') || hasSlot('search-extra') || hasSlot('search-hint')"
         class="list-page__query"
-        aria-label="查询条件"
+        :aria-label="t('查询条件')"
       >
         <div v-if="hasSlot('search-hint')" class="list-page__search-hint">
           <slot name="search-hint" />
@@ -22,14 +22,14 @@
               text
               type="primary"
               @click="searchExpanded = !searchExpanded"
-              >{{ searchExpanded ? '收起' : '展开'
+              >{{ searchExpanded ? t('收起') : t('展开')
               }}<n-icon :component="searchExpanded ? ChevronUpOutline : ChevronDownOutline"
             /></n-button>
             <slot name="search-actions"
               ><n-button type="primary" :loading="loading" @click="emit('search')">{{
-                searchLabel
+                searchLabel || t('查询')
               }}</n-button
-              ><n-button @click="emit('reset')">{{ resetLabel }}</n-button></slot
+              ><n-button @click="emit('reset')">{{ resetLabel || t('重置') }}</n-button></slot
             >
           </div>
         </div>
@@ -38,7 +38,7 @@
         v-if="hasSlot('actions') || hasSlot('actions-extra')"
         class="list-page__actions"
         role="group"
-        aria-label="列表操作"
+        :aria-label="t('列表操作')"
       >
         <div v-if="hasSlot('actions')" class="list-page__actions-left"><slot name="actions" /></div>
         <div v-if="hasSlot('actions-extra')" class="list-page__actions-right">
@@ -48,13 +48,15 @@
       <div class="list-page__table-body">
         <n-spin :show="loading"><slot name="table" /></n-spin>
       </div>
-      <footer v-if="hasSlot('pagination')" class="list-page__pagination" aria-label="分页">
+      <footer v-if="hasSlot('pagination')" class="list-page__pagination" :aria-label="t('分页')">
         <slot name="pagination" />
       </footer>
     </section>
   </div>
 </template>
 <script setup lang="ts">
+import { t } from '@/i18n';
+
 import { Comment, Fragment, Text, ref, useSlots, type VNode } from 'vue';
 import { NButton, NAlert, NIcon, NSpin } from 'naive-ui';
 import { ChevronDownOutline, ChevronUpOutline } from '@vicons/ionicons5';
@@ -72,8 +74,8 @@ const props = withDefaults(
     error: '',
     searchExpandable: true,
     defaultSearchExpanded: false,
-    searchLabel: '查询',
-    resetLabel: '重置',
+    searchLabel: '',
+    resetLabel: '',
   },
 );
 const emit = defineEmits<{ search: []; reset: [] }>();

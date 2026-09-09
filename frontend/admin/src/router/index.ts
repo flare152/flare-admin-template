@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import {
   createRouter,
   createWebHistory,
@@ -30,7 +31,7 @@ const router = createRouter({
           path: 'rbac/profile',
           name: 'rbac-my-profile',
           component: () => import('@/views/rbac/MyProfileView.vue'),
-          meta: { title: '个人资料' },
+          meta: { title: t('个人资料') },
         },
       ],
     },

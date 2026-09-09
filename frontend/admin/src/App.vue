@@ -1,8 +1,8 @@
 <template>
   <n-config-provider
     :theme="theme"
-    :locale="zhCN"
-    :date-locale="dateZhCN"
+    :locale="currentLanguage.ui"
+    :date-locale="currentLanguage.date"
     :theme-overrides="themeOverrides"
   >
     <n-global-style />
@@ -22,11 +22,10 @@ import {
   NDialogProvider,
   NGlobalStyle,
   NMessageProvider,
-  zhCN,
-  dateZhCN,
   darkTheme,
   type GlobalThemeOverrides,
 } from 'naive-ui';
+import { currentLanguage } from '@/i18n';
 import { useUiStore } from '@/stores/ui';
 
 const ui = useUiStore();

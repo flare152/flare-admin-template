@@ -108,3 +108,5 @@ make test
 - `make test-codegen` 验证生成后的真实项目，而不只检查模板文本。
 
 完整示例：[资产管理](docs/asset-example.md)，包含生成源、独立业务 crate、业务校验与手动验收步骤。
+
+中英文切换与新增语言请参阅 [国际化](docs/internationalization.md)。

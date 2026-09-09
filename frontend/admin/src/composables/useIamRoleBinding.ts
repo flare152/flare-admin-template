@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { computed, ref } from 'vue';
 import { useMessage } from 'naive-ui';
 import { useAuthStore } from '@/stores/auth';
@@ -67,7 +68,7 @@ export function useIamRoleBinding(resolveTenant?: () => string) {
 
   const rolesModalTitle = computed(() => {
     const u = roleBindingSubject.value?.label ?? '';
-    return u ? `角色绑定 — ${u}` : '角色绑定';
+    return u ? t('角色绑定 — {p0}', { p0: u }) : t('角色绑定');
   });
 
   function resetRolesUi() {
@@ -104,7 +105,7 @@ export function useIamRoleBinding(resolveTenant?: () => string) {
         value: r.id,
       }));
     } catch (e: unknown) {
-      message.error(errText(e, '加载角色失败'));
+      message.error(errText(e, t('加载角色失败')));
       showRoles.value = false;
       roleBindingSubject.value = null;
     } finally {
@@ -123,7 +124,7 @@ export function useIamRoleBinding(resolveTenant?: () => string) {
     const toRemove = [...prev].filter((id) => !next.has(id));
 
     if (toAdd.length === 0 && toRemove.length === 0) {
-      message.info('未变更');
+      message.info(t('未变更'));
       showRoles.value = false;
       return;
     }
@@ -139,8 +140,8 @@ export function useIamRoleBinding(resolveTenant?: () => string) {
       baselineRoleIds.value = [...selectedRoleIds.value];
       message.success(
         row.id === auth.meId
-          ? '已保存角色绑定'
-          : '已保存角色绑定；请对方重新登录后加载侧栏菜单与按钮权限',
+          ? t('已保存角色绑定')
+          : t('已保存角色绑定；请对方重新登录后加载侧栏菜单与按钮权限'),
       );
       showRoles.value = false;
       if (row.id === auth.meId) {
@@ -148,7 +149,7 @@ export function useIamRoleBinding(resolveTenant?: () => string) {
         await auth.refreshMyPermissions();
       }
     } catch (e: unknown) {
-      message.error(errText(e, '保存失败'));
+      message.error(errText(e, t('保存失败')));
       try {
         await syncBoundRolesFromServer(row.id, tid);
       } catch {

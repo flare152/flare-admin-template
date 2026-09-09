@@ -4,7 +4,7 @@
       <n-input
         :value="modelValue"
         clearable
-        placeholder="可选，或点击右侧选择图标"
+        :placeholder="t('可选，或点击右侧选择图标')"
         @update:value="onInputUpdate"
       >
         <template #prefix>
@@ -21,7 +21,7 @@
         <template #trigger>
           <n-button type="primary" ghost class="ion-icon-picker__trigger">
             <n-icon :component="AppsOutline" :size="18" />
-            <span class="ion-icon-picker__trigger-text">选择</span>
+            <span class="ion-icon-picker__trigger-text">{{ t('选择') }}</span>
           </n-button>
         </template>
         <div class="ion-icon-picker__panel">
@@ -29,7 +29,7 @@
             v-model:value="filterText"
             clearable
             size="small"
-            placeholder="搜索名称、英文标识或关键字…"
+            :placeholder="t('搜索名称、英文标识或关键字…')"
             class="ion-icon-picker__filter"
           >
             <template #prefix>
@@ -37,7 +37,7 @@
             </template>
           </n-input>
           <n-text v-if="filteredCatalog.length === 0" depth="3" class="ion-icon-picker__empty">
-            无匹配图标，请换个关键词
+            {{ t('无匹配图标，请换个关键词') }}
           </n-text>
           <!-- 原生滚动：Naive NScrollbar 的 max-height 常无法约束内部轨道，导致一次露出过多行 -->
           <div v-else class="ion-icon-picker__scroll">
@@ -63,12 +63,14 @@
       </n-popover>
     </n-input-group>
     <n-text v-if="modelValue?.trim()" depth="3" class="ion-icon-picker__hint">
-      已选标识：<n-text tag="code" depth="2">{{ modelValue.trim() }}</n-text>
+      {{ t('已选标识：') }}<n-text tag="code" depth="2">{{ modelValue.trim() }}</n-text>
     </n-text>
   </div>
 </template>
 
 <script setup lang="ts">
+import { t } from '@/i18n';
+
 import { computed, ref, watch } from 'vue';
 import { NButton, NIcon, NInput, NInputGroup, NPopover, NText } from 'naive-ui';
 import { AppsOutline, SearchOutline } from '@vicons/ionicons5';

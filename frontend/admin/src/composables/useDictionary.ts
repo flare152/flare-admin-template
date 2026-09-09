@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { ref, watch, toValue, onScopeDispose, type MaybeRefOrGetter } from 'vue';
 import { systemGet } from '@/api/system';
 import { useAuthStore } from '@/stores/auth';
@@ -26,7 +27,8 @@ export function useDictionary(code: MaybeRefOrGetter<string>) {
       );
       if (current === sequence) options.value = rows;
     } catch (e) {
-      if (current === sequence) error.value = e instanceof Error ? e.message : '请求失败，请重试';
+      if (current === sequence)
+        error.value = e instanceof Error ? e.message : t('请求失败，请重试');
     } finally {
       if (current === sequence) loading.value = false;
     }

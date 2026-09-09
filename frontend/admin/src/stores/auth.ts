@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { resetDynamicAdminRoutes } from '@/router';
@@ -42,7 +43,7 @@ function initialTenantIdFromStorage(): string {
 export const useAuthStore = defineStore('auth', () => {
   const token = ref<string>(readInitialToken());
   const appMode = ref<'single' | 'multi'>('multi'),
-    siteName = ref(appConfig.name || 'Flare 管理后台');
+    siteName = ref(appConfig.name || t('Flare 管理后台'));
   const meId = ref<string>('');
   /** 展示名（优先真实姓名） */
   const meName = ref<string>('');
@@ -122,7 +123,7 @@ export const useAuthStore = defineStore('auth', () => {
       meId.value = me.id;
       meUsername.value = me.username?.trim() ?? '';
       const display = me.name?.trim();
-      meName.value = display || meUsername.value || '用户';
+      meName.value = display || meUsername.value || t('用户');
       meAvatar.value = typeof me.avatar === 'string' ? me.avatar.trim() : '';
     } catch {
       meId.value = '';

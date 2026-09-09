@@ -60,7 +60,7 @@ pub fn files(
         ("sql_fields",fields.iter().map(|f|format!(" \"{}\" {} NOT NULL,",f.name,match f.kind{FieldType::String=>format!("VARCHAR({})",f.max()),FieldType::Integer=>"INTEGER".into(),FieldType::Boolean=>"BOOLEAN".into()})).collect::<Vec<_>>().join("\n")),
         ("ts_fields",fields.iter().map(|f|format!("{}:{};",f.name,f.ts_type())).collect()),
         ("edit_fields",fields.iter().map(|f|format!("{}:row.{}",f.name,f.name)).collect::<Vec<_>>().join(",")),
-        ("columns",fields.iter().map(|f|format!("{{title:{},key:{},minWidth:120{}}},",js(&f.label),js(&f.name),if f.kind==FieldType::Boolean{format!(",render:row=>row.{}?'是':'否'",f.name)}else{String::new()})).collect()),
+        ("columns",fields.iter().map(|f|format!("{{title:systemText({}),key:{},minWidth:120{}}},",js(&f.label),js(&f.name),if f.kind==FieldType::Boolean{format!(",render:row=>row.{}?t('是'):t('否')",f.name)}else{String::new()})).collect()),
         ("widget_imports",format!("{}{}",if fields.iter().any(|f|f.kind==FieldType::Integer){"NInputNumber,"}else{""},if fields.iter().any(|f|f.kind==FieldType::Boolean){"NSwitch,"}else{""})),
     ]);
     let forms=fields.iter().map(|f| {
@@ -69,7 +69,7 @@ pub fn files(
             FieldType::Integer=>format!("<n-input-number :value=\"form.{0}\" @update:value=\"v=>form.{0}=v ?? 0\" :min=\"-2147483648\" :max=\"2147483647\" :precision=\"0\" />",f.name),
             FieldType::Boolean=>format!("<n-switch v-model:value=\"form.{}\" />",f.name),
         };
-        format!("<n-form-item label=\"{}\">{widget}</n-form-item>",html(&f.label))
+        format!("<n-form-item :label=\"systemText({})\">{widget}</n-form-item>",html(&js(&f.label)))
     }).collect::<Vec<_>>().join("\n");
     values.insert("form_fields", forms);
     values.insert("grants",if grant_admin {

@@ -48,11 +48,16 @@ import {
   NTransfer,
   NTreeSelect,
 } from 'naive-ui';
+import { i18n } from './i18n';
 import App from './App.vue';
 import router from './router';
 import { permBtnDirective } from './directives/perm-btn';
 import './styles.css';
-const app = createApp(App).use(createPinia()).use(router).directive('perm-btn', permBtnDirective);
+const app = createApp(App)
+  .use(createPinia())
+  .use(i18n)
+  .use(router)
+  .directive('perm-btn', permBtnDirective);
 const components = {
   NAlert,
   NAvatar,

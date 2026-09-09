@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { t, menuLabel } from '@/i18n';
+
+import LanguageSelect from './LanguageSelect.vue';
 import { computed, h, ref, watch } from 'vue';
 import { useRoute, useRouter, RouterLink } from 'vue-router';
 import { NIcon, useMessage, type MenuOption } from 'naive-ui';
@@ -53,8 +56,8 @@ function build(nodes: AdminMenuNode[]): MenuOption[] {
     key: n.route_name || n.key,
     icon: () => h(NIcon, { component: menuIcons[n.route_name || n.key] || GridOutline }),
     label: n.route_name
-      ? () => h(RouterLink, { to: { name: n.route_name! } }, () => n.label)
-      : n.label,
+      ? () => h(RouterLink, { to: { name: n.route_name! } }, () => menuLabel(n))
+      : menuLabel(n),
     children: n.children?.length ? build(n.children) : undefined,
   }));
 }
@@ -64,12 +67,20 @@ function flatten(nodes: AdminMenuNode[]): AdminMenuNode[] {
 }
 const all = computed(() => flatten(auth.menuTree));
 const title = computed(
-  () => all.value.find((n) => n.route_name === route.name)?.label || '个人资料',
+  () => menuLabel(all.value.find((n) => n.route_name === route.name)) || t('个人资料'),
 );
 const section = computed(
   () =>
-    auth.menuTree.find((n) => flatten(n.children || []).some((c) => c.route_name === route.name))
-      ?.label || '管理中心',
+    menuLabel(
+      auth.menuTree.find((n) => flatten(n.children || []).some((c) => c.route_name === route.name)),
+    ) || t('管理中心'),
+);
+watch(
+  [title, () => auth.siteName],
+  () => {
+    document.title = `${title.value} · ${auth.siteName}`;
+  },
+  { immediate: true },
 );
 const expanded = ref<string[]>([]);
 watch(
@@ -83,13 +94,15 @@ watch(
   { immediate: true },
 );
 const hits = computed(() =>
-  all.value.filter((n) => n.route_name && n.label.includes(search.value)),
+  all.value.filter(
+    (n) => n.route_name && menuLabel(n).toLowerCase().includes(search.value.toLowerCase()),
+  ),
 );
 async function signOut() {
   try {
     await revokeSession();
   } catch {
-    message.warning('连接暂不可用，本地登录状态已清除');
+    message.warning(t('连接暂不可用，本地登录状态已清除'));
   } finally {
     auth.logout();
     await router.replace('/login');
@@ -130,37 +143,38 @@ async function signOut() {
     <n-layout class="main-layout">
       <n-layout-header bordered class="topbar">
         <div class="topbar-left">
-          <n-button quaternary circle aria-label="折叠菜单" @click="collapsed = !collapsed"
+          <n-button quaternary circle :aria-label="t('折叠菜单')" @click="collapsed = !collapsed"
             ><n-icon :component="MenuOutline" /></n-button
           ><span class="breadcrumb"
             >{{ section }} <span>/</span> <strong>{{ title }}</strong></span
           >
         </div>
-        <n-space align="center"
-          ><n-button quaternary @click="showSearch = true"
-            ><template #icon><n-icon :component="SearchOutline" /></template>搜索菜单</n-button
-          ><n-button quaternary circle aria-label="切换主题" @click="ui.toggleTheme()"
+        <n-space align="center" :size="4" :wrap="false"
+          ><n-button quaternary :aria-label="t('搜索菜单')" @click="showSearch = true"
+            ><template #icon><n-icon :component="SearchOutline" /></template
+            ><span class="topbar-search-label">{{ t('搜索菜单') }}</span></n-button
+          ><n-button quaternary circle :aria-label="t('切换主题')" @click="ui.toggleTheme()"
             ><n-icon :component="ui.isDark ? SunnyOutline : MoonOutline" /></n-button
-          ><n-dropdown
+          ><LanguageSelect /><n-dropdown
             trigger="click"
             :options="[
               {
-                label: '个人资料',
+                label: t('个人资料'),
                 key: 'profile',
                 icon: () => h(NIcon, { component: PersonOutline }),
               },
               {
-                label: '退出登录',
+                label: t('退出登录'),
                 key: 'logout',
                 icon: () => h(NIcon, { component: LogOutOutline }),
               },
             ]"
             @select="(k: string) => (k === 'logout' ? signOut() : router.push('/rbac/profile'))"
-            ><n-button quaternary
+            ><n-button quaternary :aria-label="auth.meName"
               ><n-avatar round :size="28" style="margin-right: 8px">{{
                 auth.meName.slice(0, 1)
               }}</n-avatar
-              >{{ auth.meName }}</n-button
+              ><span class="topbar-user-name">{{ auth.meName }}</span></n-button
             ></n-dropdown
           ></n-space
         >
@@ -170,14 +184,18 @@ async function signOut() {
           ><component :is="Component" v-if="Component" /><n-result
             v-else
             status="403"
-            title="尚未分配功能权限"
-            description="请联系租户管理员分配角色后重新登录。"
+            :title="t('尚未分配功能权限')"
+            :description="t('请联系租户管理员分配角色后重新登录。')"
             style="padding-top: 15vh" /></router-view
       ></n-layout-content>
     </n-layout>
   </n-layout>
-  <n-modal v-model:show="showSearch" preset="card" title="搜索菜单" style="width: min(560px, 94vw)"
-    ><n-input v-model:value="search" placeholder="输入功能名称" autofocus /><n-list
+  <n-modal
+    v-model:show="showSearch"
+    preset="card"
+    :title="t('搜索菜单')"
+    style="width: min(560px, 94vw)"
+    ><n-input v-model:value="search" :placeholder="t('输入功能名称')" autofocus /><n-list
       hoverable
       clickable
       ><n-list-item
@@ -187,8 +205,17 @@ async function signOut() {
           router.push({ name: n.route_name });
           showSearch = false;
         "
-        ><n-icon :component="GridOutline" /> {{ n.label }}</n-list-item
+        ><n-icon :component="GridOutline" /> {{ menuLabel(n) }}</n-list-item
       ></n-list
-    ><n-empty v-if="!hits.length" description="没有匹配菜单"
+    ><n-empty v-if="!hits.length" :description="t('没有匹配菜单')"
   /></n-modal>
 </template>
+
+<style scoped>
+@media (max-width: 600px) {
+  .topbar-search-label,
+  .topbar-user-name {
+    display: none;
+  }
+}
+</style>

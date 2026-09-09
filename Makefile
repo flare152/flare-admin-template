@@ -28,7 +28,7 @@ check:
 	python3 scripts/check-architecture.py
 	cargo fmt --all --check
 	cargo clippy --workspace --all-targets -- -D warnings
-	cd frontend/admin && npm run format:check && npm run build
+	cd frontend/admin && npm run format:check && npm run test:i18n && npm run build
 test:
 	cargo test --workspace --locked
 	cargo build --locked --bin admin-api

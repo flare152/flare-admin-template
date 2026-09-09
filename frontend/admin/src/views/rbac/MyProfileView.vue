@@ -1,47 +1,51 @@
 <template>
   <div class="rbac-page">
-    <n-card title="个人资料" size="small" :bordered="true" class="panel-card">
+    <n-card :title="t('个人资料')" size="small" :bordered="true" class="panel-card">
       <n-spin :show="loading">
         <n-space vertical :size="16" style="max-width: 560px">
           <n-alert type="info" :bordered="false">
-            在此修改登录密码、展示名称与头像等。用户名由系统管理，不可在此更改。
+            {{ t('在此修改登录密码、展示名称与头像等。用户名由系统管理，不可在此更改。') }}
           </n-alert>
           <n-descriptions label-placement="left" :column="1" bordered size="small">
-            <n-descriptions-item label="用户 ID">
+            <n-descriptions-item :label="t('用户 ID')">
               <n-text code>{{ detail?.id ?? '—' }}</n-text>
             </n-descriptions-item>
-            <n-descriptions-item label="登录账号">
+            <n-descriptions-item :label="t('登录账号')">
               {{ detail?.username ?? '—' }}
             </n-descriptions-item>
-            <n-descriptions-item label="账号类型">
+            <n-descriptions-item :label="t('账号类型')">
               {{ accountKindLabel }}
             </n-descriptions-item>
           </n-descriptions>
           <n-form label-placement="left" :label-width="96" class="profile-form">
-            <n-form-item label="展示名称">
-              <n-input v-model:value="form.display_name" placeholder="用于顶栏与头像旁展示" />
+            <n-form-item :label="t('展示名称')">
+              <n-input v-model:value="form.display_name" :placeholder="t('用于顶栏与头像旁展示')" />
             </n-form-item>
-            <n-form-item label="新密码">
+            <n-form-item :label="t('新密码')">
               <n-input
                 v-model:value="form.password"
                 type="password"
                 show-password-on="click"
-                placeholder="留空则不修改"
+                :placeholder="t('留空则不修改')"
               />
             </n-form-item>
-            <n-form-item label="头像 URL">
-              <n-input v-model:value="form.avatar" clearable placeholder="图片地址（https://…）" />
+            <n-form-item :label="t('头像 URL')">
+              <n-input
+                v-model:value="form.avatar"
+                clearable
+                :placeholder="t('图片地址（https://…）')"
+              />
             </n-form-item>
-            <n-form-item label="手机">
-              <n-input v-model:value="form.phone" clearable placeholder="可选" />
+            <n-form-item :label="t('手机')">
+              <n-input v-model:value="form.phone" clearable :placeholder="t('可选')" />
             </n-form-item>
-            <n-form-item label="邮箱">
-              <n-input v-model:value="form.email" clearable placeholder="可选" />
+            <n-form-item :label="t('邮箱')">
+              <n-input v-model:value="form.email" clearable :placeholder="t('可选')" />
             </n-form-item>
           </n-form>
           <n-space>
-            <n-button type="primary" :loading="saving" @click="submit">保存</n-button>
-            <n-button @click="reload" :disabled="loading || saving">重置</n-button>
+            <n-button type="primary" :loading="saving" @click="submit">{{ t('保存') }}</n-button>
+            <n-button @click="reload" :disabled="loading || saving">{{ t('重置') }}</n-button>
           </n-space>
         </n-space>
       </n-spin>
@@ -50,6 +54,8 @@
 </template>
 
 <script setup lang="ts">
+import { t } from '@/i18n';
+
 import { computed, onMounted, ref } from 'vue';
 import {
   NAlert,
@@ -85,7 +91,7 @@ const form = ref({
 
 const accountKindLabel = computed(() => {
   const k = detail.value?.account_kind;
-  if (k === 'employee') return '管理账号';
+  if (k === 'employee') return t('管理账号');
 
   return '—';
 });
@@ -107,7 +113,7 @@ async function reload() {
     const me = await fetchAdminMe();
     applyDetail(me);
   } catch (e: unknown) {
-    message.error(e instanceof Error ? e.message : '加载失败');
+    message.error(e instanceof Error ? e.message : t('加载失败'));
   } finally {
     loading.value = false;
   }
@@ -138,7 +144,7 @@ async function submit() {
     if (em !== prevEm) body.email = em;
 
     if (Object.keys(body).length === 0) {
-      message.info('没有需要保存的更改');
+      message.info(t('没有需要保存的更改'));
       return;
     }
 
@@ -147,14 +153,14 @@ async function submit() {
     form.value.password = '';
     if (pw) {
       auth.logout();
-      message.success('密码已修改，请重新登录');
+      message.success(t('密码已修改，请重新登录'));
       window.location.assign('/login');
       return;
     }
     await auth.ensureMe(true);
-    message.success('已保存');
+    message.success(t('已保存'));
   } catch (e: unknown) {
-    message.error(e instanceof Error ? e.message : '保存失败');
+    message.error(e instanceof Error ? e.message : t('保存失败'));
   } finally {
     saving.value = false;
   }

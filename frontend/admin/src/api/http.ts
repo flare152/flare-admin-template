@@ -1,3 +1,4 @@
+import { t, locale, systemText, i18n } from '@/i18n';
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { useAuthStore } from '@/stores/auth';
 
@@ -11,6 +12,7 @@ export const http = axios.create({
 
 http.interceptors.request.use((config) => {
   const auth = useAuthStore();
+  config.headers['Accept-Language'] = locale.value;
   if (auth.token) {
     config.headers.Authorization = `Bearer ${auth.token}`;
   }
@@ -65,8 +67,9 @@ function attachUnauthorizedRecovery(client: typeof http) {
         auth.logout();
         void import('@/router').then((m) => m.default.replace({ name: 'login' }));
       }
-      const body = err.response?.data as { message?: string } | undefined;
-      if (body?.message) err.message = body.message;
+      const body = err.response?.data as ApiResponse<unknown> | undefined;
+      if (body) err.message = unwrapErrorMessage(body);
+      else if (!err.response) err.message = t('network.error');
       return Promise.reject(err);
     },
   );
@@ -100,9 +103,11 @@ export interface ApiResponse<T> {
 }
 
 function unwrapErrorMessage(body: ApiResponse<unknown>): string {
+  const key = body.error?.message_key;
+  if (key && i18n.global.te(key)) return t(key, body.error?.params ?? {});
   const m = body.message ?? body.reason;
-  if (typeof m === 'string' && m.trim()) return m;
-  return `请求失败 (${body.code})`;
+  if (typeof m === 'string' && m.trim()) return systemText(m);
+  return t('请求失败 ({p0})', { p0: body.code });
 }
 
 export async function unwrap<T>(p: Promise<{ data: ApiResponse<T> }>): Promise<T> {

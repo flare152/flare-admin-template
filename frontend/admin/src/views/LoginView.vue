@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { t, systemText } from '@/i18n';
+
+import LanguageSelect from '@/components/LanguageSelect.vue';
 import { ref, onMounted, onBeforeUnmount } from 'vue';
 import { useRouter } from 'vue-router';
 import { login, loginOptions, issueCaptcha, type LoginOptions, type Challenge } from '@/api/admin';
@@ -16,7 +19,7 @@ async function submit() {
   if (busy.value || !options.value || loading.value) return;
   error.value = '';
   if (!username.value.trim() || !password.value) {
-    error.value = '请输入账号和密码';
+    error.value = t('请输入账号和密码');
     return;
   }
   busy.value = true;
@@ -31,7 +34,7 @@ async function submit() {
     syncDynamicAdminRoutes(auth.menuTree);
     await router.replace(resolvePostLoginNavigation());
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '登录失败，请稍后重试';
+    error.value = e instanceof Error ? e.message : t('登录失败，请稍后重试');
     await loadOptions();
   } finally {
     busy.value = false;
@@ -55,7 +58,7 @@ async function refreshCaptcha() {
     deadline = Date.now() + challenge.value.expires_in * 1000;
     remaining.value = challenge.value.expires_in;
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '验证码加载失败';
+    error.value = e instanceof Error ? e.message : t('验证码加载失败');
   } finally {
     captchaLoading.value = false;
   }
@@ -72,7 +75,7 @@ async function loadOptions() {
       answer.value = '';
     }
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '登录配置加载失败';
+    error.value = e instanceof Error ? e.message : t('登录配置加载失败');
   } finally {
     loading.value = false;
   }
@@ -87,7 +90,7 @@ onBeforeUnmount(() => clearInterval(timer));
 </script>
 <template>
   <div class="flare-login">
-    <section class="flare-scene" aria-label="Flare 管理工作台">
+    <section class="flare-scene" :aria-label="t('Flare 管理工作台')">
       <header class="flare-brand">
         <svg viewBox="0 0 32 36" aria-hidden="true">
           <path d="M8 3H29L25 10H13L10 16H23L19 23H7L2 33H-2Z" fill="currentColor" /></svg
@@ -153,18 +156,23 @@ onBeforeUnmount(() => clearInterval(timer));
         <span class="art-caption">ONE WORKSPACE. CLEAR FOCUS.</span>
       </div>
       <div class="flare-story">
-        <p class="eyebrow">FLARE · 工作空间</p>
-        <h1>让管理，<br />聚焦于此<span>。</span></h1>
-        <p class="story-copy">进入你的工作空间，<br />从这里开始今天的工作。</p>
+        <p class="eyebrow">{{ t('FLARE · 工作空间') }}</p>
+        <h1>
+          {{ t('让管理，') }}<br />{{ t('聚焦于此') }}<span>{{ t('login.period') }}</span>
+        </h1>
+        <p class="story-copy">
+          {{ t('进入你的工作空间，') }}<br />{{ t('从这里开始今天的工作。') }}
+        </p>
       </div>
       <footer class="scene-footer">
-        <span>{{ options?.settings.site_name || '管理工作台' }}</span
-        ><i></i><span>精细权限</span><i></i><span>操作可追溯</span>
+        <span>{{ options?.settings.site_name || t('管理工作台') }}</span
+        ><i></i><span>{{ t('精细权限') }}</span
+        ><i></i><span>{{ t('操作可追溯') }}</span>
       </footer>
     </section>
     <main class="access-panel">
       <div class="panel-top">
-        <span>{{ options?.settings.site_name || 'Flare 管理后台' }}</span
+        <LanguageSelect /> <span>{{ options?.settings.site_name || t('Flare 管理后台') }}</span
         ><svg viewBox="0 0 24 24" aria-hidden="true">
           <path
             d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6zM8 11l3 3 5-5"
@@ -176,30 +184,32 @@ onBeforeUnmount(() => clearInterval(timer));
       </div>
       <div class="access-content">
         <span class="access-eyebrow">{{ options?.settings.site_name || 'FLARE ADMIN' }}</span>
-        <h2>{{ options?.settings.login_title || '登录工作台' }}</h2>
-        <p class="access-hint">{{ options?.settings.login_description || '正在获取登录配置…' }}</p>
+        <h2>{{ systemText(options?.settings.login_title || '') || t('登录工作台') }}</h2>
+        <p class="access-hint">
+          {{ systemText(options?.settings.login_description || '') || t('正在获取登录配置…') }}
+        </p>
         <form @submit.prevent="submit" class="access-form">
           <div class="field">
-            <label for="flare-username">账号<span>ACCOUNT</span></label
+            <label for="flare-username">{{ t('账号') }}<span>ACCOUNT</span></label
             ><input
               id="flare-username"
               v-model="username"
               autocomplete="username"
-              placeholder="请输入账号"
+              :placeholder="t('请输入账号')"
               required
               maxlength="128"
               :aria-invalid="!!error"
             />
           </div>
           <div class="field">
-            <label for="flare-password">密码<span>PASSWORD</span></label>
+            <label for="flare-password">{{ t('密码') }}<span>PASSWORD</span></label>
             <div class="password-field">
               <input
                 id="flare-password"
                 v-model="password"
                 :type="visible ? 'text' : 'password'"
                 autocomplete="current-password"
-                placeholder="请输入密码"
+                :placeholder="t('请输入密码')"
                 required
                 maxlength="256"
                 :aria-invalid="!!error"
@@ -207,7 +217,7 @@ onBeforeUnmount(() => clearInterval(timer));
                 type="button"
                 class="reveal"
                 @click="visible = !visible"
-                :aria-label="visible ? '隐藏密码' : '显示密码'"
+                :aria-label="visible ? t('隐藏密码') : t('显示密码')"
                 :aria-pressed="visible"
               >
                 <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -231,7 +241,7 @@ onBeforeUnmount(() => clearInterval(timer));
             </div>
           </div>
           <div v-if="options?.settings.captcha_enabled" class="field">
-            <label for="flare-captcha">验证码<span>VERIFICATION</span></label>
+            <label for="flare-captcha">{{ t('验证码') }}<span>VERIFICATION</span></label>
             <div class="captcha-row">
               <input
                 id="flare-captcha"
@@ -240,7 +250,7 @@ onBeforeUnmount(() => clearInterval(timer));
                 autocomplete="off"
                 maxlength="5"
                 pattern="[0-9]{5}"
-                placeholder="5 位数字"
+                :placeholder="t('5 位数字')"
                 required
               />
               <button
@@ -248,22 +258,22 @@ onBeforeUnmount(() => clearInterval(timer));
                 class="captcha-image"
                 :disabled="captchaLoading"
                 @click="refreshCaptcha"
-                aria-label="刷新验证码"
+                :aria-label="t('刷新验证码')"
               >
                 <img
                   v-if="challenge && remaining > 0"
                   :src="challenge.image"
-                  alt="图形验证码，点击刷新"
-                /><span v-else>{{ captchaLoading ? '加载中…' : '点击刷新' }}</span>
+                  :alt="t('图形验证码，点击刷新')"
+                /><span v-else>{{ captchaLoading ? t('加载中…') : t('点击刷新') }}</span>
               </button>
             </div>
             <p class="captcha-hint">
-              {{ remaining > 0 ? '看不清？点击图片换一张' : '验证码已过期，请点击图片刷新'
-              }}<span v-if="challenge && remaining > 0">{{ remaining }} 秒</span>
+              {{ remaining > 0 ? t('看不清？点击图片换一张') : t('验证码已过期，请点击图片刷新')
+              }}<span v-if="challenge && remaining > 0">{{ remaining }} {{ t('秒') }}</span>
             </p>
           </div>
           <label class="remember"
-            ><input v-model="remember" type="checkbox" /><span>记住登录</span></label
+            ><input v-model="remember" type="checkbox" /><span>{{ t('记住登录') }}</span></label
           >
           <p v-if="error" role="alert" class="login-error">{{ error }}</p>
           <button
@@ -277,17 +287,17 @@ onBeforeUnmount(() => clearInterval(timer));
             "
             :aria-busy="busy || loading"
           >
-            <span>{{ busy ? '正在进入工作台…' : loading ? '正在加载…' : '登录' }}</span
+            <span>{{ busy ? t('正在进入工作台…') : loading ? t('正在加载…') : t('登录') }}</span
             ><span aria-hidden="true">{{ busy ? '···' : '↗' }}</span>
           </button>
         </form>
-        <p class="access-help">账号无法使用？请联系管理员。</p>
+        <p class="access-help">{{ t('账号无法使用？请联系管理员。') }}</p>
         <button v-if="!options && !loading" class="entry-link" @click="loadOptions">
-          重新加载登录配置
+          {{ t('重新加载登录配置') }}
         </button>
       </div>
       <footer class="panel-footer">
-        <span>FLARE ADMIN</span><span>专注 · 有序 · 可掌控</span>
+        <span>FLARE ADMIN</span><span>{{ t('专注 · 有序 · 可掌控') }}</span>
       </footer>
     </main>
   </div>
