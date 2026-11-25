@@ -5,7 +5,6 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::{Extension, Json};
 use iam_rbac_core::domain::repository::IamRepository;
 use iam_rbac_core::dto::{TenantCreatePayload, TenantDto, TenantUpdatePayload};
-use iam_rbac_core::{ACT_WRITE, OBJ_ADMIN_SETTINGS};
 
 use super::super::common::{
     current_caller, effective_tenant_id, is_global_super_admin, map_iam_error,
@@ -49,7 +48,7 @@ pub async fn rbac_create_tenant<S, R: IamRepository>(
         let tenant_id = effective_tenant_id(&headers, &caller).ok_or(StatusCode::FORBIDDEN)?;
         service
             .queries()
-            .ensure_permission(&tenant_id, &sub, OBJ_ADMIN_SETTINGS, ACT_WRITE)
+            .ensure_permission(&tenant_id, &sub, "admin:settings", "write")
             .await
             .map_err(|_| StatusCode::FORBIDDEN)?;
     }
