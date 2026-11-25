@@ -1,10 +1,10 @@
 [package]
-name="flare-persistence"
-version="0.1.0"
-edition="2024"
-license="MIT"
+name = "flare-persistence"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
 
 [dependencies]
-flare-kernel={path="../flare-kernel"}
-sqlx.workspace=true
-tracing.workspace=true
+flare-kernel = { path = "../flare-kernel" }
+sqlx.workspace = true
+tracing.workspace = true
