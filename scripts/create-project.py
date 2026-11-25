@@ -14,7 +14,7 @@ name=target.name
 if target.exists():raise SystemExit("Destination already exists; refusing to overwrite.")
 if source in target.parents:raise SystemExit("Destination must be outside the template.")
 if not re.fullmatch(r"[a-z][a-z0-9-]{2,62}",name):raise SystemExit("Use a lowercase kebab-case project directory name.")
-excluded={".git","target","node_modules","dist",".local",".env",".DS_Store","__pycache__"}
+excluded={".git",".idea","target","node_modules","dist",".local",".env",".DS_Store","__pycache__"}
 shutil.copytree(source,target,ignore=lambda directory,names:[n for n in names if n in excluded or (n.startswith(".env.") and n!=".env.example")])
 # Reusable crate and table namespaces stay flare_*. Only the consuming application is renamed.
 for relative in ["Cargo.toml","Cargo.lock","frontend/admin/package.json","frontend/admin/package-lock.json"]:

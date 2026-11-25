@@ -5,6 +5,8 @@
 .env.*
 !.env.example
 .DS_Store
+.idea/
+*.tsbuildinfo
 *.log
 /.local
 
