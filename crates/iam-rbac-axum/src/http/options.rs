@@ -1,11 +1,9 @@
 use std::sync::Arc;
 
 use axum::Router;
-use iam_core::Hs256AccessJwt;
 use iam_rbac_core::application::IamService;
 use iam_rbac_core::domain::repository::IamRepository;
 
-use super::employee_auth::{EmployeeAuthBridge, Hs256EmployeeAuthBridge, hs256_caller_extractor};
 use crate::extract::CallerExtractor;
 
 pub type ServiceFactory<S, R> = Arc<dyn Fn(&S) -> IamService<R> + Send + Sync>;
@@ -19,8 +17,6 @@ pub struct RbacApiOptions<S, R: IamRepository> {
     /// 策略 `path_pattern` 可与 `iam_rbac_axum::http_route_path_matches` 对齐：尾 `*` 前缀匹配，或含 `/*/`
     /// 的单路径段占位（如 `{base}/rbac/tenants/*/permissions`）。
     pub admin_api_base: String,
-    /// 若提供，则注册 `rbac/auth/login` 与 `rbac/auth/refresh`（员工 JWT）。
-    pub employee_auth: Option<Arc<dyn EmployeeAuthBridge<S> + Send + Sync>>,
 }
 
 impl<S, R: IamRepository> RbacApiOptions<S, R> {
@@ -29,43 +25,6 @@ impl<S, R: IamRepository> RbacApiOptions<S, R> {
             service_factory,
             caller_extractor,
             admin_api_base: "/api/v1/admin".to_string(),
-            employee_auth: None,
-        }
-    }
-
-    /// 注册 `POST …/rbac/auth/login` 与 `POST …/rbac/auth/refresh`。
-    pub fn with_employee_auth(
-        mut self,
-        bridge: Arc<dyn EmployeeAuthBridge<S> + Send + Sync>,
-    ) -> Self {
-        self.employee_auth = Some(bridge);
-        self
-    }
-
-    /// 使用 crate 内置 HS256 JWT 员工登录/续签与 caller extractor。
-    ///
-    /// 普通员工登录时必须只归属一个租户；`global_super_admin_username` 登录后签发无租户
-    /// `super_admin` token，可跨租户管理。
-    pub fn with_hs256_employee_auth(
-        service_factory: ServiceFactory<S, R>,
-        jwt: Arc<Hs256AccessJwt>,
-        refresh_grace_secs: i64,
-        global_super_admin_username: Option<String>,
-    ) -> Self
-    where
-        S: Send + Sync + 'static,
-        R: Send + Sync + 'static,
-    {
-        let mut bridge =
-            Hs256EmployeeAuthBridge::new(service_factory.clone(), jwt.clone(), refresh_grace_secs);
-        if let Some(username) = global_super_admin_username {
-            bridge = bridge.with_global_super_admin_username(username);
-        }
-        Self {
-            service_factory,
-            caller_extractor: hs256_caller_extractor(jwt),
-            admin_api_base: "/api/v1/admin".to_string(),
-            employee_auth: Some(Arc::new(bridge)),
         }
     }
 
@@ -94,10 +53,8 @@ where
     use axum::Extension;
     use axum::routing::{delete, get, post};
 
-    use super::employee_auth;
     use super::handlers;
 
-    let register_employee_auth = options.employee_auth.is_some();
     let base = options.admin_api_base.clone();
     let p = move |rel: &str| {
         let base = base.trim_end_matches('/');
@@ -106,19 +63,6 @@ where
     };
 
     let mut r = router;
-
-    // --- 认证（JWT）：须置于最前，便于阅读与策略维护 ---
-    if register_employee_auth {
-        r = r
-            .route(
-                &p("rbac/auth/login"),
-                post(employee_auth::rbac_employee_auth_login::<S, R>),
-            )
-            .route(
-                &p("rbac/auth/refresh"),
-                post(employee_auth::rbac_employee_auth_refresh::<S, R>),
-            );
-    }
 
     // --- employees（含租户内角色与权限解析）---
     r = r

@@ -126,15 +126,6 @@ pub struct RbacUpdateEmployeeBody {
     pub attrs: Option<serde_json::Value>,
 }
 
-#[derive(Debug, serde::Deserialize)]
-pub struct RbacEmployeeLoginBody {
-    pub username: String,
-    pub password: String,
-    /// 租户 `code`（未传则使用 `default` 租户；平台超管忽略）。
-    #[serde(default)]
-    pub tenant_code: Option<String>,
-}
-
 /// POST `…/employees/{id}/password`：传入 `password` 且非空则修改；缺省或空串则重置并返回 `new_password`（一次性明文）。
 #[derive(Debug, serde::Deserialize)]
 pub struct RbacEmployeePasswordBody {
@@ -147,12 +138,4 @@ pub struct RbacEmployeePasswordResponse {
     pub employee: EmployeeDto,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub new_password: Option<String>,
-}
-
-/// RBAC 员工登录/续签返回的 access token。
-#[derive(Debug, serde::Serialize)]
-pub struct RbacEmployeeAuthToken {
-    pub access_token: String,
-    pub token_type: String,
-    pub expires_in: i64,
 }

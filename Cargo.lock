@@ -900,7 +900,6 @@ dependencies = [
 name = "iam-rbac-axum"
 version = "0.1.0"
 dependencies = [
- "async-trait",
  "axum",
  "chrono",
  "iam-core",

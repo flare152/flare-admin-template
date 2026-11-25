@@ -12,7 +12,6 @@
 //! [`domain`] | `TenantId` / `UserSub` / `PermissionCode` 与 [`domain::repository::IamRepository`] |
 //! [`application`] | [`application::IamService`] 与组装器 |
 //! [`ports`] | [`ports::PermissionCache`]、[`ports::NoOpPermissionCache`] |
-//! [`guards`] | 对 [`IamService`] 的薄包装（供 Axum 等调用） |
 //! 错误类型直接使用 [`iam_core::IamCoreError`]（见 `iam-core` 的 `error` 模块）。 |
 //!
 //! 密码哈希与校验见 [`iam_core::hash_password`] / [`iam_core::verify_password`]。
@@ -22,7 +21,6 @@
 pub mod application;
 pub mod domain;
 pub mod dto;
-pub mod guards;
 pub mod ports;
 pub mod tenant_pool_policy;
 

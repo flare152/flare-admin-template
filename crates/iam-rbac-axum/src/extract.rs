@@ -8,6 +8,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use axum::http::{HeaderMap, StatusCode};
+use iam_core::Hs256AccessJwt;
 
 pub type CallerFuture = Pin<Box<dyn Future<Output = Result<RbacJwtCaller, StatusCode>> + Send>>;
 pub type CallerExtractor = Arc<dyn Fn(&HeaderMap) -> CallerFuture + Send + Sync>;
@@ -44,4 +45,20 @@ pub fn caller_extractor_from_bearer(validator: TokenToCaller) -> CallerExtractor
             validator(token).await
         })
     })
+}
+
+/// 构造 RBAC 默认 JWT caller extractor：仅从 Bearer JWT 解析 `sub/role/tenant_id`。
+pub fn hs256_caller_extractor(jwt: Arc<Hs256AccessJwt>) -> CallerExtractor {
+    caller_extractor_from_bearer(Arc::new(move |token: String| {
+        let jwt = jwt.clone();
+        Box::pin(async move {
+            let claims = jwt.validate(&token).map_err(|_| StatusCode::UNAUTHORIZED)?;
+            let tenant_id = claims.tenant_id_trimmed().map(str::to_string);
+            Ok(RbacJwtCaller {
+                user_sub: claims.sub,
+                role: claims.role,
+                tenant_id,
+            })
+        })
+    }))
 }
