@@ -36,7 +36,6 @@ Infrastructure adapter
 | iam-rbac-core | 租户、角色、用户、权限；独立 IamReadRepository/IamWriteRepository 与 CommandHandler/QueryHandler |
 | iam-rbac-sqlx | IAM PostgreSQL 事务和查询 |
 | iam-rbac-axum | IAM HTTP 协议/响应契约、错误状态映射、路径策略与调用者提取 |
-| iam-rbac-redis | 可选权限缓存适配，默认不启用 |
 | flare-dictionary | Dictionary 聚合、编码/字典项规则、保存/删除命令、详情/列表/统计查询 |
 | flare-scheduler | Job 聚合、Cron、处理器注册端口、租约执行、任务/运行记录查询 |
 | flare-audit | 操作预登记、结果完成命令、只读日志查询 |

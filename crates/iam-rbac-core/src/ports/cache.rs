@@ -1,4 +1,4 @@
-//! 权限解析结果缓存（通常为 Redis）；由 `iam-rbac-sqlx` 命中，可用 `iam-rbac-redis` 或自定义实现。
+//! 权限解析结果缓存端口；由 `iam-rbac-sqlx` 命中，默认 [`NoOpPermissionCache`]，可按需自定义实现。
 
 use async_trait::async_trait;
 

@@ -53,7 +53,6 @@ crates/
   iam-rbac-core/       # IAM 命令/查询处理器、独立读写仓储契约
   iam-rbac-sqlx/
   iam-rbac-axum/
-  iam-rbac-redis/       # 可选缓存适配
 src/
   modules/             # 薄 HTTP 接口
   auth.rs / guard.rs   # 身份入口、权限、审计
