@@ -79,7 +79,6 @@ Docker 需配置 .env 中 POSTGRES_PASSWORD、JWT_SECRET、BOOTSTRAP_PASSWORD；
 - [新增模块与项目生成](docs/module-guide.md)
 - [API 契约](docs/api-contract.md)
 - [部署与运维](docs/deployment.md)
-- [验证记录](docs/verification.md)
 
 任务执行采用租约协调，业务副作用仍需处理器自行幂等。默认提供心跳和字典统计示例；SSO/MFA、自动重试、对象存储、防篡改审计与大文件分片不在当前实现范围。
 
