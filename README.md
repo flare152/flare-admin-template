@@ -42,33 +42,42 @@ python3 scripts/create-project.py ../my-admin --title 我的管理后台
 
 ```text
 crates/
-  flare-kernel/        # 领域错误、TenantId、分页
+  flare-kernel/        # 领域错误、TenantId、分页、多语言值
   flare-persistence/   # 仅基础设施使用的 SQLx 错误映射
-  flare-identity/      # 会话与身份应用
-  flare-dictionary/    # domain / application(commands,queries) / infrastructure
-  flare-scheduler/
-  flare-audit/
-  flare-files/
+  flare-identity/      # 会话、登录限流、验证码与个人资料
+  flare-settings/      # 类型化配置、租户覆盖、域名绑定
+  flare-dictionary/    # 每个领域 crate：domain / application(commands,queries) / infrastructure
+  flare-scheduler/     # Cron 任务与租约执行
+  flare-audit/         # 操作日志
+  flare-files/         # 文件上传、下载与内容存储
+  flare-asset/         # 由 flare-codegen 生成的资产管理示例
+  flare-codegen/       # 按需使用的模块生成器，不进入运行时
   iam-core/            # 不依赖 Axum 的基础值对象、错误与密码学
   iam-rbac-core/       # IAM 命令/查询处理器、独立读写仓储契约
-  iam-rbac-sqlx/
-  iam-rbac-axum/
+  iam-rbac-sqlx/       # IAM PostgreSQL 仓储
+  iam-rbac-axum/       # IAM HTTP 处理器、路由策略匹配、调用者提取
 src/
   modules/             # 薄 HTTP 接口
   auth.rs / guard.rs   # 身份入口、权限、审计
+  localization.rs      # 响应语言协商与错误文案
   scheduler.rs         # 注册跨模块任务处理器
   infrastructure/      # 初始化和概览读投影
-frontend/admin/
-migrations/            # 0005 命名迁移，0006 文件领域
-scripts/               # 初始化、项目生成、架构检查、真实 HTTP 测试
+tests/                 # 路由策略匹配测试
+resources/i18n/        # 后端语言配置与文案，build.rs 编译期校验
+frontend/admin/        # Vue 3 + Naive UI 管理前端
+migrations/            # 不可变 SQLx 迁移，按编号追加
+examples/modules/      # 代码生成定义示例
+.flare/modules/        # 已生成模块的装配清单，供架构检查校验
+deploy/                # API/Web Dockerfile 与 Nginx 配置
+scripts/               # 初始化、项目生成、架构与 i18n 检查、真实 HTTP 测试
 ```
 
-活动数据表统一 flare_ 前缀；0001–0004 作为历史迁移保留原始内容，0005 原地升级已有表及触发器。不会重新灌入或清空现有数据。
+活动数据表统一 flare_ 前缀；0001–0004 作为历史迁移保留原始内容，0005 原地升级已有表及触发器，此后的功能（文件、配置与验证码、字典分类、资产示例、字典多语言）均以新增迁移交付。不会重新灌入或清空现有数据。
 
 ## 验证与部署
 
 ```sh
-make check   # 架构检查、fmt、严格 Clippy、前端格式与构建
+make check   # i18n 与架构检查、生成器测试、fmt、严格 Clippy、前端格式与构建（CI 同样执行）
 make test    # Rust 测试、编译、隔离数据库 HTTP 测试
 docker compose up --build -d
 ```
