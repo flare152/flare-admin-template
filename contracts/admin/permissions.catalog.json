@@ -271,7 +271,7 @@
     },
     {
       "code": "admin:notices",
-      "platform_only": false,
+      "platform_only": true,
       "read_only": true,
       "surfaces": [
         "platform"
@@ -279,7 +279,7 @@
     },
     {
       "code": "admin:notices:write",
-      "platform_only": false,
+      "platform_only": true,
       "read_only": false,
       "surfaces": [
         "platform"
@@ -431,6 +431,7 @@
     }
   ],
   "platform_only_roots": [
+    "admin:notices",
     "admin:rbac:assignments",
     "admin:rbac:permissions",
     "admin:rbac:tenants",
@@ -963,7 +964,7 @@
   "schema": "flare.admin.permissions/v1",
   "source_files": {
     "server/src/interface/http/routes.rs": "7e6790ed448496de9927f8adb5f6b93fa824124c4d267145734448a464bece24",
-    "server/src/lib.rs": "8ae43f89e65460d3b48b46b6bc4c22d1e37821838a886dafb5e1ab95d8fb2b88"
+    "server/src/lib.rs": "8ebe4d7139a075699bbbf6cee19dd72729a99accee4bb5605e36a5ce1b7b805e"
   },
   "version": 1
 }

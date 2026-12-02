@@ -3,7 +3,10 @@
     <n-card :title="t('navigation.profile')" size="small" :bordered="true" class="panel-card">
       <n-spin :show="loading">
         <n-space vertical :size="16" style="max-width: 560px">
-          <n-alert type="info" :bordered="false">
+          <n-alert v-if="auth.mustChangePassword" type="warning" :bordered="false">
+            {{ t('profile.mustChangePassword') }}
+          </n-alert>
+          <n-alert v-else type="info" :bordered="false">
             {{ t('profile.description') }}
           </n-alert>
           <n-descriptions label-placement="left" :column="1" bordered size="small">
@@ -65,8 +68,10 @@
         </n-space>
       </n-spin>
     </n-card>
-    <ProfileMfaCard />
-    <ProfileTokensCard />
+    <template v-if="!auth.mustChangePassword">
+      <ProfileMfaCard />
+      <ProfileTokensCard />
+    </template>
   </div>
 </template>
 

@@ -6,7 +6,8 @@
   ],
   "platform_only_permission_roots": [
     "catalog:tenants:create",
-    "platform"
+    "platform",
+    "admin:notices"
   ],
   "routes": [
     {
@@ -1009,7 +1010,7 @@
   "schema": "flare.admin.routes/v1",
   "source_files": {
     "server/src/interface/http/routes.rs": "7e6790ed448496de9927f8adb5f6b93fa824124c4d267145734448a464bece24",
-    "server/src/lib.rs": "8ae43f89e65460d3b48b46b6bc4c22d1e37821838a886dafb5e1ab95d8fb2b88"
+    "server/src/lib.rs": "8ebe4d7139a075699bbbf6cee19dd72729a99accee4bb5605e36a5ce1b7b805e"
   },
   "surface": "platform"
 }

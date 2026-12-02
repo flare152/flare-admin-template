@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Prepare a local development database and .env without overwriting existing configuration.
 
-Runs against a local PostgreSQL 16+ where the current OS user (or PGUSER) may create roles and
-databases. It creates four purpose logins, the cluster roles, an empty database owned by the
+Runs against a local PostgreSQL 16+ (PGHOST / PGPORT, default localhost:5432) where the current
+OS user (or PGUSER) may create roles and databases. It creates four purpose logins, the cluster roles, an empty database owned by the
 migrate login, initializes the schema and creates the platform administrator. Existing .env
 values are kept; an existing database is only validated, never reset.
 """
@@ -27,8 +27,12 @@ def signing_key():
     return base64.b64encode(der).decode()
 
 
+HOST = os.getenv("PGHOST", "localhost")
+PORT = os.getenv("PGPORT", "5432")
+
+
 def url(login, password):
-    return f"postgresql://{login}:{urllib.parse.quote(password)}@localhost:5432/{DATABASE}"
+    return f"postgresql://{login}:{urllib.parse.quote(password)}@{HOST}:{PORT}/{DATABASE}"
 
 
 def create_env():
@@ -69,7 +73,7 @@ def main():
     else:
         create_env()
     values = read_env()
-    admin_env = {**os.environ, "PGHOST": "localhost", "PGPORT": "5432",
+    admin_env = {**os.environ, "PGHOST": HOST, "PGPORT": PORT,
                  "PGUSER": os.getenv("PGUSER", getpass.getuser())}
     for purpose, login in LOGINS.items():
         key = {"api": "DATABASE_URL", "worker": "FLARE_PLATFORM_WORKER_DATABASE_URL",

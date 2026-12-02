@@ -13,7 +13,7 @@ make dev       # 后端 127.0.0.1:8088（API + 后台任务）
 make web       # 前端 http://localhost:5188
 ```
 
-用 `platform_admin` 登录，初始密码是 `.env` 里的 `BOOTSTRAP_PASSWORD`，首次登录须改密。重复执行 `make setup` 不会重置已有数据库与密码。Docker Compose 部署见 [部署](docs/deployment.md)。
+用 `platform_admin` 登录，初始密码是 `.env` 里的 `BOOTSTRAP_PASSWORD`，首次登录须改密。数据库角色 `platform_*` 是集群级的，建议给本项目用独立的 PostgreSQL 实例（`PGHOST` / `PGPORT` 指定），不要和其他使用同名角色的项目共用集群。本地开发通过 `http://localhost` 访问（只有回环地址允许不走 HTTPS）。重复执行 `make setup` 不会重置已有数据库与密码。Docker Compose 部署见 [部署](docs/deployment.md)。
 
 ## 能力
 

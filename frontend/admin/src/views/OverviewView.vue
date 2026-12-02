@@ -10,7 +10,9 @@ const auth = useAuthStore(),
   error = ref(''),
   loading = ref(false);
 const links = computed(() =>
-  menuLeaves(visibleMenu(auth.permissionCodes)).filter((n) => n.route_name !== 'overview'),
+  menuLeaves(visibleMenu(auth.permissionCodes, !!auth.tenantId)).filter(
+    (n) => n.route_name !== 'overview',
+  ),
 );
 const alertType = (level: MyNotice['level']) =>
   level === 'critical' ? 'error' : level === 'warning' ? 'warning' : 'info';

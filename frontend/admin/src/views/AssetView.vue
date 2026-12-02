@@ -24,8 +24,6 @@ import {
   type DataTableColumns,
 } from 'naive-ui';
 import { dateTime } from '@/api/system';
-import DictionarySelect from '@/components/DictionarySelect.vue';
-import { useDictionary } from '@/composables/useDictionary';
 import ListPage from '@/components/ListPage/ListPage.vue';
 import { useAuthStore } from '@/stores/auth';
 import { listAsset, saveAsset, deleteAsset, type AssetInput, type AssetRecord } from '@/api/asset';
@@ -53,16 +51,15 @@ const empty = (): AssetInput => ({
 });
 const form = ref<AssetInput>(empty());
 const status = ref<string | string[] | null>('enabled');
-const {
-  options: statusOptions,
-  loading: statusLoading,
-  error: statusError,
-  reload: reloadStatus,
-  labelOf: statusLabel,
-} = useDictionary('common_status');
+const statusOptions = computed(() => [
+  { label: t('common.enabled'), value: 'enabled' },
+  { label: t('common.disabled'), value: 'disabled' },
+]);
+const statusLabel = (value: string) =>
+  statusOptions.value.find((option) => option.value === value)?.label ?? value;
 const statusCode = (active: boolean) => (active ? 'enabled' : 'disabled');
 async function refresh() {
-  await Promise.all([load(), reloadStatus()]);
+  await load();
 }
 let request = 0;
 async function load() {
@@ -99,7 +96,6 @@ function edit(row?: AssetRecord) {
       }
     : empty();
   status.value = statusCode(form.value.is_active);
-  void reloadStatus();
   show.value = true;
 }
 async function save() {
@@ -112,12 +108,7 @@ async function save() {
     message.warning(t('asset.quantityInvalid'));
     return;
   }
-  if (
-    statusLoading.value ||
-    statusError.value ||
-    (status.value !== 'enabled' && status.value !== 'disabled') ||
-    !statusOptions.value.some((option) => option.value === status.value)
-  ) {
+  if (status.value !== 'enabled' && status.value !== 'disabled') {
     message.warning(t('asset.statusInvalid'));
     return;
   }
@@ -206,7 +197,7 @@ onMounted(load);
   <ListPage
     :aria-label="title"
     :loading="loading"
-    :error="error || (statusError ? t('asset.statusLoadFailed', { p0: statusError }) : '')"
+    :error="error"
     @search="search"
     @reset="
       keyword = '';
@@ -305,12 +296,11 @@ onMounted(load);
             style="width: 100%"
         /></n-form-item-gi>
         <n-form-item-gi :label="t('common.status')" required>
-          <DictionarySelect
+          <n-select
             v-if="show"
             v-model:value="status"
-            dictionary-code="common_status"
+            :options="statusOptions"
             :placeholder="t('asset.statusPlaceholder')"
-            :clearable="false"
             :disabled="saving"
           />
         </n-form-item-gi>

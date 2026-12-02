@@ -14,7 +14,7 @@ const menuRoutes: RouteRecordRaw[] = menuLeaves().map((n) => ({
   path: n.path!,
   name: n.route_name!,
   component: n.component!,
-  meta: { permissionCode: n.permission },
+  meta: { permissionCode: n.permission, tenantOnly: !!n.tenantOnly },
 }));
 
 const router = createRouter({
@@ -72,8 +72,10 @@ router.beforeEach(async (to) => {
   const signedIn = await auth.ensureSession();
   if (to.meta.public) return signedIn && to.name === 'login' ? { name: 'overview' } : true;
   if (!signedIn) return { name: 'login', query: { redirect: to.fullPath } };
+  if (auth.mustChangePassword && to.name !== 'rbac-my-profile') return { name: 'rbac-my-profile' };
   const code = to.meta.permissionCode as string | undefined;
   if (code && !auth.hasButton(code)) return { name: 'overview' };
+  if (to.meta.tenantOnly && !auth.tenantId) return { name: 'overview' };
   return true;
 });
 

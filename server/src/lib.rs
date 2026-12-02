@@ -31,10 +31,13 @@ impl AppState {
     }
 }
 
-/// Permission codes that never enter a tenant permission pool: platform-only menu roots and
-/// tenant creation.
-pub const PLATFORM_ONLY_PERMISSION_CODES: &[&str] =
-    &[flare_admin_tenancy::api::TENANTS_CREATE, "platform"];
+/// Permission codes that never enter a tenant permission pool: platform-only menu roots, tenant
+/// creation and platform notices.
+pub const PLATFORM_ONLY_PERMISSION_CODES: &[&str] = &[
+    flare_admin_tenancy::api::TENANTS_CREATE,
+    "platform",
+    "admin:notices",
+];
 
 /// The Management API: the route table plus the unrouted probes. Queries run on `reader`.
 pub fn router(state: AppState, reader: PgPool) -> Router {

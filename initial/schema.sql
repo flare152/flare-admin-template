@@ -2398,7 +2398,8 @@ CREATE TABLE platform_iam.role_change_events (
 );
 ALTER TABLE platform_iam.role_change_events OWNER TO platform_iam_owner;
 REVOKE ALL ON platform_iam.role_change_events FROM PUBLIC;
-GRANT SELECT,INSERT,UPDATE ON platform_iam.role_change_events TO platform_api,platform_worker;
+GRANT SELECT,INSERT,UPDATE ON platform_iam.role_change_events TO platform_api;
+GRANT SELECT,INSERT,UPDATE,DELETE ON platform_iam.role_change_events TO platform_worker;
 GRANT SELECT ON platform_iam.role_change_events TO platform_reader;
 REVOKE ALL ON SEQUENCE platform_iam.role_change_version FROM PUBLIC;
 GRANT USAGE ON SEQUENCE platform_iam.role_change_version TO platform_api,platform_worker;

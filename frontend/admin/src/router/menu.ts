@@ -21,6 +21,8 @@ export interface AdminMenuNode {
   route_name?: string;
   path?: string;
   permission?: string;
+  /** Tenant-owned data: platform accounts have no tenant and never see it. */
+  tenantOnly?: boolean;
   component?: () => Promise<unknown>;
   children?: AdminMenuNode[];
 }
@@ -98,6 +100,7 @@ export const adminMenu: AdminMenuNode[] = [
         route_name: 'dictionaries',
         path: 'system/dictionaries',
         permission: 'admin:dictionaries',
+        tenantOnly: true,
         component: () => import('@/views/DictionaryView.vue'),
       },
       {
@@ -116,6 +119,7 @@ export const adminMenu: AdminMenuNode[] = [
         route_name: 'files',
         path: 'system/files',
         permission: 'admin:files',
+        tenantOnly: true,
         component: () => import('@/views/FilesView.vue'),
       },
       {
@@ -141,6 +145,7 @@ export const adminMenu: AdminMenuNode[] = [
         route_name: 'assets',
         path: 'examples/assets',
         permission: 'admin:assets',
+        tenantOnly: true,
         component: () => import('@/views/AssetView.vue'),
       },
     ],
@@ -152,10 +157,17 @@ export function menuLeaves(nodes: AdminMenuNode[] = adminMenu): AdminMenuNode[] 
 }
 
 /** The menu the current permission codes allow; empty groups disappear. */
-export function visibleMenu(codes: string[], nodes: AdminMenuNode[] = adminMenu): AdminMenuNode[] {
+export function visibleMenu(
+  codes: string[],
+  hasTenant: boolean,
+  nodes: AdminMenuNode[] = adminMenu,
+): AdminMenuNode[] {
   return nodes.flatMap((n) => {
-    if (!n.children) return !n.permission || codes.includes(n.permission) ? [n] : [];
-    const children = visibleMenu(codes, n.children);
+    if (!n.children)
+      return (!n.permission || codes.includes(n.permission)) && (!n.tenantOnly || hasTenant)
+        ? [n]
+        : [];
+    const children = visibleMenu(codes, hasTenant, n.children);
     return children.length ? [{ ...n, children }] : [];
   });
 }

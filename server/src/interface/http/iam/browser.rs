@@ -241,11 +241,18 @@ fn https_origin(value: &str) -> Result<(String, u16)> {
     let uri: Uri = value
         .parse()
         .map_err(|_| BrowserBoundaryError::InvalidOrigin)?;
-    if uri.scheme_str() != Some("https") || uri.path_and_query().is_some_and(|p| p.as_str() != "/")
-    {
+    let authority = uri.authority().ok_or(BrowserBoundaryError::InvalidOrigin)?;
+    // Plain http only for loopback development: browsers treat localhost as a secure context,
+    // so the Secure session cookies still work there and nowhere else.
+    let scheme_ok = match uri.scheme_str() {
+        Some("https") => true,
+        Some("http") => matches!(authority.host(), "localhost" | "127.0.0.1" | "[::1]"),
+        _ => false,
+    };
+    if !scheme_ok || uri.path_and_query().is_some_and(|p| p.as_str() != "/") {
         return Err(BrowserBoundaryError::InvalidOrigin);
     }
-    authority_key(uri.authority().ok_or(BrowserBoundaryError::InvalidOrigin)?)
+    authority_key(authority)
 }
 
 pub struct TrustedHttpsOrigin((String, u16));
@@ -402,6 +409,23 @@ pub fn clear_staff_cookies(headers: &mut HeaderMap) {
         "__Host-flare_staff_csrf=; Path=/; Secure; SameSite=Strict; Max-Age=0",
     ] {
         headers.append(SET_COOKIE, HeaderValue::from_static(cookie));
+    }
+}
+
+#[cfg(test)]
+mod loopback_origin_tests {
+    use super::https_origin;
+
+    #[test]
+    fn plain_http_origin_is_accepted_only_on_loopback() {
+        assert_eq!(
+            https_origin("http://localhost:5188").unwrap(),
+            ("localhost".into(), 5188)
+        );
+        assert!(https_origin("http://127.0.0.1:5188").is_ok());
+        assert!(https_origin("http://admin.example.com").is_err());
+        assert!(https_origin("http://localhost.example.com").is_err());
+        assert!(https_origin("https://admin.example.com").is_ok());
     }
 }
 
@@ -729,7 +753,7 @@ mod tests {
         h.insert(ORIGIN, HeaderValue::from_static("https://console.example"));
         assert!(verify_browser_origin(&h, &trusted).is_ok());
         for config in [
-            "http://localhost",
+            "http://console.example",
             "https://console.example/",
             "https://user@console.example",
             "https://console.example/path",

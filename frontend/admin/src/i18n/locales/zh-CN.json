@@ -19,7 +19,6 @@
   "asset.search": "搜索资产",
   "asset.searchPlaceholder": "搜索资产编码或名称",
   "asset.statusInvalid": "请从通用状态字典选择有效状态；字典值应为 enabled 或 disabled",
-  "asset.statusLoadFailed": "状态字典加载失败：{p0}，请点击刷新重试",
   "asset.statusPlaceholder": "请选择资产状态",
   "asset.title": "资产管理",
   "audit.actor": "操作人",
@@ -485,5 +484,6 @@
   "record.edit": "编辑记录",
   "record.namePlaceholder": "请输入名称",
   "record.required": "请填写编码与名称",
-  "record.searchPlaceholder": "搜索编码或名称"
+  "record.searchPlaceholder": "搜索编码或名称",
+  "profile.mustChangePassword": "首次登录须先设置新密码：填写当前密码和新密码后保存，然后用新密码重新登录。"
 }

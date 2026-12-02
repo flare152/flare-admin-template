@@ -19,7 +19,6 @@
   "asset.search": "Search assets",
   "asset.searchPlaceholder": "Search asset code or name",
   "asset.statusInvalid": "Select a valid status from the dictionary (enabled or disabled)",
-  "asset.statusLoadFailed": "Could not load the status dictionary: {p0}. Click Refresh to retry.",
   "asset.statusPlaceholder": "Select asset status",
   "asset.title": "Assets",
   "audit.actor": "Actor",
@@ -485,5 +484,6 @@
   "record.edit": "Edit record",
   "record.namePlaceholder": "Enter a name",
   "record.required": "Enter a code and name",
-  "record.searchPlaceholder": "Search code or name"
+  "record.searchPlaceholder": "Search code or name",
+  "profile.mustChangePassword": "Set a new password before anything else: enter your current and new password, save, then sign in again with the new password."
 }

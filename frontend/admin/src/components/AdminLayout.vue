@@ -37,7 +37,7 @@ function build(nodes: AdminMenuNode[]): MenuOption[] {
     children: n.children?.length ? build(n.children) : undefined,
   }));
 }
-const menuTree = computed(() => visibleMenu(auth.permissionCodes));
+const menuTree = computed(() => visibleMenu(auth.permissionCodes, !!auth.tenantId));
 const menus = computed(() => build(menuTree.value));
 function flatten(nodes: AdminMenuNode[]): AdminMenuNode[] {
   return nodes.flatMap((n) => [n, ...flatten(n.children || [])]);
@@ -117,7 +117,7 @@ async function signOut() {
           }
         "
       />
-      <div v-if="!collapsed" class="sidebar-foot">Flare Console <span>v0.1</span></div>
+      <div v-if="!collapsed" class="sidebar-foot">Flare Admin <span>v0.2</span></div>
     </n-layout-sider>
     <n-layout class="main-layout">
       <n-layout-header bordered class="topbar">

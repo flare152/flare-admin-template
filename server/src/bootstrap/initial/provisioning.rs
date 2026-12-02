@@ -13,7 +13,7 @@ impl BootstrapReport {
         }
     }
     pub fn to_json(&self) -> serde_json::Value {
-        let mut report = serde_json::json!({"created":self.administrator.created,"administrator":self.administrator,"application_created":false});
+        let mut report = serde_json::json!({"created":self.administrator.created,"administrator":self.administrator});
         if let Some(password) = &self.initial_password {
             report["initial_password"] = password.clone().into();
         }
@@ -88,8 +88,6 @@ mod tests {
                     created && generated
                 );
                 assert_eq!(report["created"], created);
-                assert_eq!(report["application_created"], false);
-                assert!(report.get("requested_application_id").is_none());
             }
         }
     }

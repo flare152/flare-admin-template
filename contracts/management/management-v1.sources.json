@@ -15,8 +15,8 @@
   "operations": 89,
   "sha256": "fba9c2ad3c9c54466c3759c1783bf051368307af61fde2fa7a83bdb476275028",
   "sources": {
-    "contracts/admin/fragments/platform-routes.json": "a6b4c45ada8313dd38b78927890ae5d68a464d4da2728346c6a960d4d7ecd81a",
-    "contracts/admin/permissions.catalog.json": "6ab0ea32c1ae3b39523792ac801f41c053d9defef50228e3a8ef083a25d3c409",
+    "contracts/admin/fragments/platform-routes.json": "c22878024b8ecfabc154b3a6ad95bc658dde5e45253686789fa779697848a922",
+    "contracts/admin/permissions.catalog.json": "c36fadfb17a8162f1528796cfce6dbaef9df5370622d283dbe8cb566e5d4c4fc",
     "crates/flare-admin-asset/src/application/queries.rs": "41566cc460035f0ab2a3cb570b06199d1790960f4dd219d2bd80c9845f1d355c",
     "crates/flare-admin-asset/src/domain.rs": "90ae08f5d96a87034c75ed639a962b026e1bf5ef930b4daf5fcc4b1b0e28ca0c",
     "crates/flare-admin-asset/src/infrastructure.rs": "8cb40d04c5e995742565e6acc95a5d6300eff07684fe16a2fbe0d595aa08bfa8",
@@ -67,8 +67,8 @@
     "crates/flare-admin-settings/src/application/handlers/query.rs": "52f1eeebfd2b2f95c5ca68b4815e16f5a2221357a8e01f85c28161d66cfa4119",
     "crates/flare-admin-settings/src/domain/mod.rs": "6ea1961de5abeee7a9a28d7adf073b3e71c3af1808d9675742f5505a06ed76e3",
     "crates/flare-admin-settings/src/infrastructure/mod.rs": "6251c95db4d25f0ebcdc766d31997d02eba3ca1750f8105496635e17b641daac",
-    "initial/schema.sql": "6caec6371b614dbd3f865ca2d13fde0fe455be3450cf454c7d1428bf10e78220",
-    "server/src/bootstrap/initial/provisioning.rs": "919ef726988794b27562cb36f76d14e750231eac3f381a879b1aa2b3462f5459",
+    "initial/schema.sql": "4d62125a2fcbc614589c4b215ebf7712280739e72de30b28704e38cef7a2f9d5",
+    "server/src/bootstrap/initial/provisioning.rs": "eab9094ffc30699ef2b9a04fbbf523da2db170fae07f2451b999a0564a5bf0d8",
     "server/src/bootstrap/wire/audit.rs": "224becf9e32d8d122817fd11fb38a39371192c2621750c001deb337e3da0a024",
     "server/src/bootstrap/wire/kernel.rs": "0e4b913f26f6c6f4d1df2e59a0f4efa6899474ac4a4191af1da2663f5483647a",
     "server/src/bootstrap/wire/scheduler.rs": "0b791670c70a1538feaf885a307a25b8ebf5217a3905990189994dc83de89d2e",
@@ -83,7 +83,7 @@
     "server/src/interface/http/guard/rbac/contract/envelope.rs": "a17d81183839bc3bb9bc3952ce625083abd940dce496ab8c46bedf87f68af73e",
     "server/src/interface/http/guard/scope.rs": "4ddaca0a7ded0e3e34fe650962f025c2d0c06b04304df5c1e8801c337d40ec43",
     "server/src/interface/http/iam/auth.rs": "fb3c60a2668374a5bb1d2b23f3bea00166fafa351f109079a537a5e3a05a98f9",
-    "server/src/interface/http/iam/browser.rs": "d067a6f5f1c4835874d9291ba674b45cf91bd2af159e4250def334edb1c7a86f",
+    "server/src/interface/http/iam/browser.rs": "1244cdadbc4f86c3f56b6c7ceeb8fa34af1675d8cb1ab6dde902a12edca90183",
     "server/src/interface/http/iam/jit.rs": "dd1534e2b2678c80812ebdd2bc966fefb4ca8b803c76a8daf4d947cc0ddac3c8",
     "server/src/interface/http/iam/mail.rs": "d6e632e8b49b491939a72d2c28aa867200368bd5f05ce004585146b38c260e64",
     "server/src/interface/http/iam/management.rs": "0d0a8ad178e93880c9b992af3150941823dbdeb72ba63930d8db282855eada2f",
@@ -93,7 +93,7 @@
     "server/src/interface/http/notices/mod.rs": "5a661ef807142eadeef1639542cc27a1032ac9683c49145703661a96333fc5e1",
     "server/src/interface/http/routes.rs": "7e6790ed448496de9927f8adb5f6b93fa824124c4d267145734448a464bece24",
     "server/src/interface/http/settings/mod.rs": "48aaa0f0fac27a16ccd4e6847164bcc579aaea96a11f0fbe0bee36de95dd3b2c",
-    "server/src/lib.rs": "8ae43f89e65460d3b48b46b6bc4c22d1e37821838a886dafb5e1ab95d8fb2b88"
+    "server/src/lib.rs": "8ebe4d7139a075699bbbf6cee19dd72729a99accee4bb5605e36a5ce1b7b805e"
   },
   "version": "1.0.0"
 }

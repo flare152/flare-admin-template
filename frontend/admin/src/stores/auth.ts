@@ -17,7 +17,9 @@ export const useAuthStore = defineStore('auth', () => {
     /** Empty for platform staff. */
     tenantId = ref(''),
     permissionCodes = ref<string[]>([]),
-    csrfToken = ref('');
+    csrfToken = ref(''),
+    /** The account must set its own password before any other page. */
+    mustChangePassword = ref(false);
   /** `null` until the startup probe ran. */
   const probed = ref<boolean | null>(null);
   const isAuthenticated = computed(() => !!meId.value);
@@ -31,6 +33,7 @@ export const useAuthStore = defineStore('auth', () => {
     meName.value = me.name?.trim() || meUsername.value || t('common.user');
     meAvatar.value = typeof me.avatar === 'string' ? me.avatar.trim() : '';
     tenantId.value = me.tenant_id ?? '';
+    mustChangePassword.value = !!me.must_change_password;
   }
 
   function applySession(session: StaffSession) {
@@ -53,6 +56,7 @@ export const useAuthStore = defineStore('auth', () => {
     tenantId.value = '';
     permissionCodes.value = [];
     csrfToken.value = '';
+    mustChangePassword.value = false;
     probed.value = false;
   }
 
@@ -62,7 +66,8 @@ export const useAuthStore = defineStore('auth', () => {
     const { fetchAdminMe, fetchMyPermissions } = await import('@/api/admin');
     try {
       applyMe(await fetchAdminMe(true));
-      permissionCodes.value = await fetchMyPermissions();
+      // A pending password change holds no permission; the guard sends it to the profile.
+      permissionCodes.value = mustChangePassword.value ? [] : await fetchMyPermissions();
       probed.value = true;
     } catch {
       if (!force) logout();
@@ -86,6 +91,7 @@ export const useAuthStore = defineStore('auth', () => {
     tenantId,
     permissionCodes,
     csrfToken,
+    mustChangePassword,
     isAuthenticated,
     applySession,
     applyRefresh,
