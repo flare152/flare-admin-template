@@ -1,80 +1,143 @@
 import { http, unwrap, type ApiResponse } from './http';
-export interface AuthToken {
-  access_token: string;
-  token_type: string;
-  expires_in: number;
-}
+
+type Translations = Record<string, string>;
 export interface AdminMe {
   app_mode: 'single' | 'multi';
   site_name: string;
-  site_name_i18n?: Record<string, string>;
+  site_name_i18n?: Translations;
   id: string;
   username: string;
   name: string;
   display_name: string;
-  avatar?: string;
-  phone?: string;
-  email?: string;
+  avatar?: string | null;
+  phone?: string | null;
+  email?: string | null;
   account_kind?: string;
-  tenant_id?: string;
+  tenant_id?: string | null;
+  must_change_password?: boolean;
 }
-export interface AdminMenuNode {
-  key: string;
-  label: string;
-  route_name?: string;
-  route_path?: string;
-  component_path?: string;
-  icon?: string;
-  children: AdminMenuNode[];
+export interface StaffScope {
+  org_id: string | null;
+  resources: '*' | string[];
 }
-export interface AdminNavigation {
-  menus: AdminMenuNode[];
-  permission_codes: string[];
-  home_route_name: string;
+export interface StaffSession {
+  status: 'authenticated';
+  csrf_token: string;
+  expires_in: number;
+  refresh_expires_in: number;
+  me: AdminMe;
+  permissions: string[];
+  roles: string[];
+  scope: StaffScope;
 }
-export const login = (
-  username: string,
-  password: string,
-  verification: { captcha_id?: string; captcha_answer?: string } = {},
-) =>
-  unwrap(
-    http.post<ApiResponse<AuthToken>>('/api/v1/admin/rbac/auth/login', {
-      username,
-      password,
-      ...verification,
-    }),
-  );
-export const fetchAdminMe = () => unwrap(http.get<ApiResponse<AdminMe>>('/api/v1/admin/me'));
-export const updateAdminMe = (body: Partial<AdminMe> & { password?: string }) =>
-  unwrap(http.put<ApiResponse<AdminMe>>('/api/v1/admin/me', body));
-export const fetchAdminNavigation = () =>
-  unwrap(http.get<ApiResponse<AdminNavigation>>('/api/v1/admin/me/navigation'));
-export const revokeSession = () => http.post('/api/v1/admin/auth/logout');
-
+export interface MfaChallenge {
+  status: 'mfa_required';
+  challenge: string;
+  csrf_token: string;
+  expires_in: number;
+}
 export interface LoginOptions {
   mode: 'single' | 'multi';
+  apply_open: boolean;
+  captcha: { required: boolean; provider: 'cap'; api_endpoint: string | null };
   settings: {
     site_name: string;
-    site_name_i18n?: Record<string, string>;
+    site_name_i18n?: Translations;
     login_title: string;
-    login_title_i18n?: Record<string, string>;
+    login_title_i18n?: Translations;
     login_description: string;
-    login_description_i18n?: Record<string, string>;
+    login_description_i18n?: Translations;
     captcha_enabled: boolean;
   };
 }
-export interface Challenge {
-  id: string;
-  image: string;
-  expires_in: number;
-}
+
+const auth = '/api/v1/admin/auth';
+const me = '/api/v1/admin/me';
+
 export const loginOptions = () =>
+  unwrap(http.get<ApiResponse<LoginOptions>>(auth + '/options', { skipAuthRefresh: true }));
+export const login = (username: string, password: string, captcha_token?: string) =>
   unwrap(
-    http.get<ApiResponse<LoginOptions>>('/api/v1/admin/auth/options', {
-      skipAuthRefresh: true,
+    http.post<ApiResponse<StaffSession | MfaChallenge>>(auth + '/session', {
+      username,
+      password,
+      captcha_token: captcha_token ?? null,
     }),
   );
-export const issueCaptcha = () =>
+/** The second step is bound to the challenge's own CSRF nonce, not a staff cookie. */
+export const completeMfaLogin = (challenge: MfaChallenge, code: string) =>
   unwrap(
-    http.post<ApiResponse<Challenge>>('/api/v1/admin/auth/captcha', {}, { skipAuthRefresh: true }),
+    http.post<ApiResponse<StaffSession>>(
+      auth + '/session/mfa',
+      { challenge: challenge.challenge, code },
+      { headers: { 'x-csrf-token': challenge.csrf_token } },
+    ),
   );
+export const revokeSession = () => http.post(auth + '/logout', {}, { skipAuthRefresh: true });
+
+export const fetchAdminMe = (probe = false) =>
+  unwrap(http.get<ApiResponse<AdminMe>>(me, { skipAuthLogout: probe }));
+export interface ProfileUpdate {
+  display_name: string;
+  avatar?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  password?: string;
+  current_password?: string;
+}
+export const updateAdminMe = (body: ProfileUpdate) =>
+  unwrap(http.put<ApiResponse<AdminMe>>(me, body));
+export const fetchMyPermissions = () =>
+  unwrap(http.get<ApiResponse<string[]>>(me + '/permissions'));
+
+export interface MyNotice {
+  id: string;
+  title: string;
+  body: string;
+  level: 'info' | 'warning' | 'critical';
+  starts_at: number | null;
+  ends_at: number | null;
+  created_at: number;
+}
+export const fetchMyNotices = () => unwrap(http.get<ApiResponse<MyNotice[]>>(me + '/notices'));
+
+export interface PersonalToken {
+  id: string;
+  name: string;
+  created_at: number;
+  expires_at: number;
+  last_used_at: number | null;
+  revoked_at: number | null;
+}
+export const listMyTokens = () => unwrap(http.get<ApiResponse<PersonalToken[]>>(me + '/tokens'));
+export const createMyToken = (name: string, expires_in_days: number | null) =>
+  unwrap(
+    http.post<ApiResponse<PersonalToken & { token: string }>>(me + '/tokens', {
+      name,
+      expires_in_days,
+    }),
+  );
+export const revokeMyToken = (id: string) =>
+  unwrap(http.delete<ApiResponse<string>>(me + '/tokens/' + encodeURIComponent(id)));
+
+export interface MfaStatus {
+  configured: boolean;
+  enabled: boolean;
+  enrollment_expires_at: number | null;
+  verified_until: number | null;
+  recovery_codes_remaining: number;
+}
+export const fetchMfaStatus = () => unwrap(http.get<ApiResponse<MfaStatus>>(me + '/mfa'));
+export const startMfaEnrollment = (current_password: string) =>
+  unwrap(
+    http.post<ApiResponse<{ provisioning_uri: string; expires_at: number }>>(
+      me + '/mfa/enrollment',
+      { current_password },
+    ),
+  );
+export const confirmMfa = (code: string) =>
+  unwrap(http.post<ApiResponse<{ recovery_codes: string[] }>>(me + '/mfa/confirm', { code }));
+export const verifyMfa = (code: string) =>
+  unwrap(http.post<ApiResponse<MfaStatus>>(me + '/mfa/verify', { code }));
+export const disableMfa = (current_password: string, code: string) =>
+  unwrap(http.delete<ApiResponse<unknown>>(me + '/mfa', { data: { current_password, code } }));

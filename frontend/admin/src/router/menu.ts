@@ -1,0 +1,161 @@
+import type { Component } from 'vue';
+import {
+  BookOutline,
+  BusinessOutline,
+  CubeOutline,
+  DocumentTextOutline,
+  FolderOpenOutline,
+  GridOutline,
+  MegaphoneOutline,
+  PeopleOutline,
+  SettingsOutline,
+  ShieldCheckmarkOutline,
+  TimeOutline,
+} from '@vicons/ionicons5';
+
+/** One code-owned menu entry; leaves are routes, shown only with their permission code. */
+export interface AdminMenuNode {
+  key: string;
+  label: string;
+  icon: Component;
+  route_name?: string;
+  path?: string;
+  permission?: string;
+  component?: () => Promise<unknown>;
+  children?: AdminMenuNode[];
+}
+
+export const adminMenu: AdminMenuNode[] = [
+  {
+    key: 'overview',
+    label: 'Overview',
+    icon: GridOutline,
+    route_name: 'overview',
+    path: 'overview',
+    component: () => import('@/views/OverviewView.vue'),
+  },
+  {
+    key: 'admin:rbac',
+    label: 'Access control',
+    icon: ShieldCheckmarkOutline,
+    children: [
+      {
+        key: 'rbac-employees',
+        label: 'Users',
+        icon: PeopleOutline,
+        route_name: 'rbac-employees',
+        path: 'rbac/employees',
+        permission: 'admin:rbac:employees',
+        component: () => import('@/views/rbac/EmployeesView.vue'),
+      },
+      {
+        key: 'rbac-roles',
+        label: 'Roles',
+        icon: ShieldCheckmarkOutline,
+        route_name: 'rbac-roles',
+        path: 'rbac/roles',
+        permission: 'admin:rbac:roles',
+        component: () => import('@/views/rbac/RolesView.vue'),
+      },
+      {
+        key: 'rbac-tenants',
+        label: 'Tenants',
+        icon: BusinessOutline,
+        route_name: 'rbac-tenants',
+        path: 'tenants',
+        permission: 'catalog:tenants:read',
+        component: () => import('@/views/rbac/TenantsView.vue'),
+      },
+    ],
+  },
+  {
+    key: 'admin:system',
+    label: 'System',
+    icon: SettingsOutline,
+    children: [
+      {
+        key: 'settings',
+        label: 'Settings',
+        icon: SettingsOutline,
+        route_name: 'settings',
+        path: 'system/settings',
+        permission: 'admin:settings',
+        component: () => import('@/views/SettingsView.vue'),
+      },
+      {
+        key: 'notices',
+        label: 'Notices',
+        icon: MegaphoneOutline,
+        route_name: 'notices',
+        path: 'system/notices',
+        permission: 'admin:notices',
+        component: () => import('@/views/NoticesView.vue'),
+      },
+      {
+        key: 'dictionaries',
+        label: 'Dictionaries',
+        icon: BookOutline,
+        route_name: 'dictionaries',
+        path: 'system/dictionaries',
+        permission: 'admin:dictionaries',
+        component: () => import('@/views/DictionaryView.vue'),
+      },
+      {
+        key: 'jobs',
+        label: 'Jobs',
+        icon: TimeOutline,
+        route_name: 'jobs',
+        path: 'system/jobs',
+        permission: 'admin:jobs',
+        component: () => import('@/views/JobsView.vue'),
+      },
+      {
+        key: 'files',
+        label: 'Files',
+        icon: FolderOpenOutline,
+        route_name: 'files',
+        path: 'system/files',
+        permission: 'admin:files',
+        component: () => import('@/views/FilesView.vue'),
+      },
+      {
+        key: 'operation-logs',
+        label: 'Operation logs',
+        icon: DocumentTextOutline,
+        route_name: 'operation-logs',
+        path: 'system/operation-logs',
+        permission: 'admin:logs',
+        component: () => import('@/views/OperationLogsView.vue'),
+      },
+    ],
+  },
+  {
+    key: 'admin:examples',
+    label: 'Examples',
+    icon: CubeOutline,
+    children: [
+      {
+        key: 'assets',
+        label: 'Assets',
+        icon: CubeOutline,
+        route_name: 'assets',
+        path: 'examples/assets',
+        permission: 'admin:assets',
+        component: () => import('@/views/AssetView.vue'),
+      },
+    ],
+  },
+];
+
+export function menuLeaves(nodes: AdminMenuNode[] = adminMenu): AdminMenuNode[] {
+  return nodes.flatMap((n) => (n.children ? menuLeaves(n.children) : [n]));
+}
+
+/** The menu the current permission codes allow; empty groups disappear. */
+export function visibleMenu(codes: string[], nodes: AdminMenuNode[] = adminMenu): AdminMenuNode[] {
+  return nodes.flatMap((n) => {
+    if (!n.children) return !n.permission || codes.includes(n.permission) ? [n] : [];
+    const children = visibleMenu(codes, n.children);
+    return children.length ? [{ ...n, children }] : [];
+  });
+}

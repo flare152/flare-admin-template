@@ -1,0 +1,199 @@
+.dictionary-workspace {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 0;
+  align-items: stretch;
+}
+.category-panel {
+  padding: 14px 12px;
+  border-right: 1px solid var(--console-line);
+}
+.category-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px 16px;
+  font-weight: 600;
+  color: var(--console-ink);
+}
+.category-heading > span {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.category-list button {
+  font: inherit;
+  font-size: 13px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: transparent;
+  border: 0;
+  border-left: 3px solid transparent;
+  border-radius: 6px;
+  padding: 11px 12px;
+  margin-bottom: 4px;
+  color: var(--console-muted);
+  cursor: pointer;
+  text-align: left;
+}
+.category-list button > span:first-child {
+  overflow-wrap: anywhere;
+}
+.category-list button:hover {
+  background: var(--console-soft);
+}
+.category-list button.active {
+  background: color-mix(in srgb, var(--console-blue) 9%, transparent);
+  color: var(--console-blue);
+  border-left-color: var(--console-blue);
+  font-weight: 600;
+}
+.category-count {
+  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-size: 11px;
+  border-radius: 5px;
+  padding: 1px 6px;
+  background: var(--console-soft);
+}
+.category-divider {
+  padding: 18px 12px 10px;
+  font-size: 11px;
+  color: var(--console-muted);
+  display: flex;
+  justify-content: space-between;
+  border-top: 1px solid var(--console-line);
+  margin-top: 12px;
+}
+.category-hint {
+  padding: 0 12px;
+  color: var(--console-muted);
+  font-size: 12px;
+  line-height: 1.8;
+}
+.category-actions {
+  border-top: 1px solid var(--console-line);
+  margin-top: 22px;
+  padding: 14px 12px 0;
+}
+.category-actions > span {
+  display: block;
+  overflow-wrap: anywhere;
+  color: var(--console-muted);
+  margin-bottom: 12px;
+}
+.category-mobile {
+  display: none;
+}
+.dictionary-main {
+  min-width: 0;
+  display: flex;
+  min-height: 0;
+}
+.preview-description {
+  color: #748298;
+  font-size: 13px;
+  margin: 0 0 16px;
+}
+.preview-description:last-child {
+  margin: 16px 0 0;
+}
+:deep(.dictionary-name) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 0;
+}
+:deep(.dictionary-symbol) {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 36px;
+  background: var(--console-soft);
+  color: var(--console-blue);
+  border-radius: 7px;
+  flex-shrink: 0;
+}
+:deep(.dictionary-code) {
+  color: var(--console-muted);
+  margin-top: 4px;
+  font-size: 11px;
+}
+.item-help {
+  font-size: 12px;
+  color: #748298;
+  line-height: 1.8;
+}
+.dictionary-item-scroll {
+  overflow-x: auto;
+}
+.dictionary-item-head,
+.dictionary-item-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 72px 40px 32px;
+  gap: 10px;
+  align-items: center;
+  min-width: 490px;
+  margin-bottom: 12px;
+}
+.dictionary-item-head {
+  color: #748298;
+  font-size: 12px;
+}
+@media (max-width: 1100px) {
+  .dictionary-workspace {
+    grid-template-columns: 180px minmax(0, 1fr);
+    gap: 0;
+  }
+}
+@media (max-width: 800px) {
+  .dictionary-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .category-panel {
+    border-right: 0;
+    border-bottom: 1px solid var(--console-line);
+    min-height: 0;
+    padding: 12px 16px;
+  }
+  .category-heading {
+    padding: 0 0 8px;
+  }
+  .category-mobile {
+    display: block;
+  }
+  .category-list {
+    display: none;
+  }
+  .category-actions {
+    margin-top: 12px;
+    padding: 12px 0 0;
+  }
+}
+
+.dictionary-workspace {
+  flex: 1;
+  min-height: 0;
+}
+.category-panel {
+  min-height: 0;
+  overflow-y: auto;
+}
+.dictionary-table {
+  flex: 1;
+  min-height: 0;
+}
+.dictionary-table :deep(.list-page__panel) {
+  border: 0;
+  border-radius: 0;
+}
+@media (max-width: 800px) {
+  .dictionary-workspace {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .category-panel {
+    max-height: 180px;
+  }
+}

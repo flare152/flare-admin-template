@@ -7,16 +7,6 @@ import { useRoute, useRouter, RouterLink } from 'vue-router';
 import { NIcon, useMessage, type MenuOption } from 'naive-ui';
 import {
   GridOutline,
-  CubeOutline,
-  SettingsOutline,
-  PeopleOutline,
-  ShieldCheckmarkOutline,
-  BookOutline,
-  TimeOutline,
-  DocumentTextOutline,
-  FolderOpenOutline,
-  KeyOutline,
-  BusinessOutline,
   SearchOutline,
   SunnyOutline,
   MoonOutline,
@@ -26,7 +16,8 @@ import {
 } from '@vicons/ionicons5';
 import { useAuthStore } from '@/stores/auth';
 import { useUiStore } from '@/stores/ui';
-import { revokeSession, type AdminMenuNode } from '@/api/admin';
+import { revokeSession } from '@/api/admin';
+import { visibleMenu, type AdminMenuNode } from '@/router/menu';
 import { appConfig } from '@/config';
 const auth = useAuthStore(),
   ui = useUiStore(),
@@ -36,43 +27,31 @@ const auth = useAuthStore(),
 const collapsed = ref(window.matchMedia('(max-width: 900px)').matches),
   search = ref(''),
   showSearch = ref(false);
-const menuIcons: Record<string, typeof GridOutline> = {
-  'rbac-employees': PeopleOutline,
-  'rbac-roles': ShieldCheckmarkOutline,
-  'rbac-permissions': KeyOutline,
-  'rbac-tenants': BusinessOutline,
-  'admin:system': SettingsOutline,
-  'admin:examples': CubeOutline,
-  assets: CubeOutline,
-  'admin:rbac': ShieldCheckmarkOutline,
-  settings: SettingsOutline,
-  dictionaries: BookOutline,
-  jobs: TimeOutline,
-  files: FolderOpenOutline,
-  'operation-logs': DocumentTextOutline,
-};
 function build(nodes: AdminMenuNode[]): MenuOption[] {
   return nodes.map((n) => ({
     key: n.route_name || n.key,
-    icon: () => h(NIcon, { component: menuIcons[n.route_name || n.key] || GridOutline }),
+    icon: () => h(NIcon, { component: n.icon }),
     label: n.route_name
       ? () => h(RouterLink, { to: { name: n.route_name! } }, () => menuLabel(n))
       : menuLabel(n),
     children: n.children?.length ? build(n.children) : undefined,
   }));
 }
-const menus = computed(() => build(auth.menuTree));
+const menuTree = computed(() => visibleMenu(auth.permissionCodes));
+const menus = computed(() => build(menuTree.value));
 function flatten(nodes: AdminMenuNode[]): AdminMenuNode[] {
   return nodes.flatMap((n) => [n, ...flatten(n.children || [])]);
 }
-const all = computed(() => flatten(auth.menuTree));
+const all = computed(() => flatten(menuTree.value));
 const title = computed(
   () => menuLabel(all.value.find((n) => n.route_name === route.name)) || t('navigation.profile'),
 );
 const section = computed(
   () =>
     menuLabel(
-      auth.menuTree.find((n) => flatten(n.children || []).some((c) => c.route_name === route.name)),
+      menuTree.value.find((n) =>
+        flatten(n.children || []).some((c) => c.route_name === route.name),
+      ),
     ) || t('navigation.administration'),
 );
 watch(
@@ -84,9 +63,9 @@ watch(
 );
 const expanded = ref<string[]>([]);
 watch(
-  [() => route.name, () => auth.menuTree],
+  [() => route.name, menuTree],
   () => {
-    const parent = auth.menuTree.find((n) =>
+    const parent = menuTree.value.find((n) =>
       flatten(n.children || []).some((c) => c.route_name === route.name),
     );
     if (parent && !expanded.value.includes(parent.key)) expanded.value.push(parent.key);

@@ -1,140 +1,99 @@
-import { http, unwrap, type ApiResponse } from '@/api/http';
-import type { IamEmployee, IamRole } from './types';
+import { auditReason, http, unwrap, type ApiResponse } from '@/api/http';
+import type { IamBinding, IamEmployee } from './types';
 
-function tenantHeader(tenantId?: string) {
-  const id = tenantId?.trim();
-  return id ? { params: { tenant_id: id } } : undefined;
+const base = '/api/v1/admin/rbac/employees';
+const one = (id: string) => `${base}/${encodeURIComponent(id)}`;
+
+/** `org_id` omitted: the caller's own tenant, or platform scope for platform staff. */
+function scope(orgId?: string) {
+  return orgId ? { org_id: orgId } : {};
 }
 
-export async function listEmployees(params?: {
-  limit?: number;
-  offset?: number;
-  username?: string;
-  display_name?: string;
-  phone?: string;
-  email?: string;
-  tenant_id?: string;
-}) {
-  return unwrap(
-    http.get<ApiResponse<IamEmployee[]>>('/api/v1/admin/rbac/employees', { params: params ?? {} }),
-  );
-}
-
-export async function getEmployee(id: string) {
-  return unwrap(http.get<ApiResponse<IamEmployee>>(`/api/v1/admin/rbac/employees/${id}`));
-}
-
-export async function createEmployee(
-  body: {
-    username: string;
-    password: string;
-    display_name?: string;
-    avatar?: string;
-    phone?: string;
-    email?: string;
-    attrs?: Record<string, unknown>;
-  },
-  tenantId?: string,
+export async function listEmployees(
+  params: { keyword?: string; limit?: number; offset?: number } = {},
+  orgId?: string,
 ) {
   return unwrap(
-    http.post<ApiResponse<IamEmployee>>(
-      '/api/v1/admin/rbac/employees',
-      body,
-      tenantHeader(tenantId),
-    ),
+    http.get<ApiResponse<IamEmployee[]>>(base, { params: { ...params, ...scope(orgId) } }),
   );
 }
 
-export async function updateEmployee(
-  id: string,
-  body: {
-    display_name?: string;
-    is_active?: boolean;
-    avatar?: string;
-    phone?: string;
-    email?: string;
-    attrs?: Record<string, unknown>;
-  },
-) {
-  return unwrap(http.put<ApiResponse<IamEmployee>>(`/api/v1/admin/rbac/employees/${id}`, body));
+export async function getEmployee(id: string, orgId?: string) {
+  return unwrap(http.get<ApiResponse<IamEmployee>>(one(id), { params: scope(orgId) }));
 }
 
-export interface EmployeePasswordResult {
-  employee: IamEmployee;
-  /** 仅重置（未传 password）时返回，供一次性展示与复制 */
-  new_password?: string | null;
+export type EmployeeCreate = {
+  username: string;
+  display_name: string;
+  password: string;
+  avatar?: string | null;
+  phone?: string | null;
+  email?: string | null;
+};
+
+export async function createEmployee(body: EmployeeCreate, orgId?: string) {
+  return unwrap(http.post<ApiResponse<IamEmployee>>(base, body, { params: scope(orgId) }));
 }
 
-/** POST body：传入且非空的 `password` 为改密；缺省或空串为重置并返回 `new_password`。 */
-export async function setEmployeePassword(
-  employeeId: string,
-  body: { password?: string },
-  tenantId?: string,
-) {
+export type EmployeeUpdate = {
+  display_name?: string | null;
+  is_active?: boolean | null;
+  avatar?: string | null;
+  phone?: string | null;
+  email?: string | null;
+};
+
+export async function updateEmployee(id: string, body: EmployeeUpdate, orgId?: string) {
+  return unwrap(http.put<ApiResponse<IamEmployee>>(one(id), body, { params: scope(orgId) }));
+}
+
+export async function setEmployeePassword(id: string, password: string, orgId?: string) {
   return unwrap(
-    http.post<ApiResponse<EmployeePasswordResult>>(
-      `/api/v1/admin/rbac/employees/${encodeURIComponent(employeeId)}/password`,
-      body,
-      tenantHeader(tenantId),
-    ),
+    http.post<ApiResponse<null>>(`${one(id)}/password`, { password }, { params: scope(orgId) }),
   );
 }
 
-export async function deleteEmployee(employeeId: string, tenantId?: string) {
+export async function resetEmployeeMfa(id: string, reason: string, orgId?: string) {
   return unwrap(
-    http.delete<ApiResponse<string>>(
-      `/api/v1/admin/rbac/employees/${encodeURIComponent(employeeId)}`,
-      tenantHeader(tenantId),
+    http.post<ApiResponse<{ changed: boolean }>>(
+      `${one(id)}/mfa/reset`,
+      {},
+      { params: scope(orgId), headers: auditReason(reason) },
     ),
   );
 }
 
-export async function assignEmployeeRole(
-  employeeId: string,
-  body: { role_id: string },
-  tenantId?: string,
-) {
+export async function deleteEmployee(id: string, reason: string, orgId?: string) {
   return unwrap(
-    http.post<ApiResponse<string>>(
-      `/api/v1/admin/rbac/employees/${encodeURIComponent(employeeId)}/roles`,
-      body,
-      tenantHeader(tenantId),
-    ),
+    http.delete<ApiResponse<null>>(one(id), { params: scope(orgId), headers: auditReason(reason) }),
   );
 }
 
-export async function removeEmployeeRole(
-  employeeId: string,
-  body: { role_id: string },
-  tenantId?: string,
-) {
+export async function assignEmployeeRole(id: string, role_id: string, orgId?: string) {
   return unwrap(
-    http.delete<ApiResponse<string>>(
-      `/api/v1/admin/rbac/employees/${encodeURIComponent(employeeId)}/roles`,
-      { data: body, ...tenantHeader(tenantId) },
+    http.post<ApiResponse<{ changed: boolean }>>(
+      `${one(id)}/roles`,
+      { role_id },
+      { params: scope(orgId) },
     ),
   );
 }
 
-export async function listEmployeeRoles(employeeId: string, tenantId?: string) {
+export async function removeEmployeeRole(id: string, role_id: string, orgId?: string) {
   return unwrap(
-    http.get<ApiResponse<IamRole[]>>(
-      `/api/v1/admin/rbac/employees/${encodeURIComponent(employeeId)}/roles`,
-      tenantHeader(tenantId),
-    ),
+    http.delete<ApiResponse<{ changed: boolean }>>(`${one(id)}/roles`, {
+      data: { role_id },
+      params: scope(orgId),
+    }),
   );
 }
 
-export async function getEmployeePermissions(employeeId: string, tenantId?: string) {
+export async function listEmployeeRoles(id: string, orgId?: string) {
+  return unwrap(http.get<ApiResponse<IamBinding[]>>(`${one(id)}/roles`, { params: scope(orgId) }));
+}
+
+export async function getEmployeePermissions(id: string, orgId?: string) {
   return unwrap(
-    http.get<ApiResponse<string[]>>(
-      `/api/v1/admin/rbac/employees/${encodeURIComponent(employeeId)}/permissions`,
-      tenantHeader(tenantId),
-    ),
+    http.get<ApiResponse<string[]>>(`${one(id)}/permissions`, { params: scope(orgId) }),
   );
-}
-
-/** 当前登录主体在租户下的扁平权限码（租户来自 JWT）。 */
-export async function getMyPermissions() {
-  return unwrap(http.get<ApiResponse<string[]>>('/api/v1/admin/me/permissions'));
 }

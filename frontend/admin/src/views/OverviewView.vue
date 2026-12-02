@@ -1,27 +1,24 @@
 <script setup lang="ts">
 import { errorMessage } from '@/api/errors';
-import { computed } from 'vue';
-
-import { t } from '@/i18n';
-
-import { ref, onMounted } from 'vue';
-import { systemGet } from '@/api/system';
+import { computed, ref, onMounted } from 'vue';
+import { t, menuLabel, localizedDateTime } from '@/i18n';
+import { fetchMyNotices, type MyNotice } from '@/api/admin';
 import { useAuthStore } from '@/stores/auth';
+import { menuLeaves, visibleMenu } from '@/router/menu';
 const auth = useAuthStore(),
-  stats = ref<Record<string, number>>({}),
+  notices = ref<MyNotice[]>([]),
   error = ref(''),
   loading = ref(false);
-const metrics = computed(() => [
-  ['employees', t('overview.users')],
-  ['dictionaries', t('dictionary.title')],
-  ['jobs', t('job.title')],
-  ['operations', t('overview.operations')],
-]);
+const links = computed(() =>
+  menuLeaves(visibleMenu(auth.permissionCodes)).filter((n) => n.route_name !== 'overview'),
+);
+const alertType = (level: MyNotice['level']) =>
+  level === 'critical' ? 'error' : level === 'warning' ? 'warning' : 'info';
 async function load() {
   loading.value = true;
   error.value = '';
   try {
-    stats.value = await systemGet('/overview');
+    notices.value = await fetchMyNotices();
   } catch (e) {
     error.value = errorMessage(e);
   } finally {
@@ -39,47 +36,46 @@ onMounted(load);
       </div>
       <n-button @click="load" :loading="loading">{{ t('overview.refresh') }}</n-button>
     </header>
-    <n-alert v-if="error" type="error">{{ error }}</n-alert>
-    <div class="section-note">
-      {{
-        auth.appMode === 'single'
-          ? t('overview.applicationScope')
-          : auth.tenantId
-            ? t('overview.tenantScope')
-            : t('overview.platformScope')
-      }}
-    </div>
-    <n-grid :cols="4" :x-gap="18" responsive="screen" item-responsive
-      ><n-grid-item v-for="[key, label] in metrics" :key="key" span="2 m:1"
-        ><n-card size="small" style="margin-bottom: 18px"
-          ><span style="color: #7a8782; font-size: 13px">{{ label }}</span>
-          <div style="font-size: 34px; font-weight: 500; margin-top: 14px">
-            {{ stats[key] ?? '—' }}
-          </div></n-card
-        ></n-grid-item
-      ></n-grid
-    ><n-card :title="t('overview.attention')"
-      ><n-alert v-if="stats.failed_runs" type="warning">{{
-        t('overview.failedRuns', { count: stats.failed_runs })
-      }}</n-alert
-      ><n-empty v-else :description="t('overview.noFailures')" style="padding: 38px 0" /></n-card
-    ><n-card :title="t('overview.about')" style="margin-top: 20px"
-      ><n-grid :cols="3" :x-gap="24"
-        ><n-grid-item
-          ><strong>{{ t('overview.permissions') }}</strong>
-          <p>{{ t('overview.permissionsHelp') }}</p></n-grid-item
-        ><n-grid-item
-          ><strong>{{ t('overview.ownership') }}</strong>
-          <p>
-            {{
-              auth.appMode === 'single' ? t('overview.applicationData') : t('overview.tenantData')
-            }}
-          </p></n-grid-item
-        ><n-grid-item
-          ><strong>{{ t('login.audit') }}</strong>
-          <p>{{ t('overview.auditHelp') }}</p></n-grid-item
-        ></n-grid
-      ></n-card
-    >
+    <n-card size="small" style="margin-bottom: 20px">
+      <n-descriptions label-placement="left" :column="1" size="small">
+        <n-descriptions-item :label="t('user.account')">{{ auth.meUsername }}</n-descriptions-item>
+        <n-descriptions-item :label="t('overview.scope')">{{
+          auth.appMode === 'single'
+            ? t('overview.applicationScope')
+            : auth.tenantId
+              ? t('overview.tenantLabel', { id: auth.tenantId })
+              : t('overview.platformScope')
+        }}</n-descriptions-item>
+      </n-descriptions>
+    </n-card>
+    <n-card :title="t('notice.mine')" style="margin-bottom: 20px">
+      <n-alert v-if="error" type="error">{{ error }}</n-alert>
+      <n-space v-else-if="notices.length" vertical>
+        <n-alert v-for="n in notices" :key="n.id" :type="alertType(n.level)" :title="n.title"
+          >{{ n.body }}
+          <div v-if="n.ends_at" class="notice-meta">
+            {{ t('notice.until', { time: localizedDateTime(n.ends_at) }) }}
+          </div></n-alert
+        >
+      </n-space>
+      <n-empty v-else :description="t('notice.none')" />
+    </n-card>
+    <n-card :title="t('overview.quickLinks')">
+      <n-space v-if="links.length"
+        ><router-link v-for="n in links" :key="n.key" :to="{ name: n.route_name }"
+          ><n-button secondary
+            ><template #icon><n-icon :component="n.icon" /></template>{{ menuLabel(n) }}</n-button
+          ></router-link
+        ></n-space
+      >
+      <n-empty v-else :description="t('navigation.noFeatures')" />
+    </n-card>
   </section>
 </template>
+<style scoped>
+.notice-meta {
+  margin-top: 6px;
+  font-size: 12px;
+  opacity: 0.7;
+}
+</style>

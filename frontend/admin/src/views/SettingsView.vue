@@ -53,6 +53,8 @@ const tenants = ref<{ label: string; value: string }[]>([]),
   domainSaving = ref(false),
   domainsReady = ref(false);
 const isPlatform = computed(() => !auth.tenantId && auth.appMode === 'multi');
+/** Login domains are a platform capability with their own code. */
+const canDomains = computed(() => isPlatform.value && auth.hasButton('admin:rbac:tenants:domains'));
 const scopes = computed(() => [{ label: t('settings.defaults'), value: '' }, ...tenants.value]);
 const fields = computed(
   () =>
@@ -131,10 +133,12 @@ async function loadPlatform() {
   domainsReady.value = false;
   try {
     const [rows, domains] = await Promise.all([
-      listTenants(),
-      unwrap(http.get<ApiResponse<Binding[]>>('/api/v1/admin/system/domains')),
+      auth.hasButton('catalog:tenants:read') ? listTenants({ limit: 100 }) : [],
+      canDomains.value
+        ? unwrap(http.get<ApiResponse<Binding[]>>('/api/v1/admin/system/domains'))
+        : [],
     ]);
-    tenants.value = rows.map((t) => ({ label: t.name + ' (' + t.code + ')', value: t.id }));
+    tenants.value = rows.map((t) => ({ label: t.name + ' (' + t.code + ')', value: t.tenant_id }));
     bindings.value = domains;
     domainsReady.value = true;
   } catch (e) {
@@ -255,7 +259,7 @@ onMounted(async () => {
       ></n-card
     >
     <n-card
-      v-if="isPlatform"
+      v-if="canDomains"
       :title="t('settings.domains')"
       :segmented="{ content: true }"
       style="margin-top: 24px"

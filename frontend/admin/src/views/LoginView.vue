@@ -4,39 +4,73 @@ import { t, localizedText } from '@/i18n';
 
 import LanguageSelect from '@/components/LanguageSelect.vue';
 import { ref, onMounted, onBeforeUnmount, watchEffect } from 'vue';
-import { useRouter } from 'vue-router';
-import { login, loginOptions, issueCaptcha, type LoginOptions, type Challenge } from '@/api/admin';
+import {
+  login,
+  completeMfaLogin,
+  loginOptions,
+  type LoginOptions,
+  type MfaChallenge,
+} from '@/api/admin';
+import { solveCaptcha } from '@/api/humanVerification';
 import { useAuthStore } from '@/stores/auth';
-import { syncDynamicAdminRoutes, resolvePostLoginNavigation } from '@/router';
-const router = useRouter(),
-  auth = useAuthStore();
+import { replaceAfterLogin, resolvePostLoginNavigation } from '@/router';
+const auth = useAuthStore();
 const username = ref(''),
   password = ref(''),
-  remember = ref(false),
   busy = ref(false),
   visible = ref(false),
-  error = ref('');
+  error = ref(''),
+  captchaSolving = ref(false);
+/** Second step after a password accepted for an MFA-enabled account. */
+const mfa = ref<MfaChallenge>(),
+  factor = ref(''),
+  mfaRemaining = ref(0);
+let mfaDeadline = 0,
+  timer: ReturnType<typeof setInterval> | undefined;
+function clearMfa() {
+  mfa.value = undefined;
+  factor.value = '';
+  mfaRemaining.value = 0;
+}
 async function submit() {
   if (busy.value || !options.value || loading.value) return;
   error.value = '';
-  if (!username.value.trim() || !password.value) {
-    error.value = t('login.credentialsRequired');
+  const second = mfa.value;
+  if (second ? !factor.value.trim() : !username.value.trim() || !password.value) {
+    error.value = second ? t('mfa.codeRequired') : t('login.credentialsRequired');
     return;
   }
   busy.value = true;
   try {
-    const out = await login(username.value.trim(), password.value, {
-      captcha_id: challenge.value?.id,
-      captcha_answer: answer.value,
-    });
-    auth.setToken(out.access_token, remember.value, out.expires_in);
-    await auth.ensureMe();
-    await auth.ensureTenantContext();
-    syncDynamicAdminRoutes(auth.menuTree);
-    await router.replace(resolvePostLoginNavigation());
+    let out;
+    if (second) out = await completeMfaLogin(second, factor.value.trim());
+    else {
+      captchaSolving.value = options.value.captcha.required;
+      let token: string | undefined;
+      try {
+        token = await solveCaptcha(options.value.captcha);
+      } catch {
+        error.value = t('login.verificationUnavailable');
+        return;
+      } finally {
+        captchaSolving.value = false;
+      }
+      out = await login(username.value.trim(), password.value, token);
+    }
+    if (out.status === 'mfa_required') {
+      mfa.value = out;
+      mfaDeadline = Date.now() + out.expires_in * 1000;
+      mfaRemaining.value = out.expires_in;
+      return;
+    }
+    password.value = '';
+    clearMfa();
+    auth.applySession(out);
+    await replaceAfterLogin(resolvePostLoginNavigation());
   } catch (e) {
     error.value = errorMessage(e);
-    await loadOptions();
+    factor.value = '';
+    if (!second) await loadOptions();
   } finally {
     busy.value = false;
   }
@@ -49,38 +83,12 @@ watchEffect(() => {
       options.value.settings.site_name_i18n,
     );
 });
-const challenge = ref<Challenge>();
-const answer = ref('');
-const loading = ref(true),
-  captchaLoading = ref(false),
-  remaining = ref(0);
-let deadline = 0,
-  timer: ReturnType<typeof setInterval> | undefined;
-async function refreshCaptcha() {
-  if (captchaLoading.value) return;
-  captchaLoading.value = true;
-  challenge.value = undefined;
-  answer.value = '';
-  try {
-    challenge.value = await issueCaptcha();
-    deadline = Date.now() + challenge.value.expires_in * 1000;
-    remaining.value = challenge.value.expires_in;
-  } catch (e) {
-    error.value = errorMessage(e);
-  } finally {
-    captchaLoading.value = false;
-  }
-}
+const loading = ref(true);
 async function loadOptions() {
   loading.value = true;
   options.value = undefined;
   try {
     options.value = await loginOptions();
-    if (options.value.settings.captcha_enabled) await refreshCaptcha();
-    else {
-      challenge.value = undefined;
-      answer.value = '';
-    }
   } catch (e) {
     error.value = errorMessage(e);
   } finally {
@@ -90,7 +98,12 @@ async function loadOptions() {
 onMounted(() => {
   void loadOptions();
   timer = setInterval(() => {
-    remaining.value = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+    if (!mfa.value) return;
+    mfaRemaining.value = Math.max(0, Math.ceil((mfaDeadline - Date.now()) / 1000));
+    if (!mfaRemaining.value && !busy.value) {
+      clearMfa();
+      error.value = t('mfa.challengeExpired');
+    }
   }, 1000);
 });
 onBeforeUnmount(() => clearInterval(timer));
@@ -217,106 +230,80 @@ onBeforeUnmount(() => clearInterval(timer));
           }}
         </p>
         <form @submit.prevent="submit" class="access-form">
-          <div class="field">
-            <label for="flare-username">{{ t('login.account') }}<span>ACCOUNT</span></label
-            ><input
-              id="flare-username"
-              v-model="username"
-              autocomplete="username"
-              :placeholder="t('login.accountPlaceholder')"
-              required
-              maxlength="128"
-              :aria-invalid="!!error"
-            />
-          </div>
-          <div class="field">
-            <label for="flare-password">{{ t('login.password') }}<span>PASSWORD</span></label>
-            <div class="password-field">
-              <input
-                id="flare-password"
-                v-model="password"
-                :type="visible ? 'text' : 'password'"
-                autocomplete="current-password"
-                :placeholder="t('login.passwordPlaceholder')"
+          <template v-if="!mfa">
+            <div class="field">
+              <label for="flare-username">{{ t('login.account') }}<span>ACCOUNT</span></label
+              ><input
+                id="flare-username"
+                v-model="username"
+                autocomplete="username"
+                :placeholder="t('login.accountPlaceholder')"
                 required
-                maxlength="256"
+                maxlength="128"
                 :aria-invalid="!!error"
-              /><button
-                type="button"
-                class="reveal"
-                @click="visible = !visible"
-                :aria-label="visible ? t('login.hidePassword') : t('login.showPassword')"
-                :aria-pressed="visible"
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path
-                    d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                  />
-                  <circle
-                    cx="12"
-                    cy="12"
-                    r="3"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                  />
-                  <path v-if="visible" d="M3 3l18 18" stroke="currentColor" stroke-width="1.5" />
-                </svg>
-              </button>
-            </div>
-          </div>
-          <div v-if="options?.settings.captcha_enabled" class="field">
-            <label for="flare-captcha">{{ t('login.captcha') }}<span>VERIFICATION</span></label>
-            <div class="captcha-row">
-              <input
-                id="flare-captcha"
-                v-model="answer"
-                inputmode="numeric"
-                autocomplete="off"
-                maxlength="5"
-                pattern="[0-9]{5}"
-                :placeholder="t('login.captchaPlaceholder')"
-                required
               />
-              <button
-                type="button"
-                class="captcha-image"
-                :disabled="captchaLoading"
-                @click="refreshCaptcha"
-                :aria-label="t('login.refreshCaptcha')"
-              >
-                <img
-                  v-if="challenge && remaining > 0"
-                  :src="challenge.image"
-                  :alt="t('login.captchaImage')"
-                /><span v-else>{{ captchaLoading ? t('login.loading') : t('login.refresh') }}</span>
-              </button>
             </div>
+            <div class="field">
+              <label for="flare-password">{{ t('login.password') }}<span>PASSWORD</span></label>
+              <div class="password-field">
+                <input
+                  id="flare-password"
+                  v-model="password"
+                  :type="visible ? 'text' : 'password'"
+                  autocomplete="current-password"
+                  :placeholder="t('login.passwordPlaceholder')"
+                  required
+                  maxlength="256"
+                  :aria-invalid="!!error"
+                /><button
+                  type="button"
+                  class="reveal"
+                  @click="visible = !visible"
+                  :aria-label="visible ? t('login.hidePassword') : t('login.showPassword')"
+                  :aria-pressed="visible"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                    />
+                    <circle
+                      cx="12"
+                      cy="12"
+                      r="3"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                    />
+                    <path v-if="visible" d="M3 3l18 18" stroke="currentColor" stroke-width="1.5" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </template>
+          <div v-else class="field">
+            <label for="flare-factor">{{ t('mfa.code') }}<span>MFA</span></label
+            ><input
+              id="flare-factor"
+              v-model="factor"
+              autocomplete="one-time-code"
+              maxlength="128"
+              :placeholder="t('mfa.codePlaceholder')"
+              required
+              autofocus
+            />
             <p class="captcha-hint">
-              {{ remaining > 0 ? t('login.captchaHelp') : t('login.captchaExpired')
-              }}<span v-if="challenge && remaining > 0"
-                >{{ remaining }} {{ t('login.seconds') }}</span
-              >
+              {{ t('mfa.loginHelp') }}<span>{{ mfaRemaining }} {{ t('login.seconds') }}</span>
             </p>
           </div>
-          <label class="remember"
-            ><input v-model="remember" type="checkbox" /><span>{{
-              t('login.remember')
-            }}</span></label
-          >
+          <p v-if="captchaSolving" class="captcha-hint">{{ t('login.verifying') }}</p>
           <p v-if="error" role="alert" class="login-error">{{ error }}</p>
           <button
             class="enter-button"
             type="submit"
-            :disabled="
-              busy ||
-              loading ||
-              !options ||
-              (options.settings.captcha_enabled && (!challenge || remaining === 0))
-            "
+            :disabled="busy || loading || !options"
             :aria-busy="busy || loading"
           >
             <span>{{
@@ -341,27 +328,6 @@ onBeforeUnmount(() => clearInterval(timer));
   </div>
 </template>
 <style scoped>
-.captcha-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 145px;
-  gap: 12px;
-}
-.captcha-image {
-  border: 1px solid #92a7ba40;
-  border-radius: 5px;
-  background: #e0edf7;
-  padding: 0;
-  overflow: hidden;
-  cursor: pointer;
-  color: #1e4470;
-  height: 50px;
-}
-.captcha-image img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
 .captcha-hint {
   display: flex;
   justify-content: space-between;

@@ -1,74 +1,67 @@
-import { http, unwrap, type ApiResponse } from '@/api/http';
-import type { IamRole } from './types';
+import { auditReason, http, unwrap, type ApiResponse } from '@/api/http';
+import type { IamRole, PermissionCatalogEntry } from './types';
 
-function tenantHeader(tenantId?: string) {
-  const id = tenantId?.trim();
-  return id ? { params: { tenant_id: id } } : undefined;
+const base = '/api/v1/admin/rbac/roles';
+
+/** `org_id` omitted: the caller's own tenant, or platform scope for platform staff. */
+function scope(orgId?: string) {
+  return orgId ? { org_id: orgId } : {};
 }
 
-/** 普通账号租户上下文来自 JWT；全局超级管理通过 `tenant_id` 查询参数选择管理对象。 */
-export async function listRoles(tenantId?: string) {
+export type RoleWrite = { code: string; name: string; description?: string | null };
+
+export async function listRoles(orgId?: string) {
+  return unwrap(http.get<ApiResponse<IamRole[]>>(base, { params: scope(orgId) }));
+}
+
+export async function createRole(body: RoleWrite, orgId?: string) {
+  return unwrap(http.post<ApiResponse<IamRole>>(base, body, { params: scope(orgId) }));
+}
+
+export async function getRole(roleId: string, orgId?: string) {
+  return unwrap(http.get<ApiResponse<IamRole>>(`${base}/${roleId}`, { params: scope(orgId) }));
+}
+
+export async function updateRole(roleId: string, body: RoleWrite, orgId?: string) {
   return unwrap(
-    http.get<ApiResponse<IamRole[]>>('/api/v1/admin/rbac/roles', tenantHeader(tenantId)),
+    http.put<ApiResponse<IamRole>>(`${base}/${roleId}`, body, { params: scope(orgId) }),
   );
 }
 
-export async function createRole(
-  body: { code: string; name: string; description?: string },
-  tenantId?: string,
-) {
+export async function deleteRole(roleId: string, reason: string, orgId?: string) {
   return unwrap(
-    http.post<ApiResponse<IamRole>>('/api/v1/admin/rbac/roles', body, tenantHeader(tenantId)),
+    http.delete<ApiResponse<null>>(`${base}/${roleId}`, {
+      params: scope(orgId),
+      headers: auditReason(reason),
+    }),
   );
 }
 
-export async function getRole(roleId: string, tenantId?: string) {
+export async function getRolePermissions(roleId: string, orgId?: string) {
   return unwrap(
-    http.get<ApiResponse<IamRole>>(`/api/v1/admin/rbac/roles/${roleId}`, tenantHeader(tenantId)),
-  );
-}
-
-export async function updateRole(
-  roleId: string,
-  body: { code: string; name: string; description?: string },
-  tenantId?: string,
-) {
-  return unwrap(
-    http.put<ApiResponse<IamRole>>(
-      `/api/v1/admin/rbac/roles/${roleId}`,
-      body,
-      tenantHeader(tenantId),
-    ),
-  );
-}
-
-export async function deleteRole(roleId: string, tenantId?: string) {
-  return unwrap(
-    http.delete<ApiResponse<string>>(`/api/v1/admin/rbac/roles/${roleId}`, tenantHeader(tenantId)),
+    http.get<ApiResponse<string[]>>(`${base}/${roleId}/permissions`, { params: scope(orgId) }),
   );
 }
 
 export async function grantRolePermissions(
   roleId: string,
   permission_codes: string[],
-  tenantId?: string,
+  orgId?: string,
 ) {
   return unwrap(
-    http.put<ApiResponse<string[]>>(
-      `/api/v1/admin/rbac/roles/${roleId}/permissions`,
-      {
-        permission_codes,
-      },
-      tenantHeader(tenantId),
+    http.put<ApiResponse<null>>(
+      `${base}/${roleId}/permissions`,
+      { permission_codes },
+      { params: scope(orgId) },
     ),
   );
 }
 
-export async function getRolePermissions(roleId: string, tenantId?: string) {
+/** The read-only code catalog the role editor chooses from. */
+export async function listPermissionCatalog(orgId?: string) {
   return unwrap(
-    http.get<ApiResponse<string[]>>(
-      `/api/v1/admin/rbac/roles/${roleId}/permissions`,
-      tenantHeader(tenantId),
-    ),
+    http.get<ApiResponse<PermissionCatalogEntry[]>>('/api/v1/admin/permission-catalog', {
+      params: scope(orgId),
+    }),
   );
 }

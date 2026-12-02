@@ -21,7 +21,7 @@ export function useDictionary(code: MaybeRefOrGetter<string>) {
     error.value = '';
     loading.value = false;
     const key = toValue(code);
-    if (!key || !auth.token || !auth.tenantId) return;
+    if (!key || !auth.isAuthenticated) return;
     loading.value = true;
     try {
       const rows = await systemGet<DictionaryOption[]>(
@@ -34,7 +34,7 @@ export function useDictionary(code: MaybeRefOrGetter<string>) {
       if (current === sequence) loading.value = false;
     }
   }
-  watch([() => toValue(code), () => auth.tenantId, () => auth.token, () => locale.value], reload, {
+  watch([() => toValue(code), () => auth.meId, () => locale.value], reload, {
     immediate: true,
     flush: 'sync',
   });

@@ -32,6 +32,14 @@
                 :placeholder="t('profile.keepUnchanged')"
               />
             </n-form-item>
+            <n-form-item :label="t('profile.currentPassword')">
+              <n-input
+                v-model:value="form.current_password"
+                type="password"
+                show-password-on="click"
+                :placeholder="t('profile.currentPasswordHelp')"
+              />
+            </n-form-item>
             <n-form-item :label="t('user.avatarUrl')">
               <n-input
                 v-model:value="form.avatar"
@@ -57,6 +65,8 @@
         </n-space>
       </n-spin>
     </n-card>
+    <ProfileMfaCard />
+    <ProfileTokensCard />
   </div>
 </template>
 
@@ -79,9 +89,11 @@ import {
   NText,
   useMessage,
 } from 'naive-ui';
-import type { AdminMe } from '@/api/admin';
+import type { AdminMe, ProfileUpdate } from '@/api/admin';
 import { fetchAdminMe, updateAdminMe } from '@/api/admin';
 import { useAuthStore } from '@/stores/auth';
+import ProfileMfaCard from './ProfileMfaCard.vue';
+import ProfileTokensCard from './ProfileTokensCard.vue';
 
 const message = useMessage();
 const auth = useAuthStore();
@@ -92,6 +104,7 @@ const detail = ref<AdminMe | null>(null);
 const form = ref({
   display_name: '',
   password: '',
+  current_password: '',
   avatar: '',
   phone: '',
   email: '',
@@ -109,6 +122,7 @@ function applyDetail(m: AdminMe) {
   form.value = {
     display_name: m.name?.trim() ?? '',
     password: '',
+    current_password: '',
     avatar: typeof m.avatar === 'string' ? m.avatar : '',
     phone: typeof m.phone === 'string' ? m.phone : '',
     email: typeof m.email === 'string' ? m.email : '',
@@ -130,29 +144,28 @@ async function reload() {
 async function submit() {
   saving.value = true;
   try {
-    const body: {
-      display_name?: string;
-      password?: string;
-      avatar?: string;
-      phone?: string;
-      email?: string;
-    } = {};
-    const name = form.value.display_name.trim();
-    body.display_name = name;
+    const body: ProfileUpdate = { display_name: form.value.display_name.trim() };
     const pw = form.value.password.trim();
-    if (pw) body.password = pw;
-    const prevAv = typeof detail.value?.avatar === 'string' ? detail.value.avatar.trim() : '';
-    const av = form.value.avatar.trim();
-    if (av !== prevAv) body.avatar = av;
-    const prevPh = typeof detail.value?.phone === 'string' ? detail.value.phone.trim() : '';
-    const ph = form.value.phone.trim();
-    if (ph !== prevPh) body.phone = ph;
-    const prevEm = typeof detail.value?.email === 'string' ? detail.value.email.trim() : '';
+    const current = form.value.current_password;
+    const prevEm = detail.value?.email?.trim() ?? '';
     const em = form.value.email.trim();
-    if (em !== prevEm) body.email = em;
+    // A new password or recovery email must be confirmed with the current password.
+    if ((pw || em !== prevEm) && !current) {
+      message.warning(t('profile.currentPasswordRequired'));
+      return;
+    }
+    if (pw) body.password = pw;
+    if (current) body.current_password = current;
+    const prevAv = detail.value?.avatar?.trim() ?? '';
+    const av = form.value.avatar.trim();
+    if (av !== prevAv) body.avatar = av || null;
+    const prevPh = detail.value?.phone?.trim() ?? '';
+    const ph = form.value.phone.trim();
+    if (ph !== prevPh) body.phone = ph || null;
+    if (em !== prevEm) body.email = em || null;
 
-    if (Object.keys(body).length === 0) {
-      message.info(t('profile.unchanged'));
+    if (!body.display_name) {
+      message.warning(t('profile.displayNameHelp'));
       return;
     }
 
@@ -182,6 +195,10 @@ onMounted(() => {
 <style scoped>
 .rbac-page {
   width: 100%;
+}
+.rbac-page {
+  display: grid;
+  gap: 16px;
 }
 .panel-card {
   width: 100%;

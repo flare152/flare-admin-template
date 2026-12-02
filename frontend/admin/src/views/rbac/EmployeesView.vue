@@ -2,48 +2,20 @@
   <section class="page table-page">
     <ListPage :loading="loading" @search="searchEmployees" @reset="resetSearch">
       <template #search>
-        <ListPageSearchField v-if="!auth.tenantId" :label="t('user.targetTenant')"
+        <ListPageSearchField
+          v-if="!auth.tenantId && tenantOptions.length"
+          :label="t('user.targetTenant')"
           ><n-select
             v-model:value="selectedTenant"
             :options="tenantOptions"
             :placeholder="t('user.tenantPlaceholder')"
-            @update:value="
-              page = 1;
-              reload();
-            "
+            @update:value="searchEmployees"
         /></ListPageSearchField>
-        <ListPageSearchField :label="t('user.username')">
+        <ListPageSearchField :label="t('common.keyword')">
           <n-input
-            v-model:value="filters.username"
+            v-model:value="keyword"
             clearable
-            :placeholder="t('user.usernamePlaceholder')"
-            @keyup.enter="searchEmployees"
-          />
-        </ListPageSearchField>
-        <ListPageSearchField :label="t('user.displayName')">
-          <n-input
-            v-model:value="filters.display_name"
-            clearable
-            :placeholder="t('user.displayNamePlaceholder')"
-            @keyup.enter="searchEmployees"
-          />
-        </ListPageSearchField>
-        <ListPageSearchField :label="t('user.phone')">
-          <n-input
-            v-model:value="filters.phone"
-            clearable
-            :placeholder="t('user.phonePlaceholder')"
-            @keyup.enter="searchEmployees"
-          />
-        </ListPageSearchField>
-      </template>
-
-      <template #search-extra>
-        <ListPageSearchField :label="t('user.email')">
-          <n-input
-            v-model:value="filters.email"
-            clearable
-            :placeholder="t('user.emailPlaceholder')"
+            :placeholder="t('user.keywordPlaceholder')"
             @keyup.enter="searchEmployees"
           />
         </ListPageSearchField>
@@ -111,14 +83,6 @@
       <n-form-item :label="t('user.email')">
         <n-input v-model:value="form.email" clearable :placeholder="t('common.optional')" />
       </n-form-item>
-      <n-form-item :label="t('user.attrs')">
-        <n-input
-          v-model:value="form.attrs_raw"
-          type="textarea"
-          :rows="6"
-          :placeholder="t('user.attrsPlaceholder')"
-        />
-      </n-form-item>
       <n-form-item v-if="editingId" :label="t('common.enabled')">
         <n-switch v-model:value="form.is_active" />
       </n-form-item>
@@ -138,9 +102,7 @@
     style="width: min(480px, 95vw)"
   >
     <n-space vertical :size="14">
-      <n-alert type="info" :bordered="false">
-        {{ t('user.passwordHelp') }}
-      </n-alert>
+      <n-alert type="info" :bordered="false">{{ t('user.passwordHelp') }}</n-alert>
       <n-form label-placement="left" :label-width="88">
         <n-form-item :label="t('user.newPassword')">
           <n-input
@@ -148,33 +110,15 @@
             type="password"
             show-password-on="click"
             clearable
-            :disabled="!!pwdResultPlain"
             :placeholder="t('user.newPasswordPlaceholder')"
           />
         </n-form-item>
       </n-form>
-      <template v-if="pwdResultPlain">
-        <n-alert type="success" :bordered="false" :title="t('user.generatedPassword')">
-          <n-space vertical :size="8" style="margin-top: 8px; width: 100%">
-            <n-input readonly :value="pwdResultPlain" />
-            <n-button type="primary" secondary size="small" @click="copyPwdResult">{{
-              t('user.copy')
-            }}</n-button>
-          </n-space>
-        </n-alert>
-      </template>
     </n-space>
     <template #footer>
       <n-space justify="end">
-        <n-button @click="closePwdModal">{{
-          pwdResultPlain ? t('common.close') : t('common.cancel')
-        }}</n-button>
-        <n-button
-          v-if="!pwdResultPlain"
-          type="primary"
-          :loading="pwdSubmitting"
-          @click="submitPwdModal"
-        >
+        <n-button @click="showPwdModal = false">{{ t('common.cancel') }}</n-button>
+        <n-button type="primary" :loading="pwdSubmitting" @click="submitPwdModal">
           {{ t('common.confirm') }}
         </n-button>
       </n-space>
@@ -188,17 +132,8 @@
     style="width: min(520px, 95vw)"
   >
     <n-space vertical size="medium" style="width: 100%">
-      <n-alert v-if="!auth.tenantId" type="warning" :bordered="false">
-        {{ t('user.tenantRequired') }}
-      </n-alert>
-      <n-alert v-else type="info" :bordered="false">
-        {{ t('user.assignmentHelp') }}
-      </n-alert>
-      <n-alert
-        v-if="auth.tenantId && canOpenRolesModal && !canSaveRoleBinding"
-        type="warning"
-        :bordered="false"
-      >
+      <n-alert type="info" :bordered="false">{{ t('user.assignmentHelp') }}</n-alert>
+      <n-alert v-if="canOpenRolesModal && !canSaveRoleBinding" type="warning" :bordered="false">
         {{ t('user.assignmentsReadOnly') }}
       </n-alert>
       <n-spin :show="rolesLoading">
@@ -208,19 +143,19 @@
           filterable
           clearable
           :options="roleSelectOptions"
-          :disabled="!canSaveRoleBinding || !auth.tenantId"
+          :disabled="!canSaveRoleBinding"
           :placeholder="t('user.rolesPlaceholder')"
         />
       </n-spin>
     </n-space>
     <template #footer>
       <n-space justify="end">
-        <n-button @click="showRoles = false">{{ t('settings.off') }}</n-button>
+        <n-button @click="showRoles = false">{{ t('common.close') }}</n-button>
         <n-button
           v-if="canSaveRoleBinding"
           type="primary"
           :loading="rolesSaving"
-          :disabled="!auth.tenantId || !roleBindingSubject"
+          :disabled="!roleBindingSubject"
           @click="submitRoleBinding"
         >
           {{ t('user.saveAssignments') }}
@@ -245,7 +180,6 @@ import {
   NInput,
   NModal,
   NPagination,
-  NPopconfirm,
   NSelect,
   NSpace,
   NSpin,
@@ -254,19 +188,15 @@ import {
   type DataTableColumns,
 } from 'naive-ui';
 import { permBtnDirective } from '@/directives/perm-btn';
-import {
-  RBAC_ASSIGNMENT_MANAGE,
-  RBAC_ASSIGNMENT_VIEW,
-  RBAC_EMPLOYEES_ASSIGN_ROLES,
-  RBAC_EMPLOYEES_ASSIGN_ROLES_MANAGE,
-  useIamRoleBinding,
-} from '@/composables/useIamRoleBinding';
+import { useIamRoleBinding } from '@/composables/useIamRoleBinding';
+import { useAuditReason } from '@/composables/useAuditReason';
 import { useAuthStore } from '@/stores/auth';
 import {
   createEmployee,
   deleteEmployee,
   listEmployees,
   listTenants,
+  resetEmployeeMfa,
   setEmployeePassword,
   updateEmployee,
   type IamEmployee,
@@ -274,8 +204,11 @@ import {
 
 const message = useMessage();
 const auth = useAuthStore();
-const selectedTenant = ref(auth.tenantId);
+const confirmWithReason = useAuditReason();
+/** Platform staff may target one tenant; empty means the platform scope. */
+const selectedTenant = ref('');
 const tenantOptions = ref<{ label: string; value: string }[]>([]);
+const org = () => selectedTenant.value || undefined;
 const {
   canOpenRolesModal,
   canSaveRoleBinding,
@@ -290,81 +223,54 @@ const {
   submitRoleBinding,
 } = useIamRoleBinding(() => selectedTenant.value);
 
-/** 与 compositor.canOpenRolesModal 一致；供表格渲染（避免 directive 只绑单码） */
-const showRoleAssignBtn = computed(() => {
-  const c = auth.permissionCodes;
-  return (
-    c.includes(RBAC_EMPLOYEES_ASSIGN_ROLES) ||
-    c.includes(RBAC_EMPLOYEES_ASSIGN_ROLES_MANAGE) ||
-    c.includes(RBAC_ASSIGNMENT_VIEW) ||
-    c.includes(RBAC_ASSIGNMENT_MANAGE)
-  );
-});
-
 const loading = ref(false);
 const rows = ref<IamEmployee[]>([]);
 const page = ref(1);
 const pageSize = ref(12);
 const itemCount = ref(0);
-const filters = ref({
-  username: '',
-  display_name: '',
-  phone: '',
-  email: '',
-});
+const keyword = ref('');
 const showModal = ref(false);
 const editingId = ref('');
-const form = ref({
+const blank = () => ({
   username: '',
   password: '',
   display_name: '',
   avatar: '',
   phone: '',
   email: '',
-  attrs_raw: '{}',
   is_active: true,
 });
+const form = ref(blank());
 
 const showPwdModal = ref(false);
 const pwdSubmitting = ref(false);
 const pwdTitle = ref(t('login.password'));
-const pwdResultPlain = ref('');
 const pwdSubject = ref<IamEmployee | null>(null);
 const pwdForm = ref({ password: '' });
 
+const label = (row: IamEmployee) => (row.display_name ?? '').trim() || row.username;
+
 function openPwdModal(row: IamEmployee) {
   pwdSubject.value = row;
-  pwdTitle.value = t('user.passwordTitle', { p0: (row.display_name ?? '').trim() || row.username });
+  pwdTitle.value = t('user.passwordTitle', { p0: label(row) });
   pwdForm.value = { password: '' };
-  pwdResultPlain.value = '';
   showPwdModal.value = true;
-}
-
-function closePwdModal() {
-  const hadResult = Boolean(pwdResultPlain.value);
-  showPwdModal.value = false;
-  pwdSubject.value = null;
-  pwdForm.value = { password: '' };
-  pwdResultPlain.value = '';
-  if (hadResult) void reload();
 }
 
 async function submitPwdModal() {
   const row = pwdSubject.value;
+  const password = pwdForm.value.password;
   if (!row) return;
+  if (password.length < 12) {
+    message.warning(t('user.passwordLength'));
+    return;
+  }
   pwdSubmitting.value = true;
   try {
-    const raw = pwdForm.value.password.trim();
-    const body = raw ? { password: raw } : {};
-    const res = await setEmployeePassword(row.id, body, selectedTenant.value.trim() || undefined);
-    if (res.new_password) {
-      pwdResultPlain.value = res.new_password;
-      message.success(t('user.passwordReset'));
-    } else {
-      message.success(t('user.passwordUpdated'));
-      closePwdModal();
-      await reload();
-    }
+    await setEmployeePassword(row.id, password, org());
+    message.success(t('user.passwordUpdated'));
+    showPwdModal.value = false;
+    await reload();
   } catch (e: unknown) {
     notifyError(e, message.error);
   } finally {
@@ -372,42 +278,36 @@ async function submitPwdModal() {
   }
 }
 
-async function copyPwdResult() {
-  const passwordText = pwdResultPlain.value;
-  if (!passwordText) return;
-  try {
-    await navigator.clipboard.writeText(passwordText);
-    message.success(t('user.copied'));
-  } catch {
-    message.error(t('user.copyFailed'));
-  }
-}
-
-async function confirmDeleteEmployee(row: IamEmployee) {
-  try {
-    await deleteEmployee(row.id, selectedTenant.value.trim() || undefined);
+function confirmDeleteEmployee(row: IamEmployee) {
+  confirmWithReason(t('common.delete'), t('user.deleteConfirmation'), async (reason) => {
+    await deleteEmployee(row.id, reason, org());
     message.success(t('common.deleted'));
     await reload();
-  } catch (e: unknown) {
-    notifyError(e, message.error);
-  }
+  });
+}
+
+function confirmResetMfa(row: IamEmployee) {
+  confirmWithReason(
+    t('user.resetMfa'),
+    t('user.resetMfaConfirmation', { name: label(row) }),
+    async (reason) => {
+      await resetEmployeeMfa(row.id, reason, org());
+      message.success(t('user.mfaReset'));
+      await reload();
+    },
+  );
 }
 
 async function reload() {
   loading.value = true;
   try {
     const offset = (page.value - 1) * pageSize.value;
-    const f = filters.value;
-    const data = await listEmployees({
-      limit: pageSize.value,
-      offset,
-      username: f.username.trim() || undefined,
-      display_name: f.display_name.trim() || undefined,
-      phone: f.phone.trim() || undefined,
-      email: f.email.trim() || undefined,
-      tenant_id: selectedTenant.value.trim() || undefined,
-    });
+    const data = await listEmployees(
+      { limit: pageSize.value, offset, keyword: keyword.value.trim() || undefined },
+      org(),
+    );
     rows.value = data;
+    // The list has no total; one extra page stays reachable while a page is full.
     itemCount.value =
       data.length < pageSize.value ? offset + data.length : offset + data.length + 1;
   } catch (e: unknown) {
@@ -423,29 +323,18 @@ function searchEmployees() {
 }
 
 function resetSearch() {
-  filters.value = { username: '', display_name: '', phone: '', email: '' };
-  page.value = 1;
-  void reload();
+  keyword.value = '';
+  searchEmployees();
 }
 
 function onPageSize(n: number) {
   pageSize.value = n;
-  page.value = 1;
-  void reload();
+  searchEmployees();
 }
 
 function openCreate() {
   editingId.value = '';
-  form.value = {
-    username: '',
-    password: '',
-    display_name: '',
-    avatar: '',
-    phone: '',
-    email: '',
-    attrs_raw: '{}',
-    is_active: true,
-  };
+  form.value = blank();
   showModal.value = true;
 }
 
@@ -458,7 +347,6 @@ function openEdit(row: IamEmployee) {
     avatar: row.avatar ?? '',
     phone: row.phone ?? '',
     email: row.email ?? '',
-    attrs_raw: JSON.stringify(row.attrs && typeof row.attrs === 'object' ? row.attrs : {}, null, 2),
     is_active: row.is_active,
   };
   showModal.value = true;
@@ -469,51 +357,39 @@ function permLink(text: string, perm: string, props: Record<string, unknown>) {
 }
 
 async function submitModal() {
-  const u = form.value.username.trim();
-  if (!editingId.value) {
-    if (!u || !form.value.password.trim()) {
-      message.warning(t('user.credentialsRequired'));
-      return;
-    }
-  }
-  let attrs: Record<string, unknown> = {};
-  const raw = form.value.attrs_raw.trim();
-  if (raw) {
-    try {
-      const parsed = JSON.parse(raw) as unknown;
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        message.warning(t('user.attrsObjectRequired'));
-        return;
-      }
-      attrs = parsed as Record<string, unknown>;
-    } catch {
-      message.warning(t('user.attrsInvalid'));
-      return;
-    }
-  }
+  const f = form.value;
+  const u = f.username.trim();
+  const display_name = f.display_name.trim() || u;
+  const optional = (v: string) => v.trim() || null;
   try {
     if (editingId.value) {
-      await updateEmployee(editingId.value, {
-        display_name: form.value.display_name.trim() || undefined,
-        is_active: form.value.is_active,
-        avatar: form.value.avatar.trim() || undefined,
-        phone: form.value.phone.trim() || undefined,
-        email: form.value.email.trim() || undefined,
-        attrs,
-      });
+      await updateEmployee(
+        editingId.value,
+        {
+          display_name,
+          is_active: f.is_active,
+          avatar: optional(f.avatar),
+          phone: optional(f.phone),
+          email: optional(f.email),
+        },
+        org(),
+      );
       message.success(t('common.saved'));
     } else {
+      if (!u || f.password.length < 12) {
+        message.warning(t('user.credentialsRequired'));
+        return;
+      }
       await createEmployee(
         {
           username: u,
-          password: form.value.password.trim(),
-          display_name: form.value.display_name.trim() || undefined,
-          avatar: form.value.avatar.trim() || undefined,
-          phone: form.value.phone.trim() || undefined,
-          email: form.value.email.trim() || undefined,
-          attrs,
+          password: f.password,
+          display_name,
+          avatar: optional(f.avatar),
+          phone: optional(f.phone),
+          email: optional(f.email),
         },
-        selectedTenant.value.trim() || undefined,
+        org(),
       );
       message.success(t('user.created'));
     }
@@ -580,7 +456,7 @@ const columns = computed<DataTableColumns<IamEmployee>>(() => [
                 onClick: () => openEdit(r),
               }),
             ];
-            if (showRoleAssignBtn.value) {
+            if (canOpenRolesModal.value) {
               cells.push(
                 h(
                   NButton,
@@ -614,25 +490,30 @@ const columns = computed<DataTableColumns<IamEmployee>>(() => [
                 [[permBtnDirective, 'admin:rbac:employees:password']],
               ),
             );
+            if (r.mfa_state === 'bound' || r.mfa_state === 'pending')
+              cells.push(
+                withDirectives(
+                  h(
+                    NButton,
+                    { size: 'tiny', secondary: true, onClick: () => confirmResetMfa(r) },
+                    () => t('user.resetMfa'),
+                  ),
+                  [[permBtnDirective, 'admin:rbac:employees:password']],
+                ),
+              );
             cells.push(
-              h(
-                NPopconfirm,
-                {
-                  onPositiveClick: () => {
-                    void confirmDeleteEmployee(r);
-                    return true;
+              withDirectives(
+                h(
+                  NButton,
+                  {
+                    size: 'tiny',
+                    type: 'error',
+                    secondary: true,
+                    onClick: () => confirmDeleteEmployee(r),
                   },
-                },
-                {
-                  trigger: () =>
-                    withDirectives(
-                      h(NButton, { size: 'tiny', type: 'error', secondary: true }, () =>
-                        t('common.delete'),
-                      ),
-                      [[permBtnDirective, 'admin:rbac:employees:delete']],
-                    ),
-                  default: () => t('user.deleteConfirmation'),
-                },
+                  () => t('common.delete'),
+                ),
+                [[permBtnDirective, 'admin:rbac:employees:delete']],
               ),
             );
             return cells;
@@ -643,11 +524,14 @@ const columns = computed<DataTableColumns<IamEmployee>>(() => [
 ]);
 
 onMounted(async () => {
-  if (!auth.tenantId) {
+  // Tenant scoping is optional for platform staff and needs the tenant catalog.
+  if (!auth.tenantId && auth.hasButton('catalog:tenants:read')) {
     try {
-      const tenants = await listTenants();
-      tenantOptions.value = tenants.map((t) => ({ label: t.name, value: t.id }));
-      selectedTenant.value = tenants[0]?.id || '';
+      const tenants = await listTenants({ limit: 100 });
+      tenantOptions.value = [
+        { label: t('user.platformScope'), value: '' },
+        ...tenants.map((x) => ({ label: `${x.name} (${x.code})`, value: x.tenant_id })),
+      ];
     } catch (e) {
       notifyError(e, message.error);
     }
