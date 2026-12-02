@@ -28,19 +28,16 @@ Infrastructure adapter
 
 | Crate | 领域/职责 |
 | --- | --- |
-| flare-codegen | 按需使用的开发工具：schema、只读生成计划、文件写端口、嵌入式模板；不属于后台运行时依赖 |
-| flare-kernel | 独立错误类型、TenantId、分页契约 |
-| flare-persistence | SQLx 错误到领域错误的适配；只允许基础设施引用 |
-| flare-identity | 会话认证、登录限流、令牌轮换、个人资料；IAM 为账户能力的适配来源 |
-| iam-core | IAM 通用 ID、加密与独立错误；不依赖 Axum |
-| iam-rbac-core | 租户、角色、用户、权限；独立 IamReadRepository/IamWriteRepository 与 CommandHandler/QueryHandler |
-| iam-rbac-sqlx | IAM PostgreSQL 事务和查询 |
-| iam-rbac-axum | IAM HTTP 协议/响应契约、错误状态映射、路径策略与调用者提取 |
-| flare-dictionary | Dictionary 聚合、编码/字典项规则、保存/删除命令、详情/列表/统计查询 |
-| flare-scheduler | Job 聚合、Cron、处理器注册端口、租约执行、任务/运行记录查询 |
-| flare-audit | 操作预登记、结果完成命令、只读日志查询 |
-| flare-settings | 类型化配置、默认值继承、租户覆盖、域名绑定与部署入口查询 |
-| flare-files | FileName/FileAsset、文件上传/重命名/删除命令、元数据与内容查询 |
+| flare-admin-kernel | 独立错误类型、TenantId、分页契约、多语言值、十进制 ID 与雪花、UTC 毫秒时间、Argon2 密码、HS256 JWT；纯部分不依赖 SQLx，`sqlx` 特性下的 `infrastructure` 模块提供 SQLx 错误映射，只允许基础设施引用 |
+| flare-admin-http | HTTP 机制库（非业务上下文）：Bearer 调用者提取、路由策略匹配、响应信封、IAM 错误到状态码映射 |
+| flare-admin-iam | 租户、角色、员工、权限与会话认证、登录限流、令牌轮换、验证码、个人资料；domain / application(commands,queries 各含 rbac 与 identity) / infrastructure；独立 IamReadRepository/IamWriteRepository |
+| flare-admin-dictionary | Dictionary 聚合、编码/字典项规则、保存/删除命令、详情/列表/统计查询 |
+| flare-admin-scheduler | Job 聚合、Cron、处理器注册端口、租约执行、任务/运行记录查询 |
+| flare-admin-audit | 操作预登记、结果完成命令、只读日志查询 |
+| flare-admin-settings | 类型化配置、默认值继承、租户覆盖、域名绑定与部署入口查询 |
+| flare-admin-files | FileName/FileAsset、文件上传/重命名/删除命令、元数据与内容查询 |
+
+开发工具 tools/flare-codegen（schema、只读生成计划、文件写端口、嵌入式模板）不属于后台运行时依赖。IAM 管理端 HTTP 处理器与其它模块一样位于 src/modules（src/modules/iam）。
 
 模块不能直接查询另一个业务模块的数据库表。跨模块调用在装配根中通过对方 application API 完成。例如 dictionary.statistics 处理器调用字典 QueryHandler。概览是明确的跨域只读 SQL 投影，位于 src/infrastructure/overview.rs。
 

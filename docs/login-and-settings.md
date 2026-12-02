@@ -22,7 +22,7 @@ APP_ENTRY_HOSTS=localhost,127.0.0.1,admin.example.com
 
 ## 配置继承
 
-独立 `flare-settings` crate 采用 Domain / Commands / Queries / PostgreSQL 适配器，类型化配置包括：应用名称、登录标题、登录说明、图形验证码开关。
+独立 `flare-admin-settings` crate 采用 Domain / Commands / Queries / PostgreSQL 适配器，类型化配置包括：应用名称、登录标题、登录说明、图形验证码开关。
 
 生效顺序为内置默认值 → 系统默认值 → 租户覆盖。`null` 表示继承；显式 `false` 可以覆盖系统的 `true`。租户管理员只能编辑当前租户，平台管理员可以选择系统默认或目标租户。配置保存使用 revision 乐观锁，并登记操作日志。单应用仍使用默认工作空间的设置，未来切换模式可继续复用。
 

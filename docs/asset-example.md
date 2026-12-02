@@ -17,7 +17,7 @@
 ## 从生成到业务实现
 
 1. 生成源为 `examples/modules/asset.json`。实际执行了生成器的预览与 `--write --grant-admin`，生成清单保存在 `.flare/modules/asset.json`。
-2. 生成骨架位于 `crates/flare-asset`：domain 校验聚合，application/commands 与 queries 分离，通过独立 Repository/ReadModel 端口访问 PostgreSQL。
+2. 生成骨架位于 `crates/flare-admin-asset`：domain 校验聚合，application/commands 与 queries 分离，通过独立 Repository/ReadModel 端口访问 PostgreSQL。
 3. `src/modules/asset.rs` 只从已验证 Actor 提取租户身份并调用用例；生成器注册接口、权限策略和动态前端路由。
 4. 在生成结果上补充非负数量规则、中文验证消息、资产编辑表单和状态标签。`0010_asset_example.sql` 追加数据库 CHECK、业务示例菜单分组及默认租户演示数据；保留原生成迁移 `0009_asset.sql`。
 5. 已生成模块进入手工维护阶段，不再次覆盖生成。继续新增模块请从 `article.json` 修改定义开始。

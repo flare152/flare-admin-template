@@ -1,6 +1,6 @@
 # 新增模块规范
 
-参考 crates/flare-dictionary 作为完整 CRUD 示例，参考 flare-files 学习事务性二进制管理。不要在 src/modules 中直接写 SQL。
+参考 crates/flare-admin-dictionary 作为完整 CRUD 示例，参考 flare-admin-files 学习事务性二进制管理。不要在 src/modules 中直接写 SQL。
 
 ## 使用代码生成器
 
@@ -8,7 +8,7 @@
 
 ## 创建后端模块
 
-1. 在 crates/flare-<context> 创建 Cargo crate，加入 workspace。目录固定为 domain.rs、application/{mod,commands,queries}.rs、infrastructure.rs。
+1. 在 crates/flare-admin-<context> 创建 Cargo crate，加入 workspace。目录固定为 domain.rs、application/{mod,commands,queries}.rs、infrastructure.rs。
 2. domain 定义聚合与值对象，构造时验证规则。禁止引用 HTTP、数据库、其他模块基础设施。
 3. application/mod 定义写仓储与读取端口。CommandHandler 先构造/修改聚合，再调用仓储；QueryHandler 泛型只能依赖 ReadModel。
 4. infrastructure 实现端口。所有租户业务查询包含 tenant_id；多表写操作在单个事务内提交。唯一约束同时覆盖租户键。
@@ -68,7 +68,7 @@ make web
 
 ## 注册任务处理器
 
-实现 flare_scheduler::application::TaskHandler，提供 code、label 和 execute(&Claim)。在 src/scheduler.rs 的 registry 注册；任务下拉列表与校验共用注册表，无需维护第二份硬编码列表。
+实现 flare_admin_scheduler::application::TaskHandler，提供 code、label 和 execute(&Claim)。在 src/scheduler.rs 的 registry 注册；任务下拉列表与校验共用注册表，无需维护第二份硬编码列表。
 
 Claim 包含可信 TenantId、run_id、params。处理器调用其他模块的应用接口，不越界查询表、不执行用户提交的 shell/SQL。自定义参数解析为有类型 DTO 并验证。副作用以 run_id 或业务唯一键去重，最长执行 30 秒。
 

@@ -1,6 +1,6 @@
 # 快速生成业务模块
 
-独立 `flare-codegen` crate 输出可以继续手写维护的源代码，不依赖运行时低代码引擎。后台主应用不依赖此 crate，默认只构建主应用；需要时通过 `cargo run -p flare-codegen`、`cargo install --path crates/flare-codegen` 或库 API 按需使用。代码生成本身是纯 Rust，不需要 Python。适用场景是租户内的单表 CRUD，例如资产、分类、公告基础信息。复杂聚合、审批状态机、跨模块事务和文件上传继续使用对应领域模块实现。
+独立 `flare-codegen` crate 输出可以继续手写维护的源代码，不依赖运行时低代码引擎。后台主应用不依赖此 crate，默认只构建主应用；需要时通过 `cargo run -p flare-codegen`、`cargo install --path tools/flare-codegen` 或库 API 按需使用。代码生成本身是纯 Rust，不需要 Python。适用场景是租户内的单表 CRUD，例如资产、分类、公告基础信息。复杂聚合、审批状态机、跨模块事务和文件上传继续使用对应领域模块实现。
 
 ## 三步开始
 
@@ -40,7 +40,7 @@ make test
 
 | 产物 | 约定 |
 | --- | --- |
-| `crates/flare-asset` | domain 聚合、Input 校验、命令/查询、读写端口、PostgreSQL 适配器 |
+| `crates/flare-admin-asset` | domain 聚合、Input 校验、命令/查询、读写端口、PostgreSQL 适配器 |
 | `src/modules/asset.rs` | 薄 HTTP 入口，从 Actor 获取 tenant_id，自动注册路由 |
 | `migrations/NNNN_asset.sql` | 新表、唯一约束、租户索引、菜单、按钮、接口策略 |
 | `frontend/admin/src/api/asset.ts` | 类型化输入、输出、分页和 CRUD API |
@@ -83,7 +83,7 @@ make test-codegen
 
 此命令在临时项目中生成样例模块，运行架构检查、Rust 格式/Clippy/测试、前端格式/类型/构建，再在临时 PostgreSQL 数据库验证 CRUD、参数错误、唯一冲突、乐观锁、权限与跨租户访问。临时项目和数据库会清理，不会在当前模板中添加业务模块。测试复用当前 Cargo 构建缓存，结束后 make 目标重建当前应用二进制。
 
-库 API 和独立安装方式见 [flare-codegen README](../crates/flare-codegen/README.md)。
+库 API 和独立安装方式见 [flare-codegen README](../tools/flare-codegen/README.md)。
 
 
 ## 多语言生成

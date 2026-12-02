@@ -6,7 +6,7 @@
 
 | 位置 | 标准职责 |
 | --- | --- |
-| flare-kernel::fault | FaultKind、稳定 message_key、公开 params；不依赖 HTTP 和数据库 |
+| flare-admin-kernel::fault | FaultKind、稳定 message_key、公开 params；不依赖 HTTP 和数据库 |
 | 领域 / 应用 | 返回 Fault，禁止拼接面向用户的译文；以业务规则决定失败类型 |
 | 基础设施 | 将唯一约束、外键、服务异常转换为领域错误；内部细节仅安全记录 |
 | src/error.rs | 领域错误转换为 HTTP 状态；接口统一返回 ApiResult |
@@ -17,7 +17,7 @@
 ## 后端模板
 
 ```rust
-use flare_kernel::{Result, fault::{Fault, FaultKind, string_length}};
+use flare_admin_kernel::{Result, fault::{Fault, FaultKind, string_length}};
 
 fn validate(name: &str, available: bool) -> Result<()> {
     string_length(name, "name", 1, 128)?;

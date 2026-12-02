@@ -29,10 +29,10 @@ python3 scripts/create-project.py ../my-admin --title 我的管理后台
 | --- | --- |
 | 身份与会话 | 登录、租户识别、限流、JWT 摘要会话、原子续签、退出/改密/停用撤销 |
 | IAM / 多租户 | 平台租户管理、初始管理员、员工角色、租户权限池、菜单/按钮/API 策略、动态路由 |
-| flare-dictionary | 字典/选项 CRUD、排序、启停、租户内编码唯一、按编码查询 |
-| flare-scheduler | UTC Cron、注册处理器、手动执行、租约领取、fencing、超时与运行记录 |
-| flare-audit | 写操作预登记、结果完成、操作者/租户/状态/耗时/请求编号查询 |
-| flare-files | 真实上传、分页检索、下载、重命名、删除、SHA-256、10 MB 限制、租户隔离 |
+| flare-admin-dictionary | 字典/选项 CRUD、排序、启停、租户内编码唯一、按编码查询 |
+| flare-admin-scheduler | UTC Cron、注册处理器、手动执行、租约领取、fencing、超时与运行记录 |
+| flare-admin-audit | 写操作预登记、结果完成、操作者/租户/状态/耗时/请求编号查询 |
+| flare-admin-files | 真实上传、分页检索、下载、重命名、删除、SHA-256、10 MB 限制、租户隔离 |
 | 管理前端 | Flare 折射光束登录页、响应式布局、密码显隐、动态菜单、主题、完整操作反馈 |
 | 工程 | Cargo workspace、依赖方向检查、不可变迁移、项目生成器、Makefile、Docker Compose、CI |
 
@@ -42,22 +42,19 @@ python3 scripts/create-project.py ../my-admin --title 我的管理后台
 
 ```text
 crates/
-  flare-kernel/        # 领域错误、TenantId、分页、多语言值
-  flare-persistence/   # 仅基础设施使用的 SQLx 错误映射
-  flare-identity/      # 会话、登录限流、验证码与个人资料
-  flare-settings/      # 类型化配置、租户覆盖、域名绑定
-  flare-dictionary/    # 每个领域 crate：domain / application(commands,queries) / infrastructure
-  flare-scheduler/     # Cron 任务与租约执行
-  flare-audit/         # 操作日志
-  flare-files/         # 文件上传、下载与内容存储
-  flare-asset/         # 由 flare-codegen 生成的资产管理示例
-  flare-codegen/       # 按需使用的模块生成器，不进入运行时
-  iam-core/            # 不依赖 Axum 的基础值对象、错误与密码学
-  iam-rbac-core/       # IAM 命令/查询处理器、独立读写仓储契约
-  iam-rbac-sqlx/       # IAM PostgreSQL 仓储
-  iam-rbac-axum/       # IAM HTTP 处理器、路由策略匹配、调用者提取
+  flare-admin-kernel/      # 领域错误、TenantId、分页、多语言值、ID/雪花、时间、密码、JWT；sqlx 特性下的错误映射
+  flare-admin-http/        # HTTP 机制库：调用者提取、路由策略匹配、响应信封、错误状态映射
+  flare-admin-iam/         # 租户、员工、角色、权限、会话、登录限流、验证码与个人资料
+  flare-admin-settings/    # 类型化配置、租户覆盖、域名绑定
+  flare-admin-dictionary/  # 每个领域 crate：domain / application(commands,queries) / infrastructure
+  flare-admin-scheduler/   # Cron 任务与租约执行
+  flare-admin-audit/       # 操作日志
+  flare-admin-files/       # 文件上传、下载与内容存储
+  flare-admin-asset/       # 由 flare-codegen 生成的资产管理示例
+tools/
+  flare-codegen/           # 按需使用的模块生成器，不进入运行时
 src/
-  modules/             # 薄 HTTP 接口
+  modules/             # 薄 HTTP 接口（含 IAM 管理接口 modules/iam）
   auth.rs / guard.rs   # 身份入口、权限、审计
   localization.rs      # 响应语言协商与错误文案
   scheduler.rs         # 注册跨模块任务处理器
