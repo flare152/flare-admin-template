@@ -1,0 +1,346 @@
+//! One fresh initial model. No old migration ledger/adoption or automatic DDL in serve.
+use flare_admin_kernel::api::persistence::initial_schema as version;
+use sha2::{Digest, Sha256};
+use sqlx::{PgConnection, PgPool, Postgres, Transaction, pool::PoolConnection};
+
+pub const SQL: &str = include_str!("../../../../initial/schema.sql");
+pub const SEEDS: &str = include_str!("../../../../initial/seeds.sql");
+pub fn digest() -> String {
+    let mut value = Sha256::new();
+    value.update(SQL.as_bytes());
+    value.update(b"\0");
+    value.update(SEEDS.as_bytes());
+    format!("{:x}", value.finalize())
+}
+
+pub async fn validate(pool: &PgPool) -> anyhow::Result<()> {
+    let mut connection = pool
+        .acquire()
+        .await
+        .map_err(|_| anyhow::anyhow!("Platform initialization check unavailable"))?;
+    validate_connection(&mut connection).await
+}
+
+async fn validate_connection(connection: &mut PgConnection) -> anyhow::Result<()> {
+    let actual = version::digest(connection)
+        .await
+        .map_err(|_| anyhow::anyhow!("Platform requires its explicit fresh initializer"))?
+        .ok_or_else(|| anyhow::anyhow!("Platform requires its explicit fresh initializer"))?;
+    anyhow::ensure!(
+        actual == digest(),
+        "Platform initial schema differs from this build"
+    );
+    flare_admin_iam::api::permission_catalog::validate(connection)
+        .await
+        .map_err(|_| anyhow::anyhow!("Platform initial permission catalog differs"))
+}
+
+/// Returns true only for the creating transaction; exact completed replay is read-only.
+/// On a failed/unknown commit callers may retry: never truncate, reset or adopt data.
+pub async fn initialize(mut connection: PoolConnection<Postgres>) -> anyhow::Result<bool> {
+    connection.close_on_drop();
+    initialize_connection(&mut connection, SQL).await
+}
+
+async fn initialize_connection(connection: &mut PgConnection, sql: &str) -> anyhow::Result<bool> {
+    use sqlx::Connection;
+    let mut tx = connection
+        .begin()
+        .await
+        .map_err(|_| anyhow::anyhow!("Platform initializer transaction unavailable"))?;
+    let outcome = initialize_transaction(&mut tx, sql).await;
+    match outcome {
+        Ok(created) => {
+            tx.commit().await.map_err(|_| {
+                anyhow::anyhow!(
+                    "Platform initialization commit unconfirmed; retry explicit initializer"
+                )
+            })?;
+            Ok(created)
+        }
+        Err(error) => {
+            let _ = tx.rollback().await;
+            Err(error)
+        }
+    }
+}
+
+async fn initialize_transaction(
+    tx: &mut Transaction<'_, Postgres>,
+    sql: &str,
+) -> anyhow::Result<bool> {
+    // One bounded, atomic target initialization; does not run historical migrations.
+    sqlx::raw_sql("SET LOCAL lock_timeout='2s'; SET LOCAL statement_timeout='30s';")
+        .execute(&mut **tx)
+        .await
+        .map_err(|_| anyhow::anyhow!("Platform initializer budget unavailable"))?;
+    sqlx::query("SELECT pg_advisory_xact_lock(5065494824365673544)")
+        .execute(&mut **tx)
+        .await
+        .map_err(|_| anyhow::anyhow!("Platform initializer is busy"))?;
+    let authorized: bool = sqlx::query_scalar(
+        "SELECT current_user=session_user AND NOT r.rolsuper AND NOT r.rolbypassrls
+         AND NOT r.rolcreaterole AND NOT r.rolcreatedb AND NOT r.rolreplication
+         AND pg_has_role(current_user,'platform_migrate','MEMBER')
+         AND NOT pg_has_role(current_user,'platform_api','MEMBER')
+         AND NOT pg_has_role(current_user,'platform_worker','MEMBER')
+         AND NOT pg_has_role(current_user,'platform_reader','MEMBER')
+         FROM pg_roles r WHERE r.rolname=current_user",
+    )
+    .fetch_one(&mut **tx)
+    .await
+    .map_err(|_| anyhow::anyhow!("Platform initializer role check unavailable"))?;
+    anyhow::ensure!(
+        authorized,
+        "Platform initializer requires its isolated migrate login"
+    );
+    let completed = version::digest(tx)
+        .await
+        .map_err(|_| anyhow::anyhow!("Platform initializer state unavailable"))?;
+    if let Some(base) = completed {
+        // Explicit initialization may synchronize the code-owned directory, but never
+        // adopt a different base schema, infer grants, or repair an old prototype.
+        anyhow::ensure!(
+            base == digest(),
+            "Platform initial schema differs from this build"
+        );
+        flare_admin_iam::api::permission_catalog::sync_in_transaction(tx).await?;
+        validate_connection(tx).await?;
+        return Ok(false);
+    }
+    let empty: bool = sqlx::query_scalar(
+        "SELECT NOT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname NOT IN('public','information_schema')
+           AND nspname NOT LIKE 'pg\\_%' ESCAPE '\\')
+         AND NOT EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+           WHERE n.nspname='public' AND c.relkind IN('r','p','v','m','S','f'))
+         AND NOT EXISTS(SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+           WHERE n.nspname='public')"
+    ).fetch_one(&mut **tx).await.map_err(|_| anyhow::anyhow!("Platform empty-database check unavailable"))?;
+    anyhow::ensure!(
+        empty,
+        "Platform initializer refuses an existing database; use a new empty development database"
+    );
+    sqlx::raw_sql(sql).execute(&mut **tx).await.map_err(|_| {
+        anyhow::anyhow!("Platform initial schema creation failed; transaction rolled back")
+    })?;
+    sqlx::raw_sql(SEEDS).execute(&mut **tx).await.map_err(|_| {
+        anyhow::anyhow!("Platform initial system seeds failed; transaction rolled back")
+    })?;
+    flare_admin_iam::api::permission_catalog::sync_in_transaction(tx)
+        .await
+        .map_err(|_| {
+            anyhow::anyhow!("Platform initial permission catalog failed; transaction rolled back")
+        })?;
+    version::record(tx, &digest())
+        .await
+        .map_err(|_| anyhow::anyhow!("Platform initial version failed; transaction rolled back"))?;
+    Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn single_initial_model_has_no_prototype_or_psql_commands() {
+        for retired in [
+            "CREATE TABLE public._sqlx_migrations",
+            "CREATE TABLE public.flare_dictionaries",
+            "CREATE TABLE public.flare_files",
+            "CREATE TABLE platform_iam.flare_iam_user_roles",
+            "CREATE TABLE platform_iam.tenant_superusers",
+            "CREATE TABLE platform_iam.flare_iam_http_route_policies",
+        ] {
+            assert!(!SQL.contains(retired));
+        }
+        assert!(!SQL.lines().any(|line| line.starts_with('\\')));
+        assert!(!SQL.contains("SET statement_timeout = 0"));
+        assert!(SQL.contains("CREATE TABLE platform_iam.role_bindings"));
+        assert!(SQL.contains("CREATE TABLE platform_kernel.initial_schema"));
+        assert_eq!(digest().len(), 64);
+        assert!(!SEEDS.contains("INSERT INTO platform_iam.flare_iam_employees"));
+    }
+
+    #[tokio::test]
+    #[ignore = "requires a fresh owned local initial-schema PG cluster"]
+    async fn fresh_schema_atomic_bootstrap_and_runtime_purposes() {
+        use flare_admin_iam::api::{IamKeys, initialization};
+        let url = std::env::var("FLARE_INITIAL_TEST_URL").expect("fresh owned fixture required");
+        let admin = PgPool::connect(&url).await.unwrap();
+        let database:String=sqlx::query_scalar("SELECT current_database() WHERE current_database() LIKE 'flare_initial_test_%' AND shobj_description((SELECT oid FROM pg_database WHERE datname=current_database()),'pg_database')='flare-initial-owned/v1'")
+            .fetch_one(&admin).await.unwrap();
+        assert!(database.starts_with("flare_initial_test_"));
+        let mut base = reqwest::Url::parse(&url).unwrap();
+        base.set_username("platform_migrate").unwrap();
+        base.set_password(None).unwrap();
+        let migrator = PgPool::connect(base.as_str()).await.unwrap();
+        assert!(initialize(admin.acquire().await.unwrap()).await.is_err());
+        sqlx::query("CREATE TABLE public.keep_me(value integer)")
+            .execute(&migrator)
+            .await
+            .unwrap();
+        assert!(initialize(migrator.acquire().await.unwrap()).await.is_err());
+        sqlx::query("INSERT INTO public.keep_me VALUES(7)")
+            .execute(&migrator)
+            .await
+            .unwrap();
+        assert_eq!(
+            sqlx::query_scalar::<_, i32>("SELECT value FROM public.keep_me")
+                .fetch_one(&migrator)
+                .await
+                .unwrap(),
+            7
+        );
+        sqlx::query("DROP TABLE public.keep_me")
+            .execute(&migrator)
+            .await
+            .unwrap();
+        let bad = format!("{SQL}\nSELECT 1/0;");
+        assert!(
+            initialize_connection(&mut migrator.acquire().await.unwrap(), &bad)
+                .await
+                .is_err()
+        );
+        let absent: bool = sqlx::query_scalar("SELECT to_regnamespace('platform_iam') IS NULL")
+            .fetch_one(&migrator)
+            .await
+            .unwrap();
+        assert!(
+            absent,
+            "DDL must roll back together, not leave a half initial model"
+        );
+        assert!(initialize(migrator.acquire().await.unwrap()).await.unwrap());
+        assert!(!initialize(migrator.acquire().await.unwrap()).await.unwrap());
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>("SELECT count(*) FROM platform_iam.id_leases")
+                .fetch_one(&migrator)
+                .await
+                .unwrap(),
+            512
+        );
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>(
+                "SELECT count(*) FROM platform_kernel.flare_jobs WHERE tenant_id='*' AND enabled"
+            )
+            .fetch_one(&migrator)
+            .await
+            .unwrap(),
+            24,
+            "every platform-only handler of seeds.sql"
+        );
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>("SELECT count(*) FROM platform_iam.flare_iam_employees")
+                .fetch_one(&migrator)
+                .await
+                .unwrap(),
+            0
+        );
+        let _lease = flare_admin_iam::api::initialize(migrator.clone())
+            .await
+            .unwrap();
+        let key = ed25519_dalek::SigningKey::from_bytes(&[42; 32]);
+        let keys = IamKeys::ed25519("iam-1", key.verifying_key().as_bytes());
+        sqlx::raw_sql("CREATE FUNCTION platform_catalog.initial_test_fail() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'owned initial bootstrap failure'; END $$; CREATE TRIGGER initial_test_fail BEFORE INSERT ON platform_catalog.flare_control_outbox FOR EACH ROW EXECUTE FUNCTION platform_catalog.initial_test_fail();")
+            .execute(&migrator).await.unwrap();
+        assert!(
+            initialization::initialize(
+                &migrator,
+                "initial_owner",
+                "owned-initial-password",
+                &keys,
+                &flare_admin_iam::api::RoleChangeOutbox
+            )
+            .await
+            .is_err()
+        );
+        for table in [
+            "platform_iam.flare_iam_employees",
+            "platform_iam.flare_iam_roles",
+            "platform_iam.role_bindings",
+        ] {
+            assert_eq!(
+                sqlx::query_scalar::<_, i64>(&format!("SELECT count(*) FROM {table}"))
+                    .fetch_one(&migrator)
+                    .await
+                    .unwrap(),
+                0
+            );
+        }
+        sqlx::raw_sql("DROP TRIGGER initial_test_fail ON platform_catalog.flare_control_outbox; DROP FUNCTION platform_catalog.initial_test_fail();")
+            .execute(&migrator).await.unwrap();
+        let owner = initialization::initialize(
+            &migrator,
+            "initial_owner",
+            "owned-initial-password",
+            &keys,
+            &flare_admin_iam::api::RoleChangeOutbox,
+        )
+        .await
+        .unwrap();
+        assert!(owner.created && owner.must_change_password);
+        let replay = initialization::initialize(
+            &migrator,
+            "initial_owner",
+            "owned-initial-password",
+            &keys,
+            &flare_admin_iam::api::RoleChangeOutbox,
+        )
+        .await
+        .unwrap();
+        assert!(!replay.created);
+        assert_eq!(replay.admin_id, owner.admin_id);
+        assert_eq!(sqlx::query_scalar::<_,i64>("SELECT count(*) FROM platform_iam.flare_iam_roles WHERE scope_type='platform' AND builtin_key IS NOT NULL").fetch_one(&migrator).await.unwrap(),6);
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>(
+                "SELECT count(*) FROM platform_iam.role_bindings WHERE subject_id=$1"
+            )
+            .bind(&owner.admin_id)
+            .fetch_one(&migrator)
+            .await
+            .unwrap(),
+            1
+        );
+        let mut api = base.clone();
+        api.set_username("platform_api").unwrap();
+        let mut worker = base.clone();
+        worker.set_username("platform_worker").unwrap();
+        let pools = crate::bootstrap::wire::pools::RuntimePools::connect(
+            crate::bootstrap::Role::All,
+            api.as_str(),
+            Some(worker.as_str()),
+            None,
+        )
+        .await
+        .unwrap();
+        validate(&pools.primary).await.unwrap();
+        let cross_context_keys: i64 = sqlx::query_scalar("SELECT count(*) FROM pg_constraint c JOIN pg_class child ON child.oid=c.conrelid JOIN pg_namespace n ON n.oid=child.relnamespace JOIN pg_class parent ON parent.oid=c.confrelid WHERE c.contype='f' AND n.nspname LIKE 'platform_%' AND child.relnamespace<>parent.relnamespace")
+            .fetch_one(&migrator).await.unwrap();
+        assert_eq!(
+            cross_context_keys, 0,
+            "context owners must compose through their adapters"
+        );
+        let public_functions: i64 = sqlx::query_scalar("SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl,acldefault('f',p.proowner))) a WHERE n.nspname LIKE 'platform_%' AND a.grantee=0 AND a.privilege_type='EXECUTE'")
+            .fetch_one(&migrator).await.unwrap();
+        assert_eq!(
+            public_functions, 0,
+            "runtime functions have no anonymous entry point"
+        );
+
+        validate(pools.worker.as_ref().unwrap()).await.unwrap();
+        let checked = initialization::require_initialized(&pools.primary)
+            .await
+            .unwrap();
+        assert_eq!(checked.admin_id, owner.admin_id);
+        assert!(
+            initialize(pools.primary.acquire().await.unwrap())
+                .await
+                .is_err()
+        );
+        sqlx::query("SELECT count(*) FROM platform_iam.staff_mail_outbox")
+            .fetch_one(pools.worker.as_ref().unwrap())
+            .await
+            .unwrap();
+        pools.close().await.unwrap();
+        migrator.close().await;
+        admin.close().await;
+    }
+}

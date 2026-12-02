@@ -1,0 +1,697 @@
+{
+  "components": {
+    "schemas": {
+      "DictionaryCategoryInput": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "name_i18n": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Locale tag to translated text.",
+            "type": "object"
+          },
+          "sort_order": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ],
+        "type": "object"
+      },
+      "DictionaryInput": {
+        "additionalProperties": false,
+        "properties": {
+          "category_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "description_i18n": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Locale tag to translated text.",
+            "type": "object"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DictionaryItem"
+            },
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "name_i18n": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Locale tag to translated text.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ],
+        "type": "object"
+      },
+      "DictionaryItem": {
+        "additionalProperties": false,
+        "properties": {
+          "is_active": {
+            "type": "boolean"
+          },
+          "label": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "label_i18n": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Locale tag to translated text.",
+            "type": "object"
+          },
+          "sort_order": {
+            "type": "integer"
+          },
+          "value": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "type": "object"
+      },
+      "DictionaryOption": {
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "paths": {
+    "/api/v1/admin/system/dictionaries": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "uncategorized",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200."
+          }
+        },
+        "summary": "List dictionaries",
+        "x-source-files": [
+          "server/src/interface/http/dictionary/mod.rs",
+          "crates/flare-admin-dictionary/src/domain.rs",
+          "crates/flare-admin-dictionary/src/application/mod.rs",
+          "crates/flare-admin-dictionary/src/infrastructure.rs"
+        ]
+      },
+      "post": {
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DictionaryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200."
+          }
+        },
+        "summary": "Create a dictionary with its items",
+        "x-source-files": [
+          "server/src/interface/http/dictionary/mod.rs",
+          "crates/flare-admin-dictionary/src/domain.rs",
+          "crates/flare-admin-dictionary/src/application/mod.rs",
+          "crates/flare-admin-dictionary/src/infrastructure.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/system/dictionaries/by-code/{code}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200."
+          }
+        },
+        "summary": "Dictionary detail by code",
+        "x-source-files": [
+          "server/src/interface/http/dictionary/mod.rs",
+          "crates/flare-admin-dictionary/src/domain.rs",
+          "crates/flare-admin-dictionary/src/application/mod.rs",
+          "crates/flare-admin-dictionary/src/infrastructure.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/system/dictionaries/{id}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "const": "ok",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200."
+          }
+        },
+        "summary": "Delete a dictionary",
+        "x-source-files": [
+          "server/src/interface/http/dictionary/mod.rs",
+          "crates/flare-admin-dictionary/src/domain.rs",
+          "crates/flare-admin-dictionary/src/application/mod.rs",
+          "crates/flare-admin-dictionary/src/infrastructure.rs"
+        ]
+      },
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200."
+          }
+        },
+        "summary": "Dictionary detail",
+        "x-source-files": [
+          "server/src/interface/http/dictionary/mod.rs",
+          "crates/flare-admin-dictionary/src/domain.rs",
+          "crates/flare-admin-dictionary/src/application/mod.rs",
+          "crates/flare-admin-dictionary/src/infrastructure.rs"
+        ]
+      },
+      "put": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DictionaryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200."
+          }
+        },
+        "summary": "Replace a dictionary and its items",
+        "x-source-files": [
+          "server/src/interface/http/dictionary/mod.rs",
+          "crates/flare-admin-dictionary/src/domain.rs",
+          "crates/flare-admin-dictionary/src/application/mod.rs",
+          "crates/flare-admin-dictionary/src/infrastructure.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/system/dictionary-categories": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200."
+          }
+        },
+        "summary": "List dictionary categories",
+        "x-source-files": [
+          "server/src/interface/http/dictionary/mod.rs",
+          "crates/flare-admin-dictionary/src/domain.rs",
+          "crates/flare-admin-dictionary/src/application/mod.rs",
+          "crates/flare-admin-dictionary/src/infrastructure.rs"
+        ]
+      },
+      "post": {
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DictionaryCategoryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200."
+          }
+        },
+        "summary": "Create a dictionary category",
+        "x-source-files": [
+          "server/src/interface/http/dictionary/mod.rs",
+          "crates/flare-admin-dictionary/src/domain.rs",
+          "crates/flare-admin-dictionary/src/application/mod.rs",
+          "crates/flare-admin-dictionary/src/infrastructure.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/system/dictionary-categories/{id}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "const": "ok",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200."
+          }
+        },
+        "summary": "Delete a dictionary category",
+        "x-source-files": [
+          "server/src/interface/http/dictionary/mod.rs",
+          "crates/flare-admin-dictionary/src/domain.rs",
+          "crates/flare-admin-dictionary/src/application/mod.rs",
+          "crates/flare-admin-dictionary/src/infrastructure.rs"
+        ]
+      },
+      "put": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DictionaryCategoryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200."
+          }
+        },
+        "summary": "Update a dictionary category",
+        "x-source-files": [
+          "server/src/interface/http/dictionary/mod.rs",
+          "crates/flare-admin-dictionary/src/domain.rs",
+          "crates/flare-admin-dictionary/src/application/mod.rs",
+          "crates/flare-admin-dictionary/src/infrastructure.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/system/dictionary-options/{code}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/DictionaryOption"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200."
+          }
+        },
+        "summary": "Active options of a dictionary, localized",
+        "x-source-files": [
+          "server/src/interface/http/dictionary/mod.rs",
+          "crates/flare-admin-dictionary/src/domain.rs",
+          "crates/flare-admin-dictionary/src/application/mod.rs",
+          "crates/flare-admin-dictionary/src/infrastructure.rs"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,76 @@
+pub mod bootstrap;
+pub mod error;
+pub mod interface;
+
+use axum::{Router, extract::State, http::StatusCode, middleware, routing::get};
+use sqlx::PgPool;
+use std::sync::Arc;
+
+#[derive(Clone)]
+pub struct AppState {
+    pub pool: PgPool,
+    pub trusted_proxies: interface::http::guard::client_ip::TrustedProxies,
+    pub deployment: flare_admin_iam::api::Deployment,
+    pub captcha: flare_admin_iam::api::Captcha,
+    pub tasks: flare_admin_kernel::api::scheduler::application::Registry,
+    /// Cookie staff session keys (`FLARE_IAM_SIGNING_KEY`): the only staff login.
+    pub staff_keys: Arc<interface::http::iam::session::StaffKeys>,
+}
+impl AppState {
+    pub fn tenants(&self) -> flare_admin_tenancy::api::Postgres {
+        flare_admin_tenancy::api::Postgres::new(
+            self.pool.clone(),
+            self.staff_keys.projection_keys.clone(),
+            Arc::new(flare_admin_iam::api::RoleChangeOutbox),
+        )
+    }
+    pub fn notices(&self) -> flare_admin_notices::api::Postgres {
+        flare_admin_notices::api::Postgres {
+            pool: self.pool.clone(),
+        }
+    }
+}
+
+/// Permission codes that never enter a tenant permission pool: platform-only menu roots and
+/// tenant creation.
+pub const PLATFORM_ONLY_PERMISSION_CODES: &[&str] =
+    &[flare_admin_tenancy::api::TENANTS_CREATE, "platform"];
+
+/// The Management API: the route table plus the unrouted probes. Queries run on `reader`.
+pub fn router(state: AppState, reader: PgPool) -> Router {
+    flare_admin_iam::api::register_tenant_pool_forbidden_codes(PLATFORM_ONLY_PERMISSION_CODES);
+    let read = AppState {
+        pool: reader,
+        ..state.clone()
+    };
+    interface::http::routes::router(state.clone(), read)
+        .merge(probes().with_state(state))
+        .layer(axum::extract::DefaultBodyLimit::max(1024 * 1024))
+        .layer(middleware::from_fn(
+            interface::http::guard::localization::response_language,
+        ))
+}
+
+/// Worker-only processes expose probes, never Management routes. Readiness is
+/// local to the control database, not dependent on IM Server/Core availability.
+pub fn probes() -> Router<AppState> {
+    Router::new()
+        .route(
+            "/health",
+            get(|| async { axum::Json(serde_json::json!({"status":"ok"})) }),
+        )
+        .route(
+            "/ready",
+            get(|State(s): State<AppState>| async move {
+                match tokio::time::timeout(
+                    std::time::Duration::from_secs(2),
+                    sqlx::query("SELECT 1").execute(&s.pool),
+                )
+                .await
+                {
+                    Ok(Ok(_)) => Ok("ready"),
+                    _ => Err(StatusCode::SERVICE_UNAVAILABLE),
+                }
+            }),
+        )
+}

@@ -1,0 +1,969 @@
+{
+  "builtin_roles": [
+    {
+      "allow": [
+        {
+          "kind": "subtree",
+          "value": "platform"
+        },
+        {
+          "kind": "subtree",
+          "value": "catalog"
+        },
+        {
+          "kind": "subtree",
+          "value": "admin"
+        }
+      ],
+      "deny": [],
+      "key": "platform_admin",
+      "name": "平台管理员",
+      "restrict_to_pool": false,
+      "scope_type": "platform"
+    },
+    {
+      "allow": [
+        {
+          "kind": "read"
+        }
+      ],
+      "deny": [],
+      "key": "platform_auditor",
+      "name": "平台审计员",
+      "restrict_to_pool": false,
+      "scope_type": "platform"
+    },
+    {
+      "allow": [
+        {
+          "kind": "read_subtree",
+          "value": "admin:rbac"
+        },
+        {
+          "kind": "exact",
+          "value": "admin:logs"
+        },
+        {
+          "kind": "exact",
+          "value": "admin:rbac:employees:create"
+        },
+        {
+          "kind": "exact",
+          "value": "admin:rbac:employees:update"
+        },
+        {
+          "kind": "exact",
+          "value": "admin:rbac:employees:delete"
+        },
+        {
+          "kind": "exact",
+          "value": "admin:rbac:employees:password"
+        },
+        {
+          "kind": "exact",
+          "value": "admin:rbac:employees:assign_roles:manage"
+        },
+        {
+          "kind": "exact",
+          "value": "catalog:tenants:read"
+        }
+      ],
+      "deny": [],
+      "key": "security_officer",
+      "name": "平台安全官",
+      "restrict_to_pool": false,
+      "scope_type": "platform"
+    },
+    {
+      "allow": [
+        {
+          "kind": "pool"
+        }
+      ],
+      "deny": [
+        {
+          "kind": "subtree",
+          "value": "admin:rbac:owners"
+        }
+      ],
+      "key": "tenant_admin",
+      "name": "租户管理员",
+      "restrict_to_pool": true,
+      "scope_type": "tenant"
+    },
+    {
+      "allow": [
+        {
+          "kind": "pool"
+        }
+      ],
+      "deny": [],
+      "key": "tenant_owner",
+      "name": "租户所有者",
+      "restrict_to_pool": true,
+      "scope_type": "tenant"
+    },
+    {
+      "allow": [
+        {
+          "kind": "read"
+        }
+      ],
+      "deny": [],
+      "key": "viewer",
+      "name": "租户只读成员",
+      "restrict_to_pool": true,
+      "scope_type": "tenant"
+    }
+  ],
+  "permissions": [
+    {
+      "code": "admin:assets",
+      "platform_only": false,
+      "read_only": true,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "admin:assets:create",
+      "platform_only": false,
+      "read_only": false,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "admin:assets:delete",
+      "platform_only": false,
+      "read_only": false,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "admin:assets:update",
+      "platform_only": false,
+      "read_only": false,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "admin:dictionaries",
+      "platform_only": false,
+      "read_only": true,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "admin:dictionaries:create",
+      "platform_only": false,
+      "read_only": false,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "admin:dictionaries:delete",
+      "platform_only": false,
+      "read_only": false,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "admin:dictionaries:update",
+      "platform_only": false,
+      "read_only": false,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "admin:files",
+      "platform_only": false,
+      "read_only": true,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "admin:files:delete",
+      "platform_only": false,
+      "read_only": false,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "admin:files:download",
+      "platform_only": false,
+      "read_only": true,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "admin:files:update",
+      "platform_only": false,
+      "read_only": false,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "admin:files:upload",
+      "platform_only": false,
+      "read_only": false,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "admin:jobs",
+      "platform_only": false,
+      "read_only": true,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "admin:jobs:create",
+      "platform_only": false,
+      "read_only": false,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "admin:jobs:delete",
+      "platform_only": false,
+      "read_only": false,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "admin:jobs:run",
+      "platform_only": false,
+      "read_only": false,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "admin:jobs:update",
+      "platform_only": false,
+      "read_only": false,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "admin:logs",
+      "platform_only": false,
+      "read_only": true,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "admin:notices",
+      "platform_only": false,
+      "read_only": true,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "admin:notices:write",
+      "platform_only": false,
+      "read_only": false,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "admin:rbac:employees",
+      "platform_only": false,
+      "read_only": true,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "admin:rbac:employees:assign_roles",
+      "platform_only": false,
+      "read_only": true,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "admin:rbac:employees:assign_roles:manage",
+      "platform_only": false,
+      "read_only": false,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "admin:rbac:employees:create",
+      "platform_only": false,
+      "read_only": false,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "admin:rbac:employees:delete",
+      "platform_only": false,
+      "read_only": false,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "admin:rbac:employees:password",
+      "platform_only": false,
+      "read_only": false,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "admin:rbac:employees:update",
+      "platform_only": false,
+      "read_only": false,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "admin:rbac:roles",
+      "platform_only": false,
+      "read_only": true,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "admin:rbac:roles:assign",
+      "platform_only": false,
+      "read_only": false,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "admin:rbac:roles:create",
+      "platform_only": false,
+      "read_only": false,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "admin:rbac:roles:delete",
+      "platform_only": false,
+      "read_only": false,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "admin:rbac:roles:update",
+      "platform_only": false,
+      "read_only": false,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "admin:rbac:tenants:domains",
+      "platform_only": true,
+      "read_only": false,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "admin:settings",
+      "platform_only": false,
+      "read_only": true,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "admin:settings:update",
+      "platform_only": false,
+      "read_only": false,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "catalog:tenants:create",
+      "platform_only": true,
+      "read_only": false,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "catalog:tenants:read",
+      "platform_only": false,
+      "read_only": true,
+      "surfaces": [
+        "platform"
+      ]
+    },
+    {
+      "code": "catalog:tenants:update",
+      "platform_only": false,
+      "read_only": false,
+      "surfaces": [
+        "platform"
+      ]
+    }
+  ],
+  "platform_only_roots": [
+    "admin:rbac:assignments",
+    "admin:rbac:permissions",
+    "admin:rbac:tenants",
+    "catalog:tenants:create",
+    "platform"
+  ],
+  "retired_codes": [],
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/audit/health",
+      "permission": "admin:logs",
+      "platform_only": false,
+      "surface": "platform",
+      "write": false
+    },
+    {
+      "method": "GET",
+      "path": "/audit/requests",
+      "permission": "admin:logs",
+      "platform_only": false,
+      "surface": "platform",
+      "write": false
+    },
+    {
+      "method": "GET",
+      "path": "/notices",
+      "permission": "admin:notices",
+      "platform_only": false,
+      "surface": "platform",
+      "write": false
+    },
+    {
+      "method": "POST",
+      "path": "/notices",
+      "permission": "admin:notices:write",
+      "platform_only": false,
+      "surface": "platform",
+      "write": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/notices/*",
+      "permission": "admin:notices:write",
+      "platform_only": false,
+      "surface": "platform",
+      "write": true
+    },
+    {
+      "method": "GET",
+      "path": "/notices/*",
+      "permission": "admin:notices",
+      "platform_only": false,
+      "surface": "platform",
+      "write": false
+    },
+    {
+      "method": "PUT",
+      "path": "/notices/*",
+      "permission": "admin:notices:write",
+      "platform_only": false,
+      "surface": "platform",
+      "write": true
+    },
+    {
+      "method": "GET",
+      "path": "/permission-catalog",
+      "permission": "admin:rbac:roles",
+      "platform_only": false,
+      "surface": "platform",
+      "write": false
+    },
+    {
+      "method": "GET",
+      "path": "/rbac/employees",
+      "permission": "admin:rbac:employees",
+      "platform_only": false,
+      "surface": "platform",
+      "write": false
+    },
+    {
+      "method": "POST",
+      "path": "/rbac/employees",
+      "permission": "admin:rbac:employees:create",
+      "platform_only": false,
+      "surface": "platform",
+      "write": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/rbac/employees/*",
+      "permission": "admin:rbac:employees:delete",
+      "platform_only": false,
+      "surface": "platform",
+      "write": true
+    },
+    {
+      "method": "GET",
+      "path": "/rbac/employees/*",
+      "permission": "admin:rbac:employees",
+      "platform_only": false,
+      "surface": "platform",
+      "write": false
+    },
+    {
+      "method": "PUT",
+      "path": "/rbac/employees/*",
+      "permission": "admin:rbac:employees:update",
+      "platform_only": false,
+      "surface": "platform",
+      "write": true
+    },
+    {
+      "method": "POST",
+      "path": "/rbac/employees/*/invitation",
+      "permission": "admin:rbac:employees:password",
+      "platform_only": false,
+      "surface": "platform",
+      "write": true
+    },
+    {
+      "method": "POST",
+      "path": "/rbac/employees/*/mfa/reset",
+      "permission": "admin:rbac:employees:password",
+      "platform_only": false,
+      "surface": "platform",
+      "write": true
+    },
+    {
+      "method": "POST",
+      "path": "/rbac/employees/*/password",
+      "permission": "admin:rbac:employees:password",
+      "platform_only": false,
+      "surface": "platform",
+      "write": true
+    },
+    {
+      "method": "GET",
+      "path": "/rbac/employees/*/permissions",
+      "permission": "admin:rbac:employees:assign_roles",
+      "platform_only": false,
+      "surface": "platform",
+      "write": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/rbac/employees/*/roles",
+      "permission": "admin:rbac:employees:assign_roles:manage",
+      "platform_only": false,
+      "surface": "platform",
+      "write": true
+    },
+    {
+      "method": "GET",
+      "path": "/rbac/employees/*/roles",
+      "permission": "admin:rbac:employees:assign_roles",
+      "platform_only": false,
+      "surface": "platform",
+      "write": false
+    },
+    {
+      "method": "POST",
+      "path": "/rbac/employees/*/roles",
+      "permission": "admin:rbac:employees:assign_roles:manage",
+      "platform_only": false,
+      "surface": "platform",
+      "write": true
+    },
+    {
+      "method": "GET",
+      "path": "/rbac/jit",
+      "permission": "admin:rbac:employees:assign_roles:manage",
+      "platform_only": false,
+      "surface": "platform",
+      "write": false
+    },
+    {
+      "method": "POST",
+      "path": "/rbac/jit/*/decision",
+      "permission": "admin:rbac:employees:assign_roles:manage",
+      "platform_only": false,
+      "surface": "platform",
+      "write": true
+    },
+    {
+      "method": "GET",
+      "path": "/rbac/roles",
+      "permission": "admin:rbac:roles",
+      "platform_only": false,
+      "surface": "platform",
+      "write": false
+    },
+    {
+      "method": "POST",
+      "path": "/rbac/roles",
+      "permission": "admin:rbac:roles:create",
+      "platform_only": false,
+      "surface": "platform",
+      "write": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/rbac/roles/*",
+      "permission": "admin:rbac:roles:delete",
+      "platform_only": false,
+      "surface": "platform",
+      "write": true
+    },
+    {
+      "method": "GET",
+      "path": "/rbac/roles/*",
+      "permission": "admin:rbac:roles",
+      "platform_only": false,
+      "surface": "platform",
+      "write": false
+    },
+    {
+      "method": "PUT",
+      "path": "/rbac/roles/*",
+      "permission": "admin:rbac:roles:update",
+      "platform_only": false,
+      "surface": "platform",
+      "write": true
+    },
+    {
+      "method": "GET",
+      "path": "/rbac/roles/*/permissions",
+      "permission": "admin:rbac:roles:assign",
+      "platform_only": false,
+      "surface": "platform",
+      "write": false
+    },
+    {
+      "method": "PUT",
+      "path": "/rbac/roles/*/permissions",
+      "permission": "admin:rbac:roles:assign",
+      "platform_only": false,
+      "surface": "platform",
+      "write": true
+    },
+    {
+      "method": "GET",
+      "path": "/system/assets",
+      "permission": "admin:assets",
+      "platform_only": false,
+      "surface": "platform",
+      "write": false
+    },
+    {
+      "method": "POST",
+      "path": "/system/assets",
+      "permission": "admin:assets:create",
+      "platform_only": false,
+      "surface": "platform",
+      "write": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/system/assets/*",
+      "permission": "admin:assets:delete",
+      "platform_only": false,
+      "surface": "platform",
+      "write": true
+    },
+    {
+      "method": "GET",
+      "path": "/system/assets/*",
+      "permission": "admin:assets",
+      "platform_only": false,
+      "surface": "platform",
+      "write": false
+    },
+    {
+      "method": "PUT",
+      "path": "/system/assets/*",
+      "permission": "admin:assets:update",
+      "platform_only": false,
+      "surface": "platform",
+      "write": true
+    },
+    {
+      "method": "GET",
+      "path": "/system/dictionaries",
+      "permission": "admin:dictionaries",
+      "platform_only": false,
+      "surface": "platform",
+      "write": false
+    },
+    {
+      "method": "POST",
+      "path": "/system/dictionaries",
+      "permission": "admin:dictionaries:create",
+      "platform_only": false,
+      "surface": "platform",
+      "write": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/system/dictionaries/*",
+      "permission": "admin:dictionaries:delete",
+      "platform_only": false,
+      "surface": "platform",
+      "write": true
+    },
+    {
+      "method": "GET",
+      "path": "/system/dictionaries/*",
+      "permission": "admin:dictionaries",
+      "platform_only": false,
+      "surface": "platform",
+      "write": false
+    },
+    {
+      "method": "PUT",
+      "path": "/system/dictionaries/*",
+      "permission": "admin:dictionaries:update",
+      "platform_only": false,
+      "surface": "platform",
+      "write": true
+    },
+    {
+      "method": "GET",
+      "path": "/system/dictionaries/by-code/*",
+      "permission": "admin:dictionaries",
+      "platform_only": false,
+      "surface": "platform",
+      "write": false
+    },
+    {
+      "method": "GET",
+      "path": "/system/dictionary-categories",
+      "permission": "admin:dictionaries",
+      "platform_only": false,
+      "surface": "platform",
+      "write": false
+    },
+    {
+      "method": "POST",
+      "path": "/system/dictionary-categories",
+      "permission": "admin:dictionaries:create",
+      "platform_only": false,
+      "surface": "platform",
+      "write": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/system/dictionary-categories/*",
+      "permission": "admin:dictionaries:delete",
+      "platform_only": false,
+      "surface": "platform",
+      "write": true
+    },
+    {
+      "method": "PUT",
+      "path": "/system/dictionary-categories/*",
+      "permission": "admin:dictionaries:update",
+      "platform_only": false,
+      "surface": "platform",
+      "write": true
+    },
+    {
+      "method": "GET",
+      "path": "/system/domains",
+      "permission": "admin:rbac:tenants:domains",
+      "platform_only": false,
+      "surface": "platform",
+      "write": false
+    },
+    {
+      "method": "PUT",
+      "path": "/system/domains",
+      "permission": "admin:rbac:tenants:domains",
+      "platform_only": false,
+      "surface": "platform",
+      "write": true
+    },
+    {
+      "method": "GET",
+      "path": "/system/files",
+      "permission": "admin:files",
+      "platform_only": false,
+      "surface": "platform",
+      "write": false
+    },
+    {
+      "method": "POST",
+      "path": "/system/files",
+      "permission": "admin:files:upload",
+      "platform_only": false,
+      "surface": "platform",
+      "write": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/system/files/*",
+      "permission": "admin:files:delete",
+      "platform_only": false,
+      "surface": "platform",
+      "write": true
+    },
+    {
+      "method": "PUT",
+      "path": "/system/files/*",
+      "permission": "admin:files:update",
+      "platform_only": false,
+      "surface": "platform",
+      "write": true
+    },
+    {
+      "method": "GET",
+      "path": "/system/files/*/download",
+      "permission": "admin:files:download",
+      "platform_only": false,
+      "surface": "platform",
+      "write": false
+    },
+    {
+      "method": "GET",
+      "path": "/system/job-handlers",
+      "permission": "admin:jobs",
+      "platform_only": false,
+      "surface": "platform",
+      "write": false
+    },
+    {
+      "method": "GET",
+      "path": "/system/jobs",
+      "permission": "admin:jobs",
+      "platform_only": false,
+      "surface": "platform",
+      "write": false
+    },
+    {
+      "method": "POST",
+      "path": "/system/jobs",
+      "permission": "admin:jobs:create",
+      "platform_only": false,
+      "surface": "platform",
+      "write": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/system/jobs/*",
+      "permission": "admin:jobs:delete",
+      "platform_only": false,
+      "surface": "platform",
+      "write": true
+    },
+    {
+      "method": "PUT",
+      "path": "/system/jobs/*",
+      "permission": "admin:jobs:update",
+      "platform_only": false,
+      "surface": "platform",
+      "write": true
+    },
+    {
+      "method": "POST",
+      "path": "/system/jobs/*/run",
+      "permission": "admin:jobs:run",
+      "platform_only": false,
+      "surface": "platform",
+      "write": true
+    },
+    {
+      "method": "GET",
+      "path": "/system/jobs/*/runs",
+      "permission": "admin:jobs",
+      "platform_only": false,
+      "surface": "platform",
+      "write": false
+    },
+    {
+      "method": "GET",
+      "path": "/system/operation-logs",
+      "permission": "admin:logs",
+      "platform_only": false,
+      "surface": "platform",
+      "write": false
+    },
+    {
+      "method": "GET",
+      "path": "/system/settings",
+      "permission": "admin:settings",
+      "platform_only": false,
+      "surface": "platform",
+      "write": false
+    },
+    {
+      "method": "PUT",
+      "path": "/system/settings",
+      "permission": "admin:settings:update",
+      "platform_only": false,
+      "surface": "platform",
+      "write": true
+    },
+    {
+      "method": "GET",
+      "path": "/tenants",
+      "permission": "catalog:tenants:read",
+      "platform_only": false,
+      "surface": "platform",
+      "write": false
+    },
+    {
+      "method": "POST",
+      "path": "/tenants",
+      "permission": "catalog:tenants:create",
+      "platform_only": false,
+      "surface": "platform",
+      "write": true
+    },
+    {
+      "method": "GET",
+      "path": "/tenants/*",
+      "permission": "catalog:tenants:read",
+      "platform_only": false,
+      "surface": "platform",
+      "write": false
+    },
+    {
+      "method": "PUT",
+      "path": "/tenants/*",
+      "permission": "catalog:tenants:update",
+      "platform_only": false,
+      "surface": "platform",
+      "write": true
+    }
+  ],
+  "schema": "flare.admin.permissions/v1",
+  "source_files": {
+    "server/src/interface/http/routes.rs": "7e6790ed448496de9927f8adb5f6b93fa824124c4d267145734448a464bece24",
+    "server/src/lib.rs": "8ae43f89e65460d3b48b46b6bc4c22d1e37821838a886dafb5e1ab95d8fb2b88"
+  },
+  "version": 1
+}

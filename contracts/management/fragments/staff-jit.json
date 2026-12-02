@@ -1,0 +1,457 @@
+{
+  "components": {
+    "schemas": {
+      "IamJitCancelledEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "const": 200,
+            "type": "integer"
+          },
+          "data": {
+            "enum": [
+              "ok"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "data"
+        ],
+        "type": "object"
+      },
+      "IamJitDecision": {
+        "additionalProperties": false,
+        "properties": {
+          "approve": {
+            "type": "boolean"
+          },
+          "reason": {
+            "description": "At most 1024 UTF-8 bytes.",
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "approve",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "IamJitEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "const": 200,
+            "type": "integer"
+          },
+          "data": {
+            "$ref": "#/components/schemas/IamJitRecord"
+          }
+        },
+        "required": [
+          "code",
+          "data"
+        ],
+        "type": "object"
+      },
+      "IamJitListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "const": 200,
+            "type": "integer"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/IamJitRecord"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "data"
+        ],
+        "type": "object"
+      },
+      "IamJitOptionsEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "const": 200,
+            "type": "integer"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/IamJitRoleChoice"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "data"
+        ],
+        "type": "object"
+      },
+      "IamJitRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "binding_expires_at": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "integer"
+          },
+          "decided_at": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "decided_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decision_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "duration_minutes": {
+            "maximum": 60,
+            "minimum": 5,
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "org_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "request_expires_at": {
+            "type": "integer"
+          },
+          "role": {
+            "$ref": "#/components/schemas/IamJitRoleSnapshot"
+          },
+          "role_id": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "approved",
+              "rejected",
+              "cancelled",
+              "expired"
+            ],
+            "type": "string"
+          },
+          "subject_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "subject_id",
+          "org_id",
+          "role_id",
+          "role",
+          "duration_minutes",
+          "reason",
+          "status",
+          "created_at",
+          "request_expires_at",
+          "decided_by",
+          "decided_at",
+          "decision_reason",
+          "binding_expires_at"
+        ],
+        "type": "object"
+      },
+      "IamJitRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "duration_minutes": {
+            "maximum": 60,
+            "minimum": 5,
+            "type": "integer"
+          },
+          "reason": {
+            "description": "At most 1024 UTF-8 bytes.",
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          },
+          "role_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "role_id",
+          "duration_minutes",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "IamJitRoleChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name"
+        ],
+        "type": "object"
+      },
+      "IamJitRoleSnapshot": {
+        "additionalProperties": false,
+        "properties": {
+          "builtin_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "builtin_key",
+          "permissions"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "paths": {
+    "/api/v1/admin/me/jit": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IamJitListEnvelope"
+                }
+              }
+            },
+            "description": "Own realm only; bounded recent history, not a global total."
+          }
+        },
+        "summary": "Read own latest 100 JIT requests",
+        "x-source-files": [
+          "server/src/interface/http/iam/jit.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/bound_staff_sessions/jit.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/jit.rs",
+          "initial/schema.sql"
+        ]
+      },
+      "post": {
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IamJitRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IamJitEnvelope"
+                }
+              }
+            },
+            "description": "Request committed; mandatory enrolled fresh MFA."
+          }
+        },
+        "summary": "Request a real temporary role, without granting it",
+        "x-source-files": [
+          "server/src/interface/http/iam/jit.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/me/jit/options": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IamJitOptionsEnvelope"
+                }
+              }
+            },
+            "description": "Real role choices; no permanent owner/admin and no active existing binding."
+          }
+        },
+        "summary": "Read up to 100 eligible roles in own realm",
+        "x-source-files": [
+          "server/src/interface/http/iam/jit.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/me/jit/{id}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IamJitCancelledEnvelope"
+                }
+              }
+            },
+            "description": "Cancellation committed, not removal of an approved grant."
+          }
+        },
+        "summary": "Cancel own pending JIT request",
+        "x-source-files": [
+          "server/src/interface/http/iam/jit.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/rbac/jit": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "org_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IamJitListEnvelope"
+                }
+              }
+            },
+            "description": "Requires live binding-management permission in the exact realm."
+          }
+        },
+        "summary": "Read latest 100 JIT requests in a managed realm",
+        "x-source-files": [
+          "server/src/interface/http/iam/jit.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/rbac/jit/{id}/decision": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "org_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IamJitDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IamJitEnvelope"
+                }
+              }
+            },
+            "description": "Not self-approval. Approval, actual bounded binding, revocation, RoleBundle and audit commit together. Role drift or an active binding conflict is rejected."
+          }
+        },
+        "summary": "Approve or reject a JIT request using fresh enrolled MFA",
+        "x-source-files": [
+          "server/src/interface/http/iam/jit.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/rbac/pg/role_bindings.rs"
+        ]
+      }
+    }
+  }
+}

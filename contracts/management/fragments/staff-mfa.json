@@ -1,0 +1,480 @@
+{
+  "components": {
+    "schemas": {
+      "IamMfaChallenge": {
+        "additionalProperties": false,
+        "properties": {
+          "challenge": {
+            "maxLength": 43,
+            "minLength": 43,
+            "type": "string"
+          },
+          "csrf_token": {
+            "maxLength": 43,
+            "minLength": 43,
+            "type": "string"
+          },
+          "expires_in": {
+            "maximum": 300,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "mfa_required"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "challenge",
+          "csrf_token",
+          "expires_in"
+        ],
+        "type": "object"
+      },
+      "IamMfaCodeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "IamMfaDisableRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "current_password": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "current_password",
+          "code"
+        ],
+        "type": "object"
+      },
+      "IamMfaDisabledEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "const": 200,
+            "type": "integer"
+          },
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "enabled": {
+                "const": false,
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "enabled"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "code",
+          "data"
+        ],
+        "type": "object"
+      },
+      "IamMfaEnrollment": {
+        "additionalProperties": false,
+        "properties": {
+          "expires_at": {
+            "type": "integer"
+          },
+          "provisioning_uri": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "provisioning_uri",
+          "expires_at"
+        ],
+        "type": "object"
+      },
+      "IamMfaEnrollmentEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "const": 200,
+            "type": "integer"
+          },
+          "data": {
+            "$ref": "#/components/schemas/IamMfaEnrollment"
+          }
+        },
+        "required": [
+          "code",
+          "data"
+        ],
+        "type": "object"
+      },
+      "IamMfaLoginRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "challenge": {
+            "maxLength": 43,
+            "minLength": 43,
+            "type": "string"
+          },
+          "code": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "challenge",
+          "code"
+        ],
+        "type": "object"
+      },
+      "IamMfaPasswordRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "current_password": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "current_password"
+        ],
+        "type": "object"
+      },
+      "IamMfaRecovery": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "const": true,
+            "type": "boolean"
+          },
+          "recovery_codes": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "minItems": 8,
+            "type": "array"
+          }
+        },
+        "required": [
+          "enabled",
+          "recovery_codes"
+        ],
+        "type": "object"
+      },
+      "IamMfaRecoveryEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "const": 200,
+            "type": "integer"
+          },
+          "data": {
+            "$ref": "#/components/schemas/IamMfaRecovery"
+          }
+        },
+        "required": [
+          "code",
+          "data"
+        ],
+        "type": "object"
+      },
+      "IamMfaSessionEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "const": 200,
+            "type": "integer"
+          },
+          "data": {
+            "$ref": "#/components/schemas/IamStaffSession"
+          }
+        },
+        "required": [
+          "code",
+          "data"
+        ],
+        "type": "object"
+      },
+      "IamMfaStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "configured": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "enrollment_expires_at": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "recovery_codes_remaining": {
+            "maximum": 8,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "verified_until": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "configured",
+          "enabled",
+          "enrollment_expires_at",
+          "verified_until",
+          "recovery_codes_remaining"
+        ],
+        "type": "object"
+      },
+      "IamMfaStatusEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "const": 200,
+            "type": "integer"
+          },
+          "data": {
+            "$ref": "#/components/schemas/IamMfaStatus"
+          }
+        },
+        "required": [
+          "code",
+          "data"
+        ],
+        "type": "object"
+      },
+      "IamStaffLogin": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/IamStaffSession"
+          },
+          {
+            "$ref": "#/components/schemas/IamMfaChallenge"
+          }
+        ]
+      }
+    }
+  },
+  "paths": {
+    "/api/v1/admin/auth/session/mfa": {
+      "post": {
+        "description": "Same HTTPS Origin and the challenge-bound X-CSRF-Token are mandatory. Atomically consumes the challenge and factor before issuing cookies. No automatic retry or idempotency response cache.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "maxLength": 43,
+              "minLength": 43,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IamMfaLoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IamMfaSessionEnvelope"
+                }
+              }
+            },
+            "description": "Authenticated after both factors commit."
+          }
+        },
+        "summary": "Complete a password-bound MFA login challenge",
+        "x-source-files": [
+          "server/src/interface/http/iam/mfa.rs",
+          "server/src/interface/http/iam/session.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/bound_staff_sessions/mfa.rs",
+          "crates/flare-admin-iam/src/infrastructure/adapters/mfa_cipher_aes.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/mfa.rs",
+          "initial/schema.sql"
+        ]
+      }
+    },
+    "/api/v1/admin/me/mfa": {
+      "delete": {
+        "description": "Interactive session only; revokes other families and all PATs, with audit and publication in the same transaction. No idempotency response cache.",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IamMfaDisableRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IamMfaDisabledEnvelope"
+                }
+              }
+            },
+            "description": "Disable committed."
+          }
+        },
+        "summary": "Disable own MFA using current password and second factor",
+        "x-source-files": [
+          "server/src/interface/http/iam/mfa.rs"
+        ]
+      },
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IamMfaStatusEnvelope"
+                }
+              }
+            },
+            "description": "No-store metadata only."
+          }
+        },
+        "summary": "Read own MFA status without secrets",
+        "x-source-files": [
+          "server/src/interface/http/iam/mfa.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/me/mfa/confirm": {
+      "post": {
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IamMfaCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IamMfaRecoveryEnvelope"
+                }
+              }
+            },
+            "description": "MFA committed. Recovery plaintext is not retrievable later."
+          }
+        },
+        "summary": "Confirm enrollment and return recovery codes once",
+        "x-source-files": [
+          "server/src/interface/http/iam/mfa.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/me/mfa/enrollment": {
+      "post": {
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IamMfaPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IamMfaEnrollmentEnvelope"
+                }
+              }
+            },
+            "description": "One-time no-store provisioning URI. Never log or persist in a browser store."
+          }
+        },
+        "summary": "Start a five-minute enrollment bound to the current family",
+        "x-source-files": [
+          "server/src/interface/http/iam/mfa.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/me/mfa/verify": {
+      "post": {
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IamMfaCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IamMfaStatusEnvelope"
+                }
+              }
+            },
+            "description": "New authoritative freshness metadata, no factor or recovery code."
+          }
+        },
+        "summary": "Step up this family for five minutes without extending it on refresh",
+        "x-source-files": [
+          "server/src/interface/http/iam/mfa.rs"
+        ]
+      }
+    }
+  }
+}

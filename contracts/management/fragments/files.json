@@ -1,0 +1,278 @@
+{
+  "components": {
+    "schemas": {
+      "FileRename": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 180,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "FileUpload": {
+        "properties": {
+          "file": {
+            "description": "At most 10 MiB.",
+            "format": "binary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "paths": {
+    "/api/v1/admin/system/files": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200."
+          }
+        },
+        "summary": "List files",
+        "x-source-files": [
+          "server/src/interface/http/files/mod.rs",
+          "crates/flare-admin-files/src/domain.rs",
+          "crates/flare-admin-files/src/infrastructure.rs"
+        ]
+      },
+      "post": {
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/FileUpload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200."
+          }
+        },
+        "summary": "Upload a file",
+        "x-source-files": [
+          "server/src/interface/http/files/mod.rs",
+          "crates/flare-admin-files/src/domain.rs",
+          "crates/flare-admin-files/src/infrastructure.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/system/files/{id}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "const": "ok",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200."
+          }
+        },
+        "summary": "Delete a file",
+        "x-source-files": [
+          "server/src/interface/http/files/mod.rs",
+          "crates/flare-admin-files/src/domain.rs",
+          "crates/flare-admin-files/src/infrastructure.rs"
+        ]
+      },
+      "put": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FileRename"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200."
+          }
+        },
+        "summary": "Rename a file",
+        "x-source-files": [
+          "server/src/interface/http/files/mod.rs",
+          "crates/flare-admin-files/src/domain.rs",
+          "crates/flare-admin-files/src/infrastructure.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/system/files/{id}/download": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "File bytes."
+          }
+        },
+        "summary": "Download file content",
+        "x-source-files": [
+          "server/src/interface/http/files/mod.rs",
+          "crates/flare-admin-files/src/domain.rs",
+          "crates/flare-admin-files/src/infrastructure.rs"
+        ]
+      }
+    }
+  }
+}

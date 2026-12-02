@@ -1,6 +1,6 @@
 //! 64 位雪花 ID（时间戳 + 数据中心 + 机器 + 序列），输出为**纯十进制**字符串。
 
-use std::sync::{Mutex, OnceLock};
+use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use thiserror::Error;
@@ -88,24 +88,46 @@ fn wait_next_millis(epoch_ms: i64, last: i64) -> Result<i64, SnowflakeError> {
     }
 }
 
-/// 进程内默认生成器（环境变量：`IAM_SNOWFLAKE_DATACENTER_ID`、`IAM_SNOWFLAKE_WORKER_ID`，缺省均为 1）。
-pub fn global_next_id_string() -> String {
-    static GEN: OnceLock<Mutex<SnowflakeGenerator>> = OnceLock::new();
-    let lock = GEN.get_or_init(|| {
-        let dc = env_i64("IAM_SNOWFLAKE_DATACENTER_ID", 1);
-        let w = env_i64("IAM_SNOWFLAKE_WORKER_ID", 1);
-        Mutex::new(SnowflakeGenerator::new(DEFAULT_SNOWFLAKE_EPOCH_MS, dc, w))
-    });
-    let mut g = lock.lock().expect("snowflake mutex poisoned");
-    g.next_id_string()
-        .expect("snowflake generation should succeed except clock skew")
+pub trait IdSource: Send + Sync {
+    fn is_retired(&self) -> bool;
+    fn next_id_string(&self) -> flare_admin_kernel::Result<String>;
 }
-
-fn env_i64(name: &str, default: i64) -> i64 {
-    std::env::var(name)
-        .ok()
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(default)
+static SERVER_IDS: std::sync::Mutex<Option<Arc<dyn IdSource>>> = std::sync::Mutex::new(None);
+pub fn install_source(source: Arc<dyn IdSource>) -> flare_admin_kernel::Result<()> {
+    let mut current = SERVER_IDS
+        .lock()
+        .map_err(|_| flare_admin_kernel::Error::Unavailable)?;
+    if current.as_ref().is_some_and(|v| !v.is_retired()) {
+        return Err(flare_admin_kernel::Error::Unavailable);
+    }
+    *current = Some(source);
+    Ok(())
+}
+/// Canonical staff/resource IDs have no environment/default worker fallback.
+pub fn global_next_id_string() -> flare_admin_kernel::Result<String> {
+    let current = SERVER_IDS
+        .lock()
+        .map_err(|_| flare_admin_kernel::Error::Unavailable)?
+        .clone();
+    #[cfg(test)]
+    if current.is_none() {
+        static TEST_IDS: std::sync::Mutex<SnowflakeGenerator> =
+            std::sync::Mutex::new(SnowflakeGenerator {
+                epoch_ms: DEFAULT_SNOWFLAKE_EPOCH_MS,
+                datacenter_id: 16,
+                worker_id: 0,
+                sequence: 0,
+                last_ts: -1,
+            });
+        return TEST_IDS
+            .lock()
+            .map_err(|_| flare_admin_kernel::Error::Unavailable)?
+            .next_id_string()
+            .map_err(|_| flare_admin_kernel::Error::Unavailable);
+    }
+    current
+        .ok_or(flare_admin_kernel::Error::Unavailable)?
+        .next_id_string()
 }
 
 #[cfg(test)]

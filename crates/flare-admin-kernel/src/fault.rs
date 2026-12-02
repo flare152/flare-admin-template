@@ -11,6 +11,10 @@ pub enum FaultKind {
     NotFound,
     Forbidden,
     Unavailable,
+    /// A downstream did not answer in time; retrying later may succeed.
+    Timeout,
+    /// Well-formed, but contradicts state the request cannot change here.
+    Unprocessable,
 }
 
 #[derive(Clone, Debug, Serialize, thiserror::Error)]

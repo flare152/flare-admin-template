@@ -2,19 +2,37 @@
 name = "flare-admin-iam"
 version = "0.1.0"
 edition = "2024"
-description = "Identity and access management context: tenants, employees, roles, permissions, sessions"
+description = "Platform IAM context: identity primitives, RBAC, staff identity and their SQL/HTTP adapters"
 license = "MIT"
 
 [dependencies]
-flare-admin-kernel = { path = "../flare-admin-kernel", features = ["sqlx"] }
-async-trait.workspace = true
-base64 = "0.22"
+flare-admin-kernel = { path = "../flare-admin-kernel" }
+flare-admin-audit = { path = "../flare-admin-audit" }
+tracing.workspace = true
+argon2 = "0.5"
+lettre.workspace = true
+url = "2"
 chrono = { version = "0.4", features = ["serde"] }
-hmac = "0.12"
-png = "0.17"
-rand = "0.8"
+jsonwebtoken = "9.2"
+base64 = "0.22"
+base32 = "0.4"
+ed25519-dalek.workspace = true
+rand_core = { version = "0.6", features = ["getrandom"] }
 serde.workspace = true
 serde_json.workspace = true
-sha2 = "0.10"
-sqlx.workspace = true
 thiserror.workspace = true
+tokio.workspace = true
+reqwest.workspace = true
+
+uuid = { version = "1", features = ["v4"] }
+anyhow.workspace = true
+async-trait.workspace = true
+axum.workspace = true
+casbin.workspace = true
+sqlx.workspace = true
+hmac = "0.12"
+rand = "0.8"
+sha2 = "0.10"
+subtle = "2.6"
+zeroize = "1.8"
+regex = "1"

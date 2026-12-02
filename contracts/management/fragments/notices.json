@@ -1,0 +1,576 @@
+{
+  "components": {
+    "schemas": {
+      "ImControlEmpty": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "ImControlNotice": {
+        "additionalProperties": false,
+        "properties": {
+          "audience": {
+            "$ref": "#/components/schemas/ImControlNoticeAudience"
+          },
+          "body": {
+            "type": "string"
+          },
+          "created_at": {
+            "description": "UTC Unix epoch milliseconds.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "description": "UTC Unix epoch milliseconds.",
+                "format": "int64",
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "level": {
+            "enum": [
+              "info",
+              "warning",
+              "critical"
+            ],
+            "type": "string"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "description": "UTC Unix epoch milliseconds.",
+                "format": "int64",
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "updated_at": {
+            "description": "UTC Unix epoch milliseconds.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "body",
+          "level",
+          "audience",
+          "starts_at",
+          "ends_at",
+          "is_active",
+          "created_by",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "ImControlNoticeAudience": {
+        "oneOf": [
+          {
+            "const": "*",
+            "type": "string"
+          },
+          {
+            "items": {
+              "pattern": "^[0-9]{1,20}$",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array"
+          }
+        ]
+      },
+      "ImControlNoticeInput": {
+        "additionalProperties": false,
+        "properties": {
+          "audience": {
+            "$ref": "#/components/schemas/ImControlNoticeAudience",
+            "default": "*"
+          },
+          "body": {
+            "default": "",
+            "maxLength": 4000,
+            "type": "string"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "description": "UTC Unix epoch milliseconds.",
+                "format": "int64",
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "is_active": {
+            "default": true,
+            "type": "boolean"
+          },
+          "level": {
+            "default": "info",
+            "enum": [
+              "info",
+              "warning",
+              "critical"
+            ],
+            "type": "string"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "description": "UTC Unix epoch milliseconds.",
+                "format": "int64",
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "ImControlNoticePage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ImControlNotice"
+            },
+            "type": "array"
+          },
+          "page": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "page_size": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "paths": {
+    "/api/v1/admin/me/notices": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/ImControlNotice"
+                      },
+                      "maxItems": 20,
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Control success envelope. code is 200."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Application error. Framework extraction failures may instead use the framework's plain-text rejection response."
+          }
+        },
+        "summary": "List visible notices",
+        "x-source-files": [
+          "server/src/interface/http/guard/scope.rs",
+          "server/src/error.rs",
+          "server/src/interface/http/notices/mod.rs",
+          "crates/flare-admin-notices/src/domain/mod.rs",
+          "crates/flare-admin-notices/src/infrastructure/mod.rs",
+          "server/src/lib.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/notices": {
+      "get": {
+        "parameters": [
+          {
+            "description": "Clamped to 1–1000000.",
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Clamped to 1–100.",
+            "in": "query",
+            "name": "page_size",
+            "schema": {
+              "default": 20,
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keyword",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ImControlNoticePage"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Control success envelope. code is 200."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Application error. Framework extraction failures may instead use the framework's plain-text rejection response."
+          }
+        },
+        "summary": "List platform notices",
+        "x-source-files": [
+          "server/src/interface/http/guard/scope.rs",
+          "server/src/error.rs",
+          "server/src/interface/http/notices/mod.rs",
+          "crates/flare-admin-notices/src/domain/mod.rs",
+          "crates/flare-admin-notices/src/infrastructure/mod.rs"
+        ]
+      },
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImControlNoticeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ImControlNotice"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Control success envelope. code is 200."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Application error. Framework extraction failures may instead use the framework's plain-text rejection response."
+          }
+        },
+        "summary": "Create notice",
+        "x-source-files": [
+          "server/src/interface/http/guard/scope.rs",
+          "server/src/error.rs",
+          "server/src/interface/http/notices/mod.rs",
+          "crates/flare-admin-notices/src/domain/mod.rs",
+          "crates/flare-admin-notices/src/infrastructure/mod.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/notices/{id}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Percent-encoded UTF-8 reason; decoded limit 512 bytes",
+            "in": "header",
+            "name": "X-Audit-Reason",
+            "required": true,
+            "schema": {
+              "maxLength": 1536,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ImControlEmpty"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Control success envelope. code is 200."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Application error. Framework extraction failures may instead use the framework's plain-text rejection response."
+          }
+        },
+        "summary": "Delete notice",
+        "x-source-files": [
+          "server/src/interface/http/guard/scope.rs",
+          "server/src/error.rs",
+          "server/src/interface/http/notices/mod.rs",
+          "crates/flare-admin-notices/src/domain/mod.rs",
+          "crates/flare-admin-notices/src/infrastructure/mod.rs"
+        ]
+      },
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ImControlNotice"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Control success envelope. code is 200."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Application error. Framework extraction failures may instead use the framework's plain-text rejection response."
+          }
+        },
+        "summary": "Get notice",
+        "x-source-files": [
+          "server/src/interface/http/guard/scope.rs",
+          "server/src/error.rs",
+          "server/src/interface/http/notices/mod.rs",
+          "crates/flare-admin-notices/src/domain/mod.rs",
+          "crates/flare-admin-notices/src/infrastructure/mod.rs"
+        ]
+      },
+      "put": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImControlNoticeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ImControlNotice"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Control success envelope. code is 200."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Application error. Framework extraction failures may instead use the framework's plain-text rejection response."
+          }
+        },
+        "summary": "Replace notice",
+        "x-source-files": [
+          "server/src/interface/http/guard/scope.rs",
+          "server/src/error.rs",
+          "server/src/interface/http/notices/mod.rs",
+          "crates/flare-admin-notices/src/domain/mod.rs",
+          "crates/flare-admin-notices/src/infrastructure/mod.rs"
+        ]
+      }
+    }
+  }
+}

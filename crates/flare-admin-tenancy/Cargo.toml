@@ -1,0 +1,18 @@
+[package]
+name = "flare-admin-tenancy"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[dependencies]
+flare-admin-kernel = { path = "../flare-admin-kernel" }
+flare-admin-audit = { path = "../flare-admin-audit" }
+flare-admin-iam = { path = "../flare-admin-iam" }
+async-trait.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+tracing.workspace = true
+uuid = { version = "1", features = ["v4"] }
+
+

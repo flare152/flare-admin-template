@@ -1,0 +1,395 @@
+{
+  "components": {
+    "schemas": {
+      "AuditCorrelatedRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "actor_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "app_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effect_count": {
+            "type": "integer"
+          },
+          "effects": {
+            "items": {
+              "properties": {
+                "reason": {
+                  "description": "The operator's stated reason (decoded, at most 512 bytes) for the request that made the change; absent when none was stated.",
+                  "maxLength": 512,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "first_at": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "last_at": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "org_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "request": {
+            "description": "Typed non-secret request metadata only; no bodies/cookies/tokens. A request that states a reason carries it as reason.",
+            "properties": {
+              "reason": {
+                "description": "The operator's stated reason (decoded, at most 512 bytes), where the route carries one; absent otherwise.",
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "request_id": {
+            "type": "string"
+          },
+          "result": {
+            "description": "Typed HTTP result metadata, not evidence of a business effect.",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "state": {
+            "enum": [
+              "pending_result",
+              "request_failed",
+              "effect_recorded",
+              "effect_recorded_response_failed",
+              "effect_unconfirmed",
+              "worker_running",
+              "worker_completed",
+              "worker_failed",
+              "worker_timed_out",
+              "worker_effect_recorded"
+            ]
+          }
+        },
+        "required": [
+          "request_id",
+          "org_id",
+          "app_id",
+          "actor_id",
+          "first_at",
+          "last_at",
+          "request",
+          "result",
+          "effects",
+          "effect_count",
+          "state"
+        ],
+        "type": "object"
+      },
+      "AuditReceiptHealth": {
+        "additionalProperties": false,
+        "properties": {
+          "critical_alerts": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "at_ms": {
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "employee_id": {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "kind": {
+                  "const": "break_glass_login"
+                },
+                "request_id": {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "session_id": {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "severity": {
+                  "const": "critical"
+                }
+              },
+              "required": [
+                "severity",
+                "kind",
+                "request_id",
+                "employee_id",
+                "session_id",
+                "at_ms"
+              ],
+              "type": "object"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "critical_alerts_limit": {
+            "const": 20
+          },
+          "last_received_at": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "observed_at": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "recorded": {
+            "type": "integer"
+          },
+          "rejected": {
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "not_observed"
+            ]
+          }
+        },
+        "required": [
+          "critical_alerts",
+          "critical_alerts_limit"
+        ],
+        "type": "object"
+      },
+      "AuditRequestPage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AuditCorrelatedRequest"
+            },
+            "type": "array"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "page_size": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "paths": {
+    "/api/v1/admin/audit/health": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AuditReceiptHealth"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Persisted evidence. HTTP success does not imply effect confirmation; health is received-event observation, not a live broker probe."
+          }
+        },
+        "summary": "Platform-only audit receipt counters",
+        "x-source-files": [
+          "server/src/interface/http/audit/mod.rs",
+          "crates/flare-admin-audit/src/domain/events.rs",
+          "crates/flare-admin-audit/src/infrastructure/postgres_write/events.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/audit/requests": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "org_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "app_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "actor_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "request_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Requests last seen at or after this time (Unix milliseconds).",
+            "in": "query",
+            "name": "from_ms",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Requests last seen at or before this time (Unix milliseconds); not before from_ms.",
+            "in": "query",
+            "name": "to_ms",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "create (POST), update (PUT or PATCH) or delete (DELETE). Worker runs have no method and match none.",
+            "in": "query",
+            "name": "action",
+            "required": false,
+            "schema": {
+              "enum": [
+                "create",
+                "update",
+                "delete"
+              ]
+            }
+          },
+          {
+            "description": "succeeded: effect_recorded, effect_recorded_response_failed, worker_completed, worker_effect_recorded; failed: request_failed, worker_failed, worker_timed_out; unconfirmed: effect_unconfirmed, pending_result, worker_running.",
+            "in": "query",
+            "name": "outcome",
+            "required": false,
+            "schema": {
+              "enum": [
+                "succeeded",
+                "failed",
+                "unconfirmed"
+              ]
+            }
+          },
+          {
+            "description": "Case-insensitive literal text (no wildcards) in the request ID, path, actor name or stated reason, or in an effect's aggregate ID or reason.",
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AuditRequestPage"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Persisted evidence. HTTP success does not imply effect confirmation; health is received-event observation, not a live broker probe."
+          }
+        },
+        "summary": "List correlated request/effect/result evidence",
+        "x-source-files": [
+          "server/src/interface/http/audit/mod.rs",
+          "crates/flare-admin-audit/src/domain/events.rs",
+          "crates/flare-admin-audit/src/infrastructure/postgres_write/events.rs"
+        ]
+      }
+    }
+  }
+}

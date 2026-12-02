@@ -1,19 +1,13 @@
-#![allow(
-    clippy::too_many_arguments,
-    reason = "IAM adapter signatures retain explicit optional profile fields; new modules use input DTOs"
-)]
-//! Identity and access management context.
-//!
-//! | Layer | Contents |
-//! |-------|----------|
-//! | [`domain`] | Tenant/user/permission values, IAM errors, DTOs, repository and cache ports, staff identity |
-//! | [`application`] | RBAC and identity command/query handlers, [`application::IamService`] |
-//! | [`infrastructure`] | PostgreSQL repositories, captcha, token provider |
+//! IAM context: staff identity (sessions, MFA, JIT, break-glass, recovery mail), RBAC (built-in
+//! roles, role bindings, the permission catalog), login domains and the bootstrap report.
+extern crate self as flare_admin_iam;
+
+pub mod api;
 pub mod application;
 pub mod domain;
+pub mod error;
 pub mod infrastructure;
 
-pub use domain::context::IamSubject;
-pub use domain::error::{
+pub use error::{
     IamCoreError, IamErrorBuilder, IamErrorCategory, IamErrorCode, IamLocalizedError, IamResult,
 };

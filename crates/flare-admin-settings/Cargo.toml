@@ -5,8 +5,9 @@ edition = "2024"
 license = "MIT"
 
 [dependencies]
-flare-admin-kernel = { path = "../flare-admin-kernel", features = ["sqlx"] }
-async-trait.workspace = true
+flare-admin-kernel = { path = "../flare-admin-kernel" }
 serde.workspace = true
 serde_json.workspace = true
 sqlx.workspace = true
+async-trait.workspace = true
+tracing.workspace = true

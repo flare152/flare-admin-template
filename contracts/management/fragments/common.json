@@ -1,0 +1,88 @@
+{
+  "components": {
+    "schemas": {
+      "ErrorDetail": {
+        "description": "Optional structured diagnostics. The top-level reason is authoritative on every admin surface; detail fields depend on the owning service.",
+        "properties": {
+          "business_code": {
+            "type": "string"
+          },
+          "category": {
+            "enum": [
+              "authentication",
+              "authorization",
+              "not_found",
+              "conflict",
+              "rate_limit",
+              "server",
+              "validation"
+            ],
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "error_code": {
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "message_key": {
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "request_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "timestamp": {
+            "description": "Unix UTC milliseconds",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ErrorEnvelope": {
+        "properties": {
+          "code": {
+            "maximum": 599,
+            "minimum": 400,
+            "type": "integer"
+          },
+          "data": {
+            "type": "null"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ErrorDetail"
+          },
+          "message": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "track": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "data",
+          "message",
+          "reason"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "paths": {}
+}

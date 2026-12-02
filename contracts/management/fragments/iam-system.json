@@ -1,0 +1,4625 @@
+{
+  "components": {
+    "schemas": {
+      "HumanVerificationOptions": {
+        "additionalProperties": false,
+        "properties": {
+          "api_endpoint": {
+            "description": "Public Cap widget endpoint. Null when disabled or unconfigured; required remains authoritative.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider": {
+            "const": "cap",
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "required",
+          "provider",
+          "api_endpoint"
+        ],
+        "type": "object"
+      },
+      "IamAssignRole": {
+        "additionalProperties": false,
+        "properties": {
+          "expires_at": {
+            "format": "int64",
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "role_id": {
+            "pattern": "^[1-9][0-9]{0,19}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role_id"
+        ],
+        "type": "object"
+      },
+      "IamBinding": {
+        "additionalProperties": false,
+        "properties": {
+          "builtin_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "is_effective": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role_id": {
+            "pattern": "^[1-9][0-9]{0,19}$",
+            "type": "string"
+          },
+          "scope_id": {
+            "type": "string"
+          },
+          "scope_type": {
+            "enum": [
+              "platform",
+              "org"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "role_id",
+          "code",
+          "name",
+          "builtin_key",
+          "scope_type",
+          "scope_id",
+          "expires_at",
+          "is_effective"
+        ],
+        "type": "object"
+      },
+      "IamBindingResult": {
+        "additionalProperties": false,
+        "properties": {
+          "changed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changed"
+        ],
+        "type": "object"
+      },
+      "IamEmployee": {
+        "additionalProperties": false,
+        "properties": {
+          "avatar": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "has_password": {
+            "type": "boolean"
+          },
+          "id": {
+            "pattern": "^[1-9][0-9]{0,19}$",
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "mfa_state": {
+            "enum": [
+              "unbound",
+              "pending",
+              "bound"
+            ],
+            "type": "string"
+          },
+          "must_change_password": {
+            "type": "boolean"
+          },
+          "org_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "org_id",
+          "username",
+          "display_name",
+          "avatar",
+          "phone",
+          "email",
+          "has_password",
+          "is_active",
+          "must_change_password",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "IamEmployeeCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "avatar": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "display_name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "password": {
+            "maxLength": 256,
+            "minLength": 12,
+            "type": "string",
+            "writeOnly": true
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "username": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "display_name",
+          "password"
+        ],
+        "type": "object"
+      },
+      "IamEmployeePasswordRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "password": {
+            "maxLength": 256,
+            "minLength": 12,
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "password"
+        ],
+        "type": "object"
+      },
+      "IamEmployeeUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "avatar": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_active": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "IamLoginOptions": {
+        "additionalProperties": false,
+        "properties": {
+          "captcha": {
+            "$ref": "#/components/schemas/HumanVerificationOptions"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/SystemMode"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/SystemEffectiveSettings"
+          }
+        },
+        "required": [
+          "mode",
+          "settings",
+          "captcha"
+        ],
+        "type": "object"
+      },
+      "IamLoginRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "captcha_token": {
+            "description": "One-use Cap token; required only when the current resolved login policy enables human verification.",
+            "maxLength": 4096,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "password": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "password"
+        ],
+        "type": "object"
+      },
+      "IamPersonalToken": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "type": "integer"
+          },
+          "expires_at": {
+            "type": "integer"
+          },
+          "id": {
+            "description": "Identifier serialized as a string; never coerce to a JavaScript number.",
+            "type": "string"
+          },
+          "last_used_at": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "revoked_at": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "created_at",
+          "expires_at",
+          "last_used_at",
+          "revoked_at"
+        ],
+        "type": "object"
+      },
+      "IamPersonalTokenIssued": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "type": "integer"
+          },
+          "expires_at": {
+            "type": "integer"
+          },
+          "id": {
+            "description": "Identifier serialized as a string; never coerce to a JavaScript number.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "token": {
+            "description": "Shown once.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "id",
+          "name",
+          "created_at",
+          "expires_at"
+        ],
+        "type": "object"
+      },
+      "IamPersonalTokenRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "expires_in_days": {
+            "description": "Defaults to 90.",
+            "maximum": 365,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "IamProfile": {
+        "additionalProperties": false,
+        "properties": {
+          "account_kind": {
+            "const": "employee",
+            "type": "string"
+          },
+          "app_mode": {
+            "$ref": "#/components/schemas/SystemMode"
+          },
+          "avatar": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Identifier serialized as a string; never coerce to a JavaScript number.",
+            "type": "string"
+          },
+          "must_change_password": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "site_name": {
+            "type": "string"
+          },
+          "site_name_i18n": {
+            "$ref": "#/components/schemas/SystemTranslations"
+          },
+          "tenant_id": {
+            "description": "Identifier serialized as a string; never coerce to a JavaScript number.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "username",
+          "name",
+          "display_name",
+          "avatar",
+          "phone",
+          "email",
+          "account_kind",
+          "tenant_id",
+          "must_change_password",
+          "app_mode",
+          "site_name",
+          "site_name_i18n"
+        ],
+        "type": "object"
+      },
+      "IamProfileRequest": {
+        "additionalProperties": true,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "password": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "password"
+              ]
+            },
+            "then": {
+              "required": [
+                "current_password"
+              ]
+            }
+          }
+        ],
+        "properties": {
+          "avatar": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "current_password": {
+            "description": "Required for a new password or an actual recovery-email change. Verified against the current employee credential in a locked write transaction; email changes also require an interactive family and conditional fresh MFA.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "display_name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "password": {
+            "description": "If nonempty, 6–256 UTF-8 bytes and current_password is required; absent/null/empty leaves current password unchanged.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "display_name"
+        ],
+        "type": "object"
+      },
+      "IamRole": {
+        "additionalProperties": false,
+        "properties": {
+          "builtin_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "pattern": "^[1-9][0-9]{0,19}$",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "org_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "permission_codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "scope_type": {
+            "enum": [
+              "platform",
+              "org"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "org_id",
+          "scope_type",
+          "code",
+          "name",
+          "description",
+          "builtin_key",
+          "permission_codes"
+        ],
+        "type": "object"
+      },
+      "IamRoleWrite": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ],
+        "type": "object"
+      },
+      "IamStaffRolePermissionsWrite": {
+        "additionalProperties": false,
+        "properties": {
+          "permission_codes": {
+            "items": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 1024,
+            "type": "array"
+          }
+        },
+        "required": [
+          "permission_codes"
+        ],
+        "type": "object"
+      },
+      "IamStaffScope": {
+        "additionalProperties": false,
+        "properties": {
+          "org_id": {
+            "description": "Identifier serialized as a string; never coerce to a JavaScript number. Null for platform operators.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resources": {
+            "description": "Resource ids inside the tenant the session may administer; the string * for platform operators. Empty unless the host registers tenant resources.",
+            "oneOf": [
+              {
+                "const": "*",
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            ]
+          }
+        },
+        "required": [
+          "org_id",
+          "resources"
+        ],
+        "type": "object"
+      },
+      "IamStaffSession": {
+        "additionalProperties": false,
+        "properties": {
+          "csrf_token": {
+            "description": "Double-submit nonce, also set as the __Host-flare_staff_csrf cookie.",
+            "type": "string"
+          },
+          "expires_in": {
+            "maximum": 900,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "me": {
+            "$ref": "#/components/schemas/IamProfile"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "refresh_expires_in": {
+            "description": "Seconds until the refresh family idles out (sliding, at most 43200).",
+            "type": "integer"
+          },
+          "roles": {
+            "description": "Actual active role row IDs, never virtual roles.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/IamStaffScope"
+          },
+          "status": {
+            "enum": [
+              "authenticated"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "roles",
+          "csrf_token",
+          "expires_in",
+          "refresh_expires_in",
+          "me",
+          "permissions",
+          "scope"
+        ],
+        "type": "object"
+      },
+      "IamStaffSessionRefresh": {
+        "additionalProperties": false,
+        "properties": {
+          "csrf_token": {
+            "type": "string"
+          },
+          "expires_in": {
+            "maximum": 900,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "refresh_expires_in": {
+            "type": "integer"
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/IamStaffScope"
+          }
+        },
+        "required": [
+          "roles",
+          "permissions",
+          "scope",
+          "csrf_token",
+          "expires_in",
+          "refresh_expires_in"
+        ],
+        "type": "object"
+      },
+      "PermissionCatalogEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "platform_only": {
+            "type": "boolean"
+          },
+          "read_only": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "read_only",
+          "platform_only"
+        ],
+        "type": "object"
+      },
+      "SystemDomainBinding": {
+        "additionalProperties": false,
+        "properties": {
+          "hostname": {
+            "description": "Normalized lowercase ASCII hostname without scheme, port or path.",
+            "maxLength": 253,
+            "type": "string"
+          },
+          "tenant_id": {
+            "description": "Identifier serialized as a string; never coerce to a JavaScript number.",
+            "pattern": "^[0-9]{1,20}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hostname",
+          "tenant_id"
+        ],
+        "type": "object"
+      },
+      "SystemDynamicObject": {
+        "additionalProperties": {
+          "$ref": "#/components/schemas/SystemJsonValue"
+        },
+        "description": "Application/handler-defined JSON object with arbitrary extension keys.",
+        "type": "object"
+      },
+      "SystemEffectiveSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "captcha_enabled": {
+            "type": "boolean"
+          },
+          "login_description": {
+            "type": "string"
+          },
+          "login_description_i18n": {
+            "$ref": "#/components/schemas/SystemTranslations"
+          },
+          "login_title": {
+            "type": "string"
+          },
+          "login_title_i18n": {
+            "$ref": "#/components/schemas/SystemTranslations"
+          },
+          "site_name": {
+            "type": "string"
+          },
+          "site_name_i18n": {
+            "$ref": "#/components/schemas/SystemTranslations"
+          }
+        },
+        "required": [
+          "site_name",
+          "login_title",
+          "login_description",
+          "captcha_enabled",
+          "site_name_i18n",
+          "login_title_i18n",
+          "login_description_i18n"
+        ],
+        "type": "object"
+      },
+      "SystemJob": {
+        "additionalProperties": false,
+        "description": "tenant_id is '*' for platform-owned jobs or the numeric-string Control tenant ID.",
+        "properties": {
+          "created_at": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "cron": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "handler": {
+            "type": "string"
+          },
+          "id": {
+            "description": "Identifier serialized as a string; never coerce to a JavaScript number.",
+            "type": "string"
+          },
+          "lease_token": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lease_until": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "next_run_at": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "params": {
+            "$ref": "#/components/schemas/SystemDynamicObject"
+          },
+          "run_requested": {
+            "type": "boolean"
+          },
+          "tenant_id": {
+            "description": "Identifier serialized as a string; never coerce to a JavaScript number.",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "tenant_id",
+          "name",
+          "handler",
+          "cron",
+          "params",
+          "enabled",
+          "run_requested",
+          "next_run_at",
+          "lease_until",
+          "lease_token",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "SystemJobHandler": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "type": "object"
+      },
+      "SystemJobPage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SystemJob"
+            },
+            "type": "array"
+          },
+          "page": {
+            "format": "int64",
+            "maximum": 1000000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page_size": {
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "type": "object"
+      },
+      "SystemJobRun": {
+        "additionalProperties": false,
+        "description": "tenant_id is '*' for platform-owned runs or the numeric-string Control tenant ID; historical run ownership follows its recorded handler, not a later job edit.",
+        "properties": {
+          "finished_at": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "handler": {
+            "type": "string"
+          },
+          "id": {
+            "description": "Execution identifier (UUID string); distinct from numeric-string job ID.",
+            "type": "string"
+          },
+          "job_id": {
+            "description": "Identifier serialized as a string; never coerce to a JavaScript number.",
+            "type": "string"
+          },
+          "lease_until": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "output": {
+            "$ref": "#/components/schemas/SystemJsonValue",
+            "description": "Nullable task-handler-defined result; failure/timeout objects contain error."
+          },
+          "params": {
+            "$ref": "#/components/schemas/SystemDynamicObject"
+          },
+          "started_at": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "running",
+              "success",
+              "failed",
+              "timed_out"
+            ],
+            "type": "string"
+          },
+          "tenant_id": {
+            "description": "Identifier serialized as a string; never coerce to a JavaScript number.",
+            "type": "string"
+          },
+          "trigger_source": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tenant_id",
+          "job_id",
+          "handler",
+          "params",
+          "status",
+          "trigger_source",
+          "started_at",
+          "finished_at",
+          "output",
+          "lease_until"
+        ],
+        "type": "object"
+      },
+      "SystemJobRunPage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SystemJobRun"
+            },
+            "type": "array"
+          },
+          "page": {
+            "format": "int64",
+            "maximum": 1000000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page_size": {
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "type": "object"
+      },
+      "SystemJobWrite": {
+        "additionalProperties": true,
+        "description": "Handler must be registered for authenticated ownership: eight platform handlers for global super_admin; dictionary.statistics for tenant actors. Unknown handler is invalid; known but differently scoped handler is forbidden.",
+        "properties": {
+          "cron": {
+            "description": "Six or seven cron fields: second minute hour day month weekday [year], UTC, with a future occurrence.",
+            "type": "string"
+          },
+          "enabled": {
+            "default": false,
+            "type": "boolean"
+          },
+          "handler": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "params": {
+            "$ref": "#/components/schemas/SystemDynamicObject",
+            "description": "Registered handler-specific JSON object, serialized size at most 8192 bytes; omitted defaults to {}."
+          }
+        },
+        "required": [
+          "name",
+          "handler",
+          "cron"
+        ],
+        "type": "object"
+      },
+      "SystemJsonValue": {
+        "description": "Intentionally dynamic serde_json::Value owned by extension settings or task handlers; not a substitute for a known DTO.",
+        "oneOf": [
+          {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SystemJsonValue"
+            },
+            "type": "object"
+          },
+          {
+            "items": {
+              "$ref": "#/components/schemas/SystemJsonValue"
+            },
+            "type": "array"
+          },
+          {
+            "type": "string"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "SystemMode": {
+        "enum": [
+          "single",
+          "multi"
+        ],
+        "type": "string"
+      },
+      "SystemOperationLog": {
+        "additionalProperties": false,
+        "properties": {
+          "actor_id": {
+            "description": "Identifier serialized as a string; never coerce to a JavaScript number.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "actor_name": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "duration_ms": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "description": "Identifier serialized as a string; never coerce to a JavaScript number.",
+            "type": "string"
+          },
+          "ip": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          },
+          "status": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "tenant_id": {
+            "description": "Identifier serialized as a string; never coerce to a JavaScript number.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "request_id",
+          "tenant_id",
+          "actor_id",
+          "actor_name",
+          "method",
+          "path",
+          "ip",
+          "status",
+          "duration_ms",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "SystemOperationLogPage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SystemOperationLog"
+            },
+            "type": "array"
+          },
+          "page": {
+            "format": "int64",
+            "maximum": 1000000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page_size": {
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "type": "object"
+      },
+      "SystemSettingsOverrides": {
+        "additionalProperties": false,
+        "properties": {
+          "captcha_enabled": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "login_description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "login_description_i18n": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SystemTranslations"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "login_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "login_title_i18n": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SystemTranslations"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "site_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "site_name_i18n": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SystemTranslations"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "site_name",
+          "login_title",
+          "login_description",
+          "captcha_enabled",
+          "site_name_i18n",
+          "login_title_i18n",
+          "login_description_i18n"
+        ],
+        "type": "object"
+      },
+      "SystemSettingsOverridesRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "captcha_enabled": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "login_description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "login_description_i18n": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SystemTranslations"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "login_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "login_title_i18n": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SystemTranslations"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "site_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "site_name_i18n": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SystemTranslations"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "SystemSettingsSave": {
+        "additionalProperties": false,
+        "properties": {
+          "overrides": {
+            "$ref": "#/components/schemas/SystemSettingsOverridesRequest"
+          },
+          "revision": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "overrides",
+          "revision"
+        ],
+        "type": "object"
+      },
+      "SystemSettingsSnapshot": {
+        "additionalProperties": false,
+        "properties": {
+          "effective": {
+            "$ref": "#/components/schemas/SystemEffectiveSettings"
+          },
+          "inherited": {
+            "$ref": "#/components/schemas/SystemEffectiveSettings"
+          },
+          "overrides": {
+            "$ref": "#/components/schemas/SystemSettingsOverrides"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "overrides",
+          "inherited",
+          "effective",
+          "revision"
+        ],
+        "type": "object"
+      },
+      "SystemSettingsView": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/SystemMode"
+          },
+          "scope": {
+            "description": "Identifier serialized as a string; never coerce to a JavaScript number.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/SystemSettingsSnapshot"
+          }
+        },
+        "required": [
+          "mode",
+          "scope",
+          "snapshot"
+        ],
+        "type": "object"
+      },
+      "SystemTranslations": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "type": "object"
+      }
+    }
+  },
+  "paths": {
+    "/api/v1/admin/auth/logout": {
+      "post": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "const": "ok",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "Revoke current Management token",
+        "x-source-files": [
+          "server/src/lib.rs",
+          "server/src/interface/http/iam/auth.rs",
+          "crates/flare-admin-iam/src/domain/mod.rs",
+          "crates/flare-admin-iam/src/application/mod.rs",
+          "crates/flare-admin-iam/src/infrastructure/mod.rs",
+          "crates/flare-admin-settings/src/domain/mod.rs",
+          "server/src/interface/http/guard/rbac/contract/envelope.rs",
+          "server/src/error.rs",
+          "server/src/interface/http/guard/localization.rs",
+          "server/src/interface/http/guard/access.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/mod.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/login_domains.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
+          "server/src/bootstrap/wire/audit.rs",
+          "server/src/bootstrap/wire/kernel.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/auth/options": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/IamLoginOptions"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0).",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "Read realm login options",
+        "x-source-files": [
+          "server/src/lib.rs",
+          "server/src/interface/http/iam/auth.rs",
+          "crates/flare-admin-iam/src/domain/mod.rs",
+          "crates/flare-admin-iam/src/application/mod.rs",
+          "crates/flare-admin-iam/src/infrastructure/mod.rs",
+          "crates/flare-admin-settings/src/domain/mod.rs",
+          "server/src/interface/http/guard/rbac/contract/envelope.rs",
+          "server/src/error.rs",
+          "server/src/interface/http/guard/localization.rs",
+          "server/src/interface/http/guard/access.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/mod.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/login_domains.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
+          "server/src/bootstrap/wire/audit.rs",
+          "server/src/bootstrap/wire/kernel.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/auth/session": {
+      "post": {
+        "description": "Password login returns either authenticated cookies or a five-minute, realm-bound MFA challenge without a staff session. Complete an MFA challenge with its dedicated CSRF nonce; never treat a challenge as authenticated. Origin and Host must name the same HTTPS origin. Captcha and password throttling apply before either outcome.",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IamLoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/IamStaffLogin"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "Sign in with a staff cookie session",
+        "x-source-files": [
+          "server/src/lib.rs",
+          "server/src/interface/http/iam/auth.rs",
+          "server/src/interface/http/iam/session.rs",
+          "server/src/interface/http/iam/browser.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/staff_session.rs",
+          "crates/flare-admin-iam/src/domain/mod.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/refresh_lifetime.rs",
+          "crates/flare-admin-iam/src/application/mod.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/staff_sessions.rs",
+          "crates/flare-admin-iam/src/infrastructure/mod.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_sessions.rs",
+          "crates/flare-admin-settings/src/domain/mod.rs",
+          "server/src/interface/http/guard/rbac/contract/envelope.rs",
+          "server/src/error.rs",
+          "server/src/interface/http/guard/localization.rs",
+          "server/src/interface/http/guard/access.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/mod.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/login_domains.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
+          "server/src/bootstrap/wire/audit.rs",
+          "server/src/bootstrap/wire/kernel.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/auth/session/refresh": {
+      "post": {
+        "description": "Authenticated by the __Host-flare_staff_refresh cookie plus X-CSRF-Token; the access cookie may already be expired. Rotation is a generation compare-and-set: a reused nonce, an ended family, a password change or 12 h idle / 7 d absolute expiry answer 401 and clear the cookies.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/IamStaffSessionRefresh"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "Rotate the staff refresh family",
+        "x-source-files": [
+          "server/src/lib.rs",
+          "server/src/interface/http/iam/auth.rs",
+          "server/src/interface/http/iam/session.rs",
+          "server/src/interface/http/iam/browser.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/staff_session.rs",
+          "crates/flare-admin-iam/src/domain/mod.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/refresh_lifetime.rs",
+          "crates/flare-admin-iam/src/application/mod.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/staff_sessions.rs",
+          "crates/flare-admin-iam/src/infrastructure/mod.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_sessions.rs",
+          "crates/flare-admin-settings/src/domain/mod.rs",
+          "server/src/interface/http/guard/rbac/contract/envelope.rs",
+          "server/src/error.rs",
+          "server/src/interface/http/guard/localization.rs",
+          "server/src/interface/http/guard/access.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/mod.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/login_domains.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
+          "server/src/bootstrap/wire/audit.rs",
+          "server/src/bootstrap/wire/kernel.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/me": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/IamProfile"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "Read authenticated employee profile",
+        "x-source-files": [
+          "server/src/lib.rs",
+          "server/src/interface/http/iam/auth.rs",
+          "crates/flare-admin-iam/src/domain/mod.rs",
+          "crates/flare-admin-iam/src/application/mod.rs",
+          "crates/flare-admin-iam/src/infrastructure/mod.rs",
+          "crates/flare-admin-settings/src/domain/mod.rs",
+          "server/src/interface/http/guard/rbac/contract/envelope.rs",
+          "server/src/error.rs",
+          "server/src/interface/http/guard/localization.rs",
+          "server/src/interface/http/guard/access.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/mod.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/login_domains.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
+          "server/src/bootstrap/wire/audit.rs",
+          "server/src/bootstrap/wire/kernel.rs"
+        ]
+      },
+      "put": {
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IamProfileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/IamProfile"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "Update authenticated employee profile",
+        "x-source-files": [
+          "server/src/lib.rs",
+          "server/src/interface/http/iam/auth.rs",
+          "crates/flare-admin-iam/src/domain/mod.rs",
+          "crates/flare-admin-iam/src/application/mod.rs",
+          "crates/flare-admin-iam/src/infrastructure/mod.rs",
+          "crates/flare-admin-settings/src/domain/mod.rs",
+          "server/src/interface/http/guard/rbac/contract/envelope.rs",
+          "server/src/error.rs",
+          "server/src/interface/http/guard/localization.rs",
+          "server/src/interface/http/guard/access.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/mod.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/login_domains.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
+          "server/src/bootstrap/wire/audit.rs",
+          "server/src/bootstrap/wire/kernel.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/me/permissions": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "Read effective permission codes",
+        "x-source-files": [
+          "server/src/interface/http/iam/management.rs",
+          "server/src/interface/http/iam/session.rs",
+          "server/src/interface/http/guard/access.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/me/tokens": {
+      "get": {
+        "description": "Own tokens, newest first, including revoked and expired ones for 30 days.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/IamPersonalToken"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "List personal access tokens",
+        "x-source-files": [
+          "server/src/lib.rs",
+          "server/src/interface/http/iam/auth.rs",
+          "server/src/interface/http/iam/session.rs",
+          "server/src/interface/http/iam/browser.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/staff_session.rs",
+          "crates/flare-admin-iam/src/domain/mod.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/refresh_lifetime.rs",
+          "crates/flare-admin-iam/src/application/mod.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/staff_sessions.rs",
+          "crates/flare-admin-iam/src/infrastructure/mod.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_sessions.rs",
+          "crates/flare-admin-settings/src/domain/mod.rs",
+          "server/src/interface/http/guard/rbac/contract/envelope.rs",
+          "server/src/error.rs",
+          "server/src/interface/http/guard/localization.rs",
+          "server/src/interface/http/guard/access.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/mod.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/login_domains.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
+          "server/src/bootstrap/wire/audit.rs",
+          "server/src/bootstrap/wire/kernel.rs"
+        ]
+      },
+      "post": {
+        "description": "CLI/CI credential sent as Authorization: Bearer flare_pat_... The token is returned once; only its hash is stored. A personal token cannot mint another one (403); at most 20 live tokens per employee; a live token name is unique per employee (409).",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IamPersonalTokenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/IamPersonalTokenIssued"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "Issue a personal access token",
+        "x-source-files": [
+          "server/src/lib.rs",
+          "server/src/interface/http/iam/auth.rs",
+          "server/src/interface/http/iam/session.rs",
+          "server/src/interface/http/iam/browser.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/staff_session.rs",
+          "crates/flare-admin-iam/src/domain/mod.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/refresh_lifetime.rs",
+          "crates/flare-admin-iam/src/application/mod.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/staff_sessions.rs",
+          "crates/flare-admin-iam/src/infrastructure/mod.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_sessions.rs",
+          "crates/flare-admin-settings/src/domain/mod.rs",
+          "server/src/interface/http/guard/rbac/contract/envelope.rs",
+          "server/src/error.rs",
+          "server/src/interface/http/guard/localization.rs",
+          "server/src/interface/http/guard/access.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/mod.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/login_domains.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
+          "server/src/bootstrap/wire/audit.rs",
+          "server/src/bootstrap/wire/kernel.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/me/tokens/{id}": {
+      "delete": {
+        "description": "Only the owner's live token; a revoked or foreign id is 404.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "const": "ok",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "Revoke a personal access token",
+        "x-source-files": [
+          "server/src/lib.rs",
+          "server/src/interface/http/iam/auth.rs",
+          "server/src/interface/http/iam/session.rs",
+          "server/src/interface/http/iam/browser.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/staff_session.rs",
+          "crates/flare-admin-iam/src/domain/mod.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/refresh_lifetime.rs",
+          "crates/flare-admin-iam/src/application/mod.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/staff_sessions.rs",
+          "crates/flare-admin-iam/src/infrastructure/mod.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_sessions.rs",
+          "crates/flare-admin-settings/src/domain/mod.rs",
+          "server/src/interface/http/guard/rbac/contract/envelope.rs",
+          "server/src/error.rs",
+          "server/src/interface/http/guard/localization.rs",
+          "server/src/interface/http/guard/access.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/mod.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/login_domains.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
+          "server/src/bootstrap/wire/audit.rs",
+          "server/src/bootstrap/wire/kernel.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/permission-catalog": {
+      "get": {
+        "parameters": [
+          {
+            "description": "Verified scope; only platform staff may select another tenant.",
+            "in": "query",
+            "name": "org_id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/PermissionCatalogEntry"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "Read code-owned grantable permission catalog",
+        "x-source-files": [
+          "server/src/interface/http/iam/management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/rbac/pg/permission_catalog.rs",
+          "contracts/admin/permissions.catalog.json"
+        ]
+      }
+    },
+    "/api/v1/admin/rbac/employees": {
+      "get": {
+        "description": "Target persistent staff/role/binding model. Scope and effective permissions are rechecked in the owning transaction; mutations and durable revocation/RoleBundle commit together. Built-ins are immutable and the last active Owner/administrator is protected.",
+        "parameters": [
+          {
+            "description": "Explicit target tenant. Omitted: authenticated tenant, or platform scope for platform staff. Never inferred from an untrusted header.",
+            "in": "query",
+            "name": "org_id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,19}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/IamEmployee"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "List tenant employees (offset pagination)",
+        "x-source-files": [
+          "server/src/interface/http/iam/management.rs",
+          "server/src/interface/http/guard/access.rs",
+          "server/src/interface/http/iam/session.rs",
+          "server/src/error.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/rbac/pg/role_bindings.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/role_bundle.rs"
+        ]
+      },
+      "post": {
+        "description": "Target persistent staff/role/binding model. Scope and effective permissions are rechecked in the owning transaction; mutations and durable revocation/RoleBundle commit together. Built-ins are immutable and the last active Owner/administrator is protected.",
+        "parameters": [
+          {
+            "description": "Explicit target tenant. Omitted: authenticated tenant, or platform scope for platform staff. Never inferred from an untrusted header.",
+            "in": "query",
+            "name": "org_id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,19}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IamEmployeeCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/IamEmployee"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "Create tenant employee",
+        "x-source-files": [
+          "server/src/interface/http/iam/management.rs",
+          "server/src/interface/http/guard/access.rs",
+          "server/src/interface/http/iam/session.rs",
+          "server/src/error.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/rbac/pg/role_bindings.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/role_bundle.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/rbac/employees/{id}": {
+      "delete": {
+        "description": "Target persistent staff/role/binding model. Scope and effective permissions are rechecked in the owning transaction; mutations and durable revocation/RoleBundle commit together. Built-ins are immutable and the last active Owner/administrator is protected.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Explicit target tenant. Omitted: authenticated tenant, or platform scope for platform staff. Never inferred from an untrusted header.",
+            "in": "query",
+            "name": "org_id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,19}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Percent-encoded UTF-8 reason; decoded limit 512 bytes",
+            "in": "header",
+            "name": "X-Audit-Reason",
+            "required": true,
+            "schema": {
+              "maxLength": 1536,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "Delete tenant employee",
+        "x-source-files": [
+          "server/src/interface/http/iam/management.rs",
+          "server/src/interface/http/guard/access.rs",
+          "server/src/interface/http/iam/session.rs",
+          "server/src/error.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/rbac/pg/role_bindings.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/role_bundle.rs"
+        ]
+      },
+      "get": {
+        "description": "Target persistent staff/role/binding model. Scope and effective permissions are rechecked in the owning transaction; mutations and durable revocation/RoleBundle commit together. Built-ins are immutable and the last active Owner/administrator is protected.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Explicit target tenant. Omitted: authenticated tenant, or platform scope for platform staff. Never inferred from an untrusted header.",
+            "in": "query",
+            "name": "org_id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,19}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/IamEmployee"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "Read tenant employee",
+        "x-source-files": [
+          "server/src/interface/http/iam/management.rs",
+          "server/src/interface/http/guard/access.rs",
+          "server/src/interface/http/iam/session.rs",
+          "server/src/error.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/rbac/pg/role_bindings.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/role_bundle.rs"
+        ]
+      },
+      "put": {
+        "description": "Target persistent staff/role/binding model. Scope and effective permissions are rechecked in the owning transaction; mutations and durable revocation/RoleBundle commit together. Built-ins are immutable and the last active Owner/administrator is protected.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Explicit target tenant. Omitted: authenticated tenant, or platform scope for platform staff. Never inferred from an untrusted header.",
+            "in": "query",
+            "name": "org_id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,19}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Percent-encoded UTF-8 reason; decoded limit 512 bytes",
+            "in": "header",
+            "name": "X-Audit-Reason",
+            "required": false,
+            "schema": {
+              "maxLength": 1536,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IamEmployeeUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/IamEmployee"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "Update employee",
+        "x-source-files": [
+          "server/src/interface/http/iam/management.rs",
+          "server/src/interface/http/guard/access.rs",
+          "server/src/interface/http/iam/session.rs",
+          "server/src/error.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/rbac/pg/role_bindings.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/role_bundle.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/rbac/employees/{id}/mfa/reset": {
+      "post": {
+        "description": "An operator with the employee credential-management permission must present a recently verified interactive MFA session and state the reason. The owning transaction removes the current or pending binding and revokes the target sessions and personal tokens. The employee can sign in and enroll their own new authenticator.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Explicit target tenant. Omitted: authenticated tenant, or platform scope for platform staff. Never inferred from an untrusted header.",
+            "in": "query",
+            "name": "org_id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,19}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Percent-encoded UTF-8 reason; decoded limit 512 bytes",
+            "in": "header",
+            "name": "X-Audit-Reason",
+            "required": true,
+            "schema": {
+              "maxLength": 1536,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "changed": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "changed"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "Reset an employee MFA binding",
+        "x-source-files": [
+          "server/src/interface/http/iam/management.rs",
+          "server/src/interface/http/guard/access.rs",
+          "server/src/interface/http/iam/session.rs",
+          "server/src/error.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/rbac/pg/role_bindings.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/role_bundle.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/bound_staff_sessions/mfa.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/rbac/employees/{id}/password": {
+      "post": {
+        "description": "Target persistent staff/role/binding model. Scope and effective permissions are rechecked in the owning transaction; mutations and durable revocation/RoleBundle commit together. Built-ins are immutable and the last active Owner/administrator is protected.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Explicit target tenant. Omitted: authenticated tenant, or platform scope for platform staff. Never inferred from an untrusted header.",
+            "in": "query",
+            "name": "org_id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,19}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IamEmployeePasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "Set or reset employee password",
+        "x-source-files": [
+          "server/src/interface/http/iam/management.rs",
+          "server/src/interface/http/guard/access.rs",
+          "server/src/interface/http/iam/session.rs",
+          "server/src/error.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/rbac/pg/role_bindings.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/role_bundle.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/rbac/employees/{id}/permissions": {
+      "get": {
+        "description": "Target persistent staff/role/binding model. Scope and effective permissions are rechecked in the owning transaction; mutations and durable revocation/RoleBundle commit together. Built-ins are immutable and the last active Owner/administrator is protected.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Explicit target tenant. Omitted: authenticated tenant, or platform scope for platform staff. Never inferred from an untrusted header.",
+            "in": "query",
+            "name": "org_id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,19}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "Read employee permission codes",
+        "x-source-files": [
+          "server/src/interface/http/iam/management.rs",
+          "server/src/interface/http/guard/access.rs",
+          "server/src/interface/http/iam/session.rs",
+          "server/src/error.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/rbac/pg/role_bindings.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/role_bundle.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/rbac/employees/{id}/roles": {
+      "delete": {
+        "description": "Target persistent staff/role/binding model. Scope and effective permissions are rechecked in the owning transaction; mutations and durable revocation/RoleBundle commit together. Built-ins are immutable and the last active Owner/administrator is protected.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Explicit target tenant. Omitted: authenticated tenant, or platform scope for platform staff. Never inferred from an untrusted header.",
+            "in": "query",
+            "name": "org_id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,19}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IamAssignRole"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/IamBindingResult"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "Remove employee role",
+        "x-source-files": [
+          "server/src/interface/http/iam/management.rs",
+          "server/src/interface/http/guard/access.rs",
+          "server/src/interface/http/iam/session.rs",
+          "server/src/error.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/rbac/pg/role_bindings.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/role_bundle.rs"
+        ]
+      },
+      "get": {
+        "description": "Target persistent staff/role/binding model. Scope and effective permissions are rechecked in the owning transaction; mutations and durable revocation/RoleBundle commit together. Built-ins are immutable and the last active Owner/administrator is protected.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Explicit target tenant. Omitted: authenticated tenant, or platform scope for platform staff. Never inferred from an untrusted header.",
+            "in": "query",
+            "name": "org_id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,19}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/IamBinding"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "Read employee roles",
+        "x-source-files": [
+          "server/src/interface/http/iam/management.rs",
+          "server/src/interface/http/guard/access.rs",
+          "server/src/interface/http/iam/session.rs",
+          "server/src/error.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/rbac/pg/role_bindings.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/role_bundle.rs"
+        ]
+      },
+      "post": {
+        "description": "Target persistent staff/role/binding model. Scope and effective permissions are rechecked in the owning transaction; mutations and durable revocation/RoleBundle commit together. Built-ins are immutable and the last active Owner/administrator is protected.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Explicit target tenant. Omitted: authenticated tenant, or platform scope for platform staff. Never inferred from an untrusted header.",
+            "in": "query",
+            "name": "org_id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,19}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IamAssignRole"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/IamBindingResult"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "Assign employee role",
+        "x-source-files": [
+          "server/src/interface/http/iam/management.rs",
+          "server/src/interface/http/guard/access.rs",
+          "server/src/interface/http/iam/session.rs",
+          "server/src/error.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/rbac/pg/role_bindings.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/role_bundle.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/rbac/roles": {
+      "get": {
+        "description": "Target persistent staff/role/binding model. Scope and effective permissions are rechecked in the owning transaction; mutations and durable revocation/RoleBundle commit together. Built-ins are immutable and the last active Owner/administrator is protected.",
+        "parameters": [
+          {
+            "description": "Explicit target tenant. Omitted: authenticated tenant, or platform scope for platform staff. Never inferred from an untrusted header.",
+            "in": "query",
+            "name": "org_id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,19}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/IamRole"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "List tenant roles",
+        "x-source-files": [
+          "server/src/interface/http/iam/management.rs",
+          "server/src/interface/http/guard/access.rs",
+          "server/src/interface/http/iam/session.rs",
+          "server/src/error.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/rbac/pg/role_bindings.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/role_bundle.rs"
+        ]
+      },
+      "post": {
+        "description": "Target persistent staff/role/binding model. Scope and effective permissions are rechecked in the owning transaction; mutations and durable revocation/RoleBundle commit together. Built-ins are immutable and the last active Owner/administrator is protected.",
+        "parameters": [
+          {
+            "description": "Explicit target tenant. Omitted: authenticated tenant, or platform scope for platform staff. Never inferred from an untrusted header.",
+            "in": "query",
+            "name": "org_id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,19}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IamRoleWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/IamRole"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "Create tenant role",
+        "x-source-files": [
+          "server/src/interface/http/iam/management.rs",
+          "server/src/interface/http/guard/access.rs",
+          "server/src/interface/http/iam/session.rs",
+          "server/src/error.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/rbac/pg/role_bindings.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/role_bundle.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/rbac/roles/{id}": {
+      "delete": {
+        "description": "Target persistent staff/role/binding model. Scope and effective permissions are rechecked in the owning transaction; mutations and durable revocation/RoleBundle commit together. Built-ins are immutable and the last active Owner/administrator is protected.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Explicit target tenant. Omitted: authenticated tenant, or platform scope for platform staff. Never inferred from an untrusted header.",
+            "in": "query",
+            "name": "org_id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,19}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Percent-encoded UTF-8 reason; decoded limit 512 bytes",
+            "in": "header",
+            "name": "X-Audit-Reason",
+            "required": true,
+            "schema": {
+              "maxLength": 1536,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "Delete tenant role",
+        "x-source-files": [
+          "server/src/interface/http/iam/management.rs",
+          "server/src/interface/http/guard/access.rs",
+          "server/src/interface/http/iam/session.rs",
+          "server/src/error.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/rbac/pg/role_bindings.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/role_bundle.rs"
+        ]
+      },
+      "get": {
+        "description": "Target persistent staff/role/binding model. Scope and effective permissions are rechecked in the owning transaction; mutations and durable revocation/RoleBundle commit together. Built-ins are immutable and the last active Owner/administrator is protected.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Explicit target tenant. Omitted: authenticated tenant, or platform scope for platform staff. Never inferred from an untrusted header.",
+            "in": "query",
+            "name": "org_id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,19}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/IamRole"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "Read tenant role",
+        "x-source-files": [
+          "server/src/interface/http/iam/management.rs",
+          "server/src/interface/http/guard/access.rs",
+          "server/src/interface/http/iam/session.rs",
+          "server/src/error.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/rbac/pg/role_bindings.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/role_bundle.rs"
+        ]
+      },
+      "put": {
+        "description": "Target persistent staff/role/binding model. Scope and effective permissions are rechecked in the owning transaction; mutations and durable revocation/RoleBundle commit together. Built-ins are immutable and the last active Owner/administrator is protected.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Explicit target tenant. Omitted: authenticated tenant, or platform scope for platform staff. Never inferred from an untrusted header.",
+            "in": "query",
+            "name": "org_id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,19}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IamRoleWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/IamRole"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "Update tenant role",
+        "x-source-files": [
+          "server/src/interface/http/iam/management.rs",
+          "server/src/interface/http/guard/access.rs",
+          "server/src/interface/http/iam/session.rs",
+          "server/src/error.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/rbac/pg/role_bindings.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/role_bundle.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/rbac/roles/{id}/permissions": {
+      "get": {
+        "description": "Target persistent staff/role/binding model. Scope and effective permissions are rechecked in the owning transaction; mutations and durable revocation/RoleBundle commit together. Built-ins are immutable and the last active Owner/administrator is protected.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Explicit target tenant. Omitted: authenticated tenant, or platform scope for platform staff. Never inferred from an untrusted header.",
+            "in": "query",
+            "name": "org_id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,19}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "Read role permission codes",
+        "x-source-files": [
+          "server/src/interface/http/iam/management.rs",
+          "server/src/interface/http/guard/access.rs",
+          "server/src/interface/http/iam/session.rs",
+          "server/src/error.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/rbac/pg/role_bindings.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/role_bundle.rs"
+        ]
+      },
+      "put": {
+        "description": "Target persistent staff/role/binding model. Scope and effective permissions are rechecked in the owning transaction; mutations and durable revocation/RoleBundle commit together. Built-ins are immutable and the last active Owner/administrator is protected.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Explicit target tenant. Omitted: authenticated tenant, or platform scope for platform staff. Never inferred from an untrusted header.",
+            "in": "query",
+            "name": "org_id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,19}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IamStaffRolePermissionsWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "Replace role permissions",
+        "x-source-files": [
+          "server/src/interface/http/iam/management.rs",
+          "server/src/interface/http/guard/access.rs",
+          "server/src/interface/http/iam/session.rs",
+          "server/src/error.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_management.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/rbac/pg/role_bindings.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/role_bundle.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/system/domains": {
+      "get": {
+        "description": "Platform account only; single-tenant deployments reject this API.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/SystemDomainBinding"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "List login realm domain bindings",
+        "x-source-files": [
+          "server/src/lib.rs",
+          "server/src/interface/http/settings/mod.rs",
+          "server/src/interface/http/guard/rbac/contract/envelope.rs",
+          "server/src/error.rs",
+          "server/src/interface/http/guard/localization.rs",
+          "server/src/interface/http/guard/access.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/mod.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/login_domains.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
+          "server/src/bootstrap/wire/audit.rs",
+          "server/src/bootstrap/wire/kernel.rs"
+        ]
+      },
+      "put": {
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/SystemDomainBinding"
+                },
+                "type": "array"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/SystemDomainBinding"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "Replace complete domain binding list",
+        "x-source-files": [
+          "server/src/lib.rs",
+          "server/src/interface/http/settings/mod.rs",
+          "server/src/interface/http/guard/rbac/contract/envelope.rs",
+          "server/src/error.rs",
+          "server/src/interface/http/guard/localization.rs",
+          "server/src/interface/http/guard/access.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/mod.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/login_domains.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
+          "server/src/bootstrap/wire/audit.rs",
+          "server/src/bootstrap/wire/kernel.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/system/job-handlers": {
+      "get": {
+        "description": "Lists handlers matching authenticated ownership only. Platform super_admin receives the eight global handlers; tenant actors receive dictionary.statistics. No caller-supplied scope override.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/SystemJobHandler"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "List installed task-handler descriptors",
+        "x-source-files": [
+          "server/src/lib.rs",
+          "server/src/interface/http/jobs/mod.rs",
+          "crates/flare-admin-kernel/src/scheduler/domain.rs",
+          "server/src/bootstrap/wire/audit.rs",
+          "server/src/bootstrap/wire/kernel.rs",
+          "server/src/bootstrap/wire/scheduler.rs",
+          "crates/flare-admin-kernel/src/jobs.rs",
+          "crates/flare-admin-iam/src/application/jobs/mod.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/retention.rs",
+          "initial/schema.sql",
+          "crates/flare-admin-kernel/src/scheduler/application/queries.rs",
+          "crates/flare-admin-kernel/src/scheduler/infrastructure.rs",
+          "crates/flare-admin-kernel/src/scheduler/application/mod.rs",
+          "server/src/interface/http/guard/rbac/contract/envelope.rs",
+          "server/src/error.rs",
+          "server/src/interface/http/guard/localization.rs",
+          "server/src/interface/http/guard/access.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/mod.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/login_domains.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/system/jobs": {
+      "get": {
+        "description": "Authenticated platform super_admin reads platform-owned jobs only (tenant_id='*'); tenant actors read only their own tenant jobs. Caller-supplied tenant headers/query fields cannot change scope.",
+        "parameters": [
+          {
+            "description": "Clamped to 1..1000000.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Clamped to 1..100.",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SystemJobPage"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "Page registered-handler jobs",
+        "x-source-files": [
+          "server/src/lib.rs",
+          "server/src/interface/http/jobs/mod.rs",
+          "crates/flare-admin-kernel/src/scheduler/domain.rs",
+          "server/src/bootstrap/wire/audit.rs",
+          "server/src/bootstrap/wire/kernel.rs",
+          "server/src/bootstrap/wire/scheduler.rs",
+          "crates/flare-admin-kernel/src/jobs.rs",
+          "crates/flare-admin-iam/src/application/jobs/mod.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/retention.rs",
+          "initial/schema.sql",
+          "crates/flare-admin-kernel/src/scheduler/application/queries.rs",
+          "crates/flare-admin-kernel/src/scheduler/infrastructure.rs",
+          "crates/flare-admin-kernel/src/scheduler/application/mod.rs",
+          "server/src/interface/http/guard/rbac/contract/envelope.rs",
+          "server/src/error.rs",
+          "server/src/interface/http/guard/localization.rs",
+          "server/src/interface/http/guard/access.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/mod.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/login_domains.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs"
+        ]
+      },
+      "post": {
+        "description": "Creates within authenticated ownership: platform super_admin => '*'; tenant actor => own tenant. Registered handler scope must match; known handlers with the wrong scope are forbidden.",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SystemJobWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SystemJob"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "Create registered-handler job",
+        "x-source-files": [
+          "server/src/lib.rs",
+          "server/src/interface/http/jobs/mod.rs",
+          "crates/flare-admin-kernel/src/scheduler/domain.rs",
+          "server/src/bootstrap/wire/audit.rs",
+          "server/src/bootstrap/wire/kernel.rs",
+          "server/src/bootstrap/wire/scheduler.rs",
+          "crates/flare-admin-kernel/src/jobs.rs",
+          "crates/flare-admin-iam/src/application/jobs/mod.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/retention.rs",
+          "initial/schema.sql",
+          "crates/flare-admin-kernel/src/scheduler/application/queries.rs",
+          "crates/flare-admin-kernel/src/scheduler/infrastructure.rs",
+          "crates/flare-admin-kernel/src/scheduler/application/mod.rs",
+          "server/src/interface/http/guard/rbac/contract/envelope.rs",
+          "server/src/error.rs",
+          "server/src/interface/http/guard/localization.rs",
+          "server/src/interface/http/guard/access.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/mod.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/login_domains.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/system/jobs/{id}": {
+      "delete": {
+        "description": "Deletes only within authenticated ownership: platform super_admin => '*'; tenant actor => own tenant. Cross-owner job IDs are not found.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "const": "ok",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "Delete idle job",
+        "x-source-files": [
+          "server/src/lib.rs",
+          "server/src/interface/http/jobs/mod.rs",
+          "crates/flare-admin-kernel/src/scheduler/domain.rs",
+          "server/src/bootstrap/wire/audit.rs",
+          "server/src/bootstrap/wire/kernel.rs",
+          "server/src/bootstrap/wire/scheduler.rs",
+          "crates/flare-admin-kernel/src/jobs.rs",
+          "crates/flare-admin-iam/src/application/jobs/mod.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/retention.rs",
+          "initial/schema.sql",
+          "crates/flare-admin-kernel/src/scheduler/application/queries.rs",
+          "crates/flare-admin-kernel/src/scheduler/infrastructure.rs",
+          "crates/flare-admin-kernel/src/scheduler/application/mod.rs",
+          "server/src/interface/http/guard/rbac/contract/envelope.rs",
+          "server/src/error.rs",
+          "server/src/interface/http/guard/localization.rs",
+          "server/src/interface/http/guard/access.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/mod.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/login_domains.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs"
+        ]
+      },
+      "put": {
+        "description": "Ownership is fixed by authenticated actor, never by the body. Registered handler scope must match; platform/tenant handler mismatch is forbidden. A job outside the actor's owner scope is not found.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SystemJobWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SystemJob"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "Update registered-handler job",
+        "x-source-files": [
+          "server/src/lib.rs",
+          "server/src/interface/http/jobs/mod.rs",
+          "crates/flare-admin-kernel/src/scheduler/domain.rs",
+          "server/src/bootstrap/wire/audit.rs",
+          "server/src/bootstrap/wire/kernel.rs",
+          "server/src/bootstrap/wire/scheduler.rs",
+          "crates/flare-admin-kernel/src/jobs.rs",
+          "crates/flare-admin-iam/src/application/jobs/mod.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/retention.rs",
+          "initial/schema.sql",
+          "crates/flare-admin-kernel/src/scheduler/application/queries.rs",
+          "crates/flare-admin-kernel/src/scheduler/infrastructure.rs",
+          "crates/flare-admin-kernel/src/scheduler/application/mod.rs",
+          "server/src/interface/http/guard/rbac/contract/envelope.rs",
+          "server/src/error.rs",
+          "server/src/interface/http/guard/localization.rs",
+          "server/src/interface/http/guard/access.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/mod.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/login_domains.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/system/jobs/{id}/run": {
+      "post": {
+        "description": "Returns after queueing, not after job completion; running/queued jobs may conflict.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "const": "已加入执行队列",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "Request manual job execution",
+        "x-source-files": [
+          "server/src/lib.rs",
+          "server/src/interface/http/jobs/mod.rs",
+          "crates/flare-admin-kernel/src/scheduler/domain.rs",
+          "server/src/bootstrap/wire/audit.rs",
+          "server/src/bootstrap/wire/kernel.rs",
+          "server/src/bootstrap/wire/scheduler.rs",
+          "crates/flare-admin-kernel/src/jobs.rs",
+          "crates/flare-admin-iam/src/application/jobs/mod.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/retention.rs",
+          "initial/schema.sql",
+          "crates/flare-admin-kernel/src/scheduler/application/queries.rs",
+          "crates/flare-admin-kernel/src/scheduler/infrastructure.rs",
+          "crates/flare-admin-kernel/src/scheduler/application/mod.rs",
+          "server/src/interface/http/guard/rbac/contract/envelope.rs",
+          "server/src/error.rs",
+          "server/src/interface/http/guard/localization.rs",
+          "server/src/interface/http/guard/access.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/mod.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/login_domains.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/system/jobs/{id}/runs": {
+      "get": {
+        "description": "Execution history is filtered by authenticated owner; foreign-owner or unknown job IDs return an empty page, including histories retained after job deletion.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Clamped to 1..1000000.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Clamped to 1..100.",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Accepted by Page extractor but ignored for job runs.",
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SystemJobRunPage"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "Page job executions",
+        "x-source-files": [
+          "server/src/lib.rs",
+          "server/src/interface/http/jobs/mod.rs",
+          "crates/flare-admin-kernel/src/scheduler/domain.rs",
+          "server/src/bootstrap/wire/audit.rs",
+          "server/src/bootstrap/wire/kernel.rs",
+          "server/src/bootstrap/wire/scheduler.rs",
+          "crates/flare-admin-kernel/src/jobs.rs",
+          "crates/flare-admin-iam/src/application/jobs/mod.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/retention.rs",
+          "initial/schema.sql",
+          "crates/flare-admin-kernel/src/scheduler/application/queries.rs",
+          "crates/flare-admin-kernel/src/scheduler/infrastructure.rs",
+          "crates/flare-admin-kernel/src/scheduler/application/mod.rs",
+          "server/src/interface/http/guard/rbac/contract/envelope.rs",
+          "server/src/error.rs",
+          "server/src/interface/http/guard/localization.rs",
+          "server/src/interface/http/guard/access.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/mod.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/login_domains.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/system/operation-logs": {
+      "get": {
+        "parameters": [
+          {
+            "description": "Clamped to 1..1000000.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Clamped to 1..100.",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Platform account: omit for platform rows, '*' for all tenants, or an exact tenant ID. Ignored for tenant accounts.",
+            "in": "query",
+            "name": "tenant_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SystemOperationLogPage"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "Page operation audit records",
+        "x-source-files": [
+          "server/src/lib.rs",
+          "server/src/interface/http/audit/mod.rs",
+          "crates/flare-admin-audit/src/domain/mod.rs",
+          "crates/flare-admin-audit/src/application/handlers/query.rs",
+          "crates/flare-admin-audit/src/infrastructure/mod.rs",
+          "initial/schema.sql",
+          "server/src/interface/http/guard/rbac/contract/envelope.rs",
+          "server/src/error.rs",
+          "server/src/interface/http/guard/localization.rs",
+          "server/src/interface/http/guard/access.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/mod.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/login_domains.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
+          "server/src/bootstrap/wire/audit.rs",
+          "server/src/bootstrap/wire/kernel.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/system/settings": {
+      "get": {
+        "parameters": [
+          {
+            "description": "Omitted for a platform account means global settings; a tenant account is constrained to its own tenant.",
+            "in": "query",
+            "name": "tenant_id",
+            "required": false,
+            "schema": {
+              "description": "Identifier serialized as a string; never coerce to a JavaScript number.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SystemSettingsView"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "Read inherited and effective settings",
+        "x-source-files": [
+          "server/src/lib.rs",
+          "server/src/interface/http/settings/mod.rs",
+          "crates/flare-admin-settings/src/domain/mod.rs",
+          "crates/flare-admin-settings/src/application/handlers/query.rs",
+          "crates/flare-admin-settings/src/infrastructure/mod.rs",
+          "server/src/interface/http/guard/rbac/contract/envelope.rs",
+          "server/src/error.rs",
+          "server/src/interface/http/guard/localization.rs",
+          "server/src/interface/http/guard/access.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/mod.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/login_domains.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
+          "server/src/bootstrap/wire/audit.rs",
+          "server/src/bootstrap/wire/kernel.rs"
+        ]
+      },
+      "put": {
+        "description": "revision is the current snapshot revision; conflict is rejected. Null/omitted override values inherit.",
+        "parameters": [
+          {
+            "description": "Omitted for a platform account means global settings; a tenant account is constrained to its own tenant.",
+            "in": "query",
+            "name": "tenant_id",
+            "required": false,
+            "schema": {
+              "description": "Identifier serialized as a string; never coerce to a JavaScript number.",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SystemSettingsSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SystemSettingsView"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "Save revision-checked settings overrides",
+        "x-source-files": [
+          "server/src/lib.rs",
+          "server/src/interface/http/settings/mod.rs",
+          "crates/flare-admin-settings/src/domain/mod.rs",
+          "crates/flare-admin-settings/src/application/handlers/query.rs",
+          "crates/flare-admin-settings/src/infrastructure/mod.rs",
+          "server/src/interface/http/guard/rbac/contract/envelope.rs",
+          "server/src/error.rs",
+          "server/src/interface/http/guard/localization.rs",
+          "server/src/interface/http/guard/access.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/mod.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/login_domains.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
+          "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
+          "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
+          "server/src/bootstrap/wire/audit.rs",
+          "server/src/bootstrap/wire/kernel.rs"
+        ]
+      }
+    }
+  }
+}
