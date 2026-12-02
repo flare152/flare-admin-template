@@ -38,6 +38,6 @@ p=target/"scripts/setup.py";p.write_text(p.read_text().replace("@localhost/flare
 formatter=source/"frontend/admin/node_modules/.bin/prettier"
 if formatter.exists():
     subprocess.run([str(formatter),"--config",str(source/"frontend/admin/.prettierrc.json"),"--write",str(target/"frontend/admin/src/config.ts")],check=True,stdout=subprocess.DEVNULL)
-subprocess.run(["git","init","-b","codex/main",str(target)],check=True,stdout=subprocess.DEVNULL)
+subprocess.run(["git","init","-b","main",str(target)],check=True,stdout=subprocess.DEVNULL)
 print("Created",target)
 print("Next: cd",target,"&& make setup")
