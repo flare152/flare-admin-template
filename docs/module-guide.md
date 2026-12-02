@@ -1,21 +1,17 @@
 # 新增模块规范
 
-参考 crates/flare-admin-dictionary 作为完整 CRUD 示例，参考 flare-admin-files 学习事务性二进制管理。不要在 src/modules 中直接写 SQL。
-
-## 使用代码生成器
-
-标准租户 CRUD 可先运行 `cargo run -p flare-codegen -- --spec examples/modules/article.json` 预览，再加 `--write` 生成完整前后端。详细字段、授权、版本控制与验收见 [代码生成](code-generation.md)。
+参考 crates/flare-admin-dictionary 作为完整 CRUD 示例，参考 flare-admin-files 学习事务性二进制管理。HTTP 层（`server/src/interface/http`）不写 SQL。
 
 ## 创建后端模块
 
-1. 在 crates/flare-admin-<context> 创建 Cargo crate，加入 workspace。目录固定为 domain.rs、application/{mod,commands,queries}.rs、infrastructure.rs。
-2. domain 定义聚合与值对象，构造时验证规则。禁止引用 HTTP、数据库、其他模块基础设施。
-3. application/mod 定义写仓储与读取端口。CommandHandler 先构造/修改聚合，再调用仓储；QueryHandler 泛型只能依赖 ReadModel。
-4. infrastructure 实现端口。所有租户业务查询包含 tenant_id；多表写操作在单个事务内提交。唯一约束同时覆盖租户键。
-5. src/modules 仅提取请求、调用处理器、映射响应；模块装配使用 AppState 的依赖。不要将 PgPool/HTTP 响应传入 application/domain。
-6. 新增不可变 SQLx 迁移，使用 flare_<context>_<entity> 表名、字符串 ID、UTC 毫秒时间、租户索引。
-7. 同一迁移登记菜单、按钮及精确 HTTP 策略。新项目初始 admin 授权可以在种子中明确配置；升级不要重灌已有角色授权。
-8. 增加领域规则单测及隔离/事务集成测试。运行 make check 与 make test。
+1. 在 crates/flare-admin-<context> 创建 crate 并加入 workspace。顶层只有 lib.rs、api.rs、domain、application、infrastructure（可加 error.rs）；别的 crate 只能用它的 `api`。
+2. domain 定义聚合与值对象，构造时验证规则；不引用 HTTP、数据库或其他模块。
+3. application 定义写仓储与读取端口。CommandHandler 先构造/修改聚合再调用仓储；QueryHandler 只能依赖读模型。
+4. infrastructure 实现端口。所有租户业务查询包含 tenant_id；多表写操作在单个事务内提交；唯一约束覆盖租户键。
+5. 在 `initial/schema.sql` 增加 `platform_<context>` schema、`platform_<context>_owner` 角色所有的表与授权（api / worker 读写，reader 只读），并把 owner 角色加入 `server/resources/db-roles.sql`、`server/src/bootstrap/initial/db_roles.rs` 与 `server/src/bootstrap/wire/pools.rs` 的清单，schema 加入内核的 `BRIDGE_SEARCH_PATH`。
+6. 在 `server/src/interface/http/<context>/` 写薄处理函数（取 Actor → 调处理器 → 映射响应），在 `routes.rs` 登记每条路由的方法、路径、命令或查询、权限码与标记。
+7. 在 `contracts/management/fragments/<context>.json` 写请求与响应契约，运行 `make contract`，评审路由快照、权限目录和契约的差异。
+8. 增加领域规则单测与隔离/事务集成测试，运行 make check 与 make test。
 
 ## 新建业务项目
 
@@ -68,9 +64,9 @@ make web
 
 ## 注册任务处理器
 
-实现 flare_admin_scheduler::application::TaskHandler，提供 code、label 和 execute(&Claim)。在 src/scheduler.rs 的 registry 注册；任务下拉列表与校验共用注册表，无需维护第二份硬编码列表。
+实现 `flare_admin_kernel::api::scheduler::application::TaskHandler`，提供 code、label、scope 和 execute(&Claim)，在 `server/src/bootstrap/wire/scheduler.rs` 的 registry 注册，并把处理器码加入 `initial/schema.sql` 中 `flare_jobs_handler_scope` 约束（平台级任务同时在 `initial/seeds.sql` 给出默认行）。任务下拉列表与校验共用注册表。
 
-Claim 包含可信 TenantId、run_id、params。处理器调用其他模块的应用接口，不越界查询表、不执行用户提交的 shell/SQL。自定义参数解析为有类型 DTO 并验证。副作用以 run_id 或业务唯一键去重，最长执行 30 秒。
+Claim 包含可信的租户、run_id、params。处理器调用其他模块的应用接口，不越界查询表、不执行用户提交的 shell/SQL。参数解析为有类型 DTO 并验证；副作用以 run_id 或业务唯一键去重。
 
 ## 文件存储扩展
 
@@ -78,6 +74,6 @@ Claim 包含可信 TenantId、run_id、params。处理器调用其他模块的�
 
 ## 最低验收
 
-未登录 401、无权限 403、跨租户记录不可访问、非法输入 400、唯一冲突 409；写入失败无半成品；撤权即时生效；新库和既有数据库升级通过；领域/应用依赖检查、Rust 测试、前端构建通过。
+未登录 401、无权限 403、跨租户记录不可访问、非法输入 400、唯一冲突 409；写入失败无半成品；撤权即时生效；新库初始化通过；架构检查、Rust 测试、前端构建通过。
 
 错误契约、后端与前端模板及校验命令见 [统一错误处理](error-handling.md)。

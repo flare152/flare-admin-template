@@ -1,5 +1,7 @@
 # 完整示例：资产管理
 
+> 资产模块现在位于 `crates/flare-admin-asset`、`server/src/interface/http/asset/` 与 `platform_asset` schema；生成器更新前它按手写模块维护。
+
 入口：租户管理员登录 → 业务示例 → 资产管理。平台账号只管理平台范围，不显示租户资产。模板自带两条演示资产，可编辑和删除；新建租户资产列表为空。
 
 ## 能力与边界

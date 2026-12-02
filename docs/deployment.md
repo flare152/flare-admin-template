@@ -1,39 +1,28 @@
-# 部署与运维
+# 部署
 
-## 配置
+## Docker Compose
 
-.env 仅本地使用，不进入版本控制。JWT_SECRET 至少 32 字节，部署时通过密钥系统注入。BOOTSTRAP_PASSWORD 仅在没有平台账号时创建初始账号；重复启动不覆盖既有密码。
+1. 复制 `.env.example` 为 `.env`，替换所有密码，生成 IAM 签名密钥：
+   `openssl genpkey -algorithm ed25519 -outform DER | base64`，写入 `FLARE_IAM_SIGNING_KEY`。
+2. `docker compose up -d --build`。
 
-默认同源部署：浏览器 → Nginx → API → PostgreSQL。独立 API 不允许任意跨域来源；开发由 Vite 代理。外部入口配置 HTTPS。Compose 将 Web 端口绑定 127.0.0.1，远程访问需由宿主反向代理接入。
+首次启动时：
 
-API 用非 root 用户运行。数据库迁移需要 pgcrypto/pg_trgm 扩展创建权限，可预先由数据库管理员安装。生产可分离迁移凭据和运行凭据；当前启动流程直接执行迁移，需要相应 DDL 权限。
+- `postgres` 在空数据卷上执行 `deploy/postgres-init.sh`：建 api / worker / reader / migrate 四个登录、`server/resources/db-roles.sql` 里的集群角色，以及归 migrate 登录所有的 `flare_admin` 库。
+- `init` 用 migrate 登录执行 `flare-admin initialize`，再执行 `flare-admin bootstrap` 创建 `platform_admin`（密码为 `BOOTSTRAP_PASSWORD`）。两步都可以安全重放。
+- `api` 以 `--role=all` 运行 API 与后台任务；`web` 在 `127.0.0.1:5188` 提供前端并把 `/api` 转给 `api`。
 
-## 初始化、升级和回滚
+## 运行角色
 
-首次从空库启动按序应用 migrations。已发布迁移不能修改，新增更高版本的升级文件。不要用原客服项目的重灌 SQL。
+- `--role=api`：只提供管理 API，需要 `DATABASE_URL` 与 `FLARE_PLATFORM_READER_DATABASE_URL`。
+- `--role=worker`：只运行调度与员工邮件，需要 `FLARE_PLATFORM_WORKER_DATABASE_URL`。
+- `--role=all`：两者都运行。
 
-升级前备份数据库；先在备份恢复库演练迁移与兼容性。应用版本回滚并不自动回滚数据库，采用向前兼容迁移或恢复备份。
+worker 只暴露 `/health` 与 `/ready`。`flare-admin db-roles --api <login> --worker <login> --reader <login> --migrator <login>` 打印集群角色 SQL，供数据库管理员在新集群里执行。
 
-## 任务运行
+## 可选配置
 
-多个 API 实例共享 PostgreSQL 即可协调任务，无需 NATS/Redis。每实例一次执行一项任务，30 秒超时，90 秒租约。服务收到 Ctrl-C 后等待当前任务完成；容器强制停止或进程崩溃时由租约到期标记异常。
-
-计划以 UTC 计算，显示时间按浏览器地区。调度采用跳过错过周期策略，不补跑服务停机期间每一个周期。没有自动失败重试；手动触发或下个计划周期执行。
-
-## 观测和保留
-
-- GET /health、GET /ready。
-- RUST_LOG 控制服务日志。
-- 操作日志 status=0 表示执行结果未确认，结合请求编号核查，不等于操作失败。
-- 运行记录含运行 ID、起止时间、状态与结果。
-- 客户端 IP 记录直接连接方；Nginx 后显示代理地址，默认不信任任意 X-Forwarded-For。可信代理识别须由部署层明确配置后扩展。
-- 当前没有自动清理审计/执行历史；按业务保留要求归档后由 DBA 制定删除任务。数据库中的已过期会话和登录限流键也应定期清理。
-- 应用 API 不提供修改/删除审计记录的接口；数据库管理员仍能访问，不能视作防篡改存证系统。
-
-## 文件持久化
-
-当前文件在 PostgreSQL 保存，database 卷及 pg_dump 备份同时覆盖文件元数据和内容，不需要独立上传目录。每文件 10 MB；建议按业务增长监测表体积。Nginx 上传入口 11 MB（含 multipart 开销），领域仍执行 10 MB 上限。替换对象存储时必须补齐跨存储失败补偿与私有下载授权。
-
-## 后续增强
-
-SSO/MFA、独立 refresh token cookie、可信代理链、细粒度数据范围、OpenAPI 自动生成、跨区域调度、任务自动重试和审计归档均作为明确扩展，当前版本不声称已实现。
+- 员工 MFA：`FLARE_STAFF_MFA_ENCRYPTION_KEY`（独立于 IAM 签名密钥）。
+- 员工邮件（邀请、找回密码）：`FLARE_STAFF_MAIL_ENCRYPTION_KEY`、`FLARE_STAFF_MAIL_ORIGINS` 与 SMTP 变量。
+- 登录人机验证：`CAP_INTERNAL_URL`、`CAP_PUBLIC_URL`、`CAP_SITE_KEY`、`CAP_SECRET_KEY`。
+- 反向代理：`TRUSTED_PROXIES` 列出可信代理网段，客户端 IP 只从这些代理取。

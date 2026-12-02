@@ -1,5 +1,7 @@
 # 快速生成业务模块
 
+> 生成器仍输出旧布局（单独的 `src/modules`、编号迁移），正在更新到当前布局；在此之前请按 [新增模块规范](module-guide.md) 手写模块。
+
 独立 `flare-codegen` crate 输出可以继续手写维护的源代码，不依赖运行时低代码引擎。后台主应用不依赖此 crate，默认只构建主应用；需要时通过 `cargo run -p flare-codegen`、`cargo install --path tools/flare-codegen` 或库 API 按需使用。代码生成本身是纯 Rust，不需要 Python。适用场景是租户内的单表 CRUD，例如资产、分类、公告基础信息。复杂聚合、审批状态机、跨模块事务和文件上传继续使用对应领域模块实现。
 
 ## 三步开始

@@ -9,8 +9,8 @@
 | flare-admin-kernel::fault | FaultKind、稳定 message_key、公开 params；不依赖 HTTP 和数据库 |
 | 领域 / 应用 | 返回 Fault，禁止拼接面向用户的译文；以业务规则决定失败类型 |
 | 基础设施 | 将唯一约束、外键、服务异常转换为领域错误；内部细节仅安全记录 |
-| src/error.rs | 领域错误转换为 HTTP 状态；接口统一返回 ApiResult |
-| src/localization.rs | 翻译、参数插值、兼容旧错误、统一响应及 request_id |
+| server/src/error.rs | 领域错误转换为 HTTP 状态；接口统一返回 ApiResult |
+| server/src/interface/http/guard/localization.rs | 翻译、参数插值、兼容旧错误、统一响应及 request_id |
 | api/errors.ts | AppError、normalizeError、errorMessage、notifyError |
 | api/http.ts | 认证恢复、响应解包、统一网络异常适配；不弹全局 toast |
 
@@ -30,12 +30,12 @@ fn validate(name: &str, available: bool) -> Result<()> {
 
 新增错误键在后端独立语言包中分别填写译文，执行 `make check-i18n` 校验；不再复制或同步前端文件。
 
-`resources/i18n/locales/zh-CN.json`：
+`server/resources/i18n/locales/zh-CN.json`：
 ```json
 { "error.order.unavailable": "订单当前不可操作" }
 ```
 
-`resources/i18n/locales/en-US.json`：
+`server/resources/i18n/locales/en-US.json`：
 ```json
 { "error.order.unavailable": "This order cannot be changed right now." }
 ```
@@ -98,7 +98,7 @@ try {
 生成器默认产出 string_length、Fault::validation 和 errorMessage 的用法；字段超过长度时返回字段标识及边界参数。复杂业务错误按上述方法追加，不重复生成覆盖已有模块。
 
 1. 添加领域规则与稳定错误键。
-2. 补齐 resources/i18n/locales/*.json 中所有已支持语言。
+2. 补齐 server/resources/i18n/locales/*.json 中所有已支持语言。
 3. 运行 make check-i18n。
 4. 为参数、状态、未知键回退和租户边界添加测试。
 5. 运行 make check、make test；生成器变更额外运行 make test-codegen。

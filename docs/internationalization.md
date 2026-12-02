@@ -12,7 +12,7 @@ frontend/admin/src/i18n/
   modules/<module>.json          # 生成模块的菜单编码和标题 key
   modules/<module>/zh-CN.json    # 生成模块的页面标题、字段名
   modules/<module>/en-US.json
-resources/i18n/
+server/resources/i18n/
   config.json                    # 后端默认语言和支持语言
   locales/zh-CN.json              # 业务错误、接口校验、服务端字段名称
   locales/en-US.json
@@ -57,7 +57,7 @@ resources/i18n/
 ```
 若有生成模块，还需补齐每个 `modules/<module>/fr-FR.json`。ui/date 对应 Naive UI locale 导出名；组件库没有对应适配器时回退英语，自定义 UI 仍显示目标译文。需要完整本地化组件库时另行提供适配器。
 
-后端：复制 `resources/i18n/locales/en-US.json` 并翻译，在后端 config.json 增加 `"fr-FR": { "label": "Français" }`。不需要修改 Rust 的语言判断分支。仅更新某一端时可以单独配置；正式向用户提供完整的新语言体验时，应补齐并启用两端的目标语言。
+后端：复制 `server/resources/i18n/locales/en-US.json` 并翻译，在后端 config.json 增加 `"fr-FR": { "label": "Français" }`。不需要修改 Rust 的语言判断分支。仅更新某一端时可以单独配置；正式向用户提供完整的新语言体验时，应补齐并启用两端的目标语言。
 
 两端的 fallbackLocale 必须指向各自已注册语言。前端优先保存的语言、浏览器偏好，再回退默认语言；API 按 Accept-Language 的 q 权重选择，完整标签优先于同主语言匹配。标签大小写不敏感，同主语言多个地区按标签排序匹配；建议客户端发送完整标签。未支持的语言回退 API 自身默认语言，响应 Content-Language 说明实际语言。
 

@@ -1,37 +1,102 @@
 #!/usr/bin/env python3
-"""Initialize local development without overwriting existing configuration."""
-import getpass, os, pathlib, re, secrets, subprocess, urllib.parse
-root=pathlib.Path(__file__).resolve().parents[1]
-env_file=root/".env"
-if not env_file.exists():
-    user=os.getenv("PGUSER",getpass.getuser())
-    values={
-        "DATABASE_URL":f"postgresql://{urllib.parse.quote(user)}@localhost/flare_admin",
-        "JWT_SECRET":secrets.token_hex(32),
-        "BOOTSTRAP_PASSWORD":secrets.token_urlsafe(24),
-        "BIND_ADDRESS":"127.0.0.1:8088",
-        "RUST_LOG":"info",
-        "APP_MODE":"multi",
-        "APP_DEFAULT_TENANT":"default",
-        "APP_ENTRY_HOSTS":"localhost,127.0.0.1",
-        "POSTGRES_PASSWORD":secrets.token_hex(24),
+"""Prepare a local development database and .env without overwriting existing configuration.
+
+Runs against a local PostgreSQL 16+ where the current OS user (or PGUSER) may create roles and
+databases. It creates four purpose logins, the cluster roles, an empty database owned by the
+migrate login, initializes the schema and creates the platform administrator. Existing .env
+values are kept; an existing database is only validated, never reset.
+"""
+import base64
+import getpass
+import os
+import pathlib
+import re
+import secrets
+import subprocess
+import urllib.parse
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+ENV_FILE = ROOT / ".env"
+DATABASE = "flare_admin"
+LOGINS = {"api": "flare_admin_api", "worker": "flare_admin_worker",
+          "reader": "flare_admin_reader", "migrator": "flare_admin_migrate"}
+
+
+def signing_key():
+    der = subprocess.check_output(["openssl", "genpkey", "-algorithm", "ed25519", "-outform", "DER"])
+    return base64.b64encode(der).decode()
+
+
+def url(login, password):
+    return f"postgresql://{login}:{urllib.parse.quote(password)}@localhost:5432/{DATABASE}"
+
+
+def create_env():
+    passwords = {purpose: secrets.token_urlsafe(24) for purpose in LOGINS}
+    values = {
+        "DATABASE_URL": url(LOGINS["api"], passwords["api"]),
+        "FLARE_PLATFORM_WORKER_DATABASE_URL": url(LOGINS["worker"], passwords["worker"]),
+        "FLARE_PLATFORM_READER_DATABASE_URL": url(LOGINS["reader"], passwords["reader"]),
+        "FLARE_PLATFORM_MIGRATE_DATABASE_URL": url(LOGINS["migrator"], passwords["migrator"]),
+        "FLARE_IAM_SIGNING_KEY": signing_key(),
+        "FLARE_IAM_KEY_ID": "iam-1",
+        "BOOTSTRAP_PASSWORD": secrets.token_urlsafe(18),
+        "BIND_ADDRESS": "127.0.0.1:8088",
+        "RUST_LOG": "info",
+        "APP_MODE": "multi",
+        "APP_DEFAULT_TENANT": "default",
+        "APP_ENTRY_HOSTS": "localhost,127.0.0.1",
     }
-    with env_file.open("x") as output:
-        os.chmod(env_file,0o600)
-        output.write("\n".join(k+"="+v for k,v in values.items())+"\n")
-    print("Created .env with random secrets (mode 0600). Initial password is BOOTSTRAP_PASSWORD in that file.")
-else:
-    print("Using existing .env; credentials will not be changed.")
-values=dict(line.split("=",1) for line in env_file.read_text().splitlines() if "=" in line and not line.startswith("#"))
-url=urllib.parse.urlparse(values["DATABASE_URL"])
-database=url.path.lstrip("/")
-if not re.fullmatch(r"[a-zA-Z_][a-zA-Z0-9_]{0,62}",database):
-    raise SystemExit("Database name must be a simple PostgreSQL identifier.")
-pg={**os.environ,"PGHOST":url.hostname or "localhost","PGPORT":str(url.port or 5432),"PGUSER":urllib.parse.unquote(url.username or getpass.getuser())}
-if url.password:pg["PGPASSWORD"]=urllib.parse.unquote(url.password)
-exists=subprocess.check_output(["psql","-d","postgres","-tAc",f"SELECT 1 FROM pg_database WHERE datname='{database}'"],env=pg,text=True).strip()
-if exists!="1":
-    subprocess.run(["createdb",database],env=pg,check=True)
-    print("Created database:",database)
-subprocess.run(["npm","ci"],cwd=root/"frontend/admin",check=True)
-print("Ready. Run make dev and make web in two terminals. Open http://127.0.0.1:5188")
+    with ENV_FILE.open("x") as output:
+        os.chmod(ENV_FILE, 0o600)
+        output.write("\n".join(f"{k}={v}" for k, v in values.items()) + "\n")
+    print("Created .env with random secrets (mode 0600). The platform_admin password is BOOTSTRAP_PASSWORD.")
+
+
+def read_env():
+    return dict(line.split("=", 1) for line in ENV_FILE.read_text().splitlines()
+                if "=" in line and not line.startswith("#"))
+
+
+def psql(sql, database="postgres", env=None):
+    return subprocess.check_output(["psql", "-v", "ON_ERROR_STOP=1", "-d", database, "-tAc", sql],
+                                   env=env, text=True).strip()
+
+
+def main():
+    if ENV_FILE.exists():
+        print("Using existing .env; credentials will not be changed.")
+    else:
+        create_env()
+    values = read_env()
+    admin_env = {**os.environ, "PGHOST": "localhost", "PGPORT": "5432",
+                 "PGUSER": os.getenv("PGUSER", getpass.getuser())}
+    for purpose, login in LOGINS.items():
+        key = {"api": "DATABASE_URL", "worker": "FLARE_PLATFORM_WORKER_DATABASE_URL",
+               "reader": "FLARE_PLATFORM_READER_DATABASE_URL",
+               "migrator": "FLARE_PLATFORM_MIGRATE_DATABASE_URL"}[purpose]
+        password = urllib.parse.unquote(urllib.parse.urlparse(values[key]).password or "")
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", password):
+            raise SystemExit(f"{key} must carry a URL-safe password")
+        if psql(f"SELECT 1 FROM pg_roles WHERE rolname='{login}'", env=admin_env) != "1":
+            psql(f"CREATE ROLE {login} LOGIN PASSWORD '{password}'", env=admin_env)
+    roles = subprocess.check_output(
+        ["cargo", "run", "--quiet", "-p", "flare-admin", "--", "db-roles",
+         "--api", LOGINS["api"], "--worker", LOGINS["worker"],
+         "--reader", LOGINS["reader"], "--migrator", LOGINS["migrator"]], cwd=ROOT, text=True)
+    subprocess.run(["psql", "-v", "ON_ERROR_STOP=1", "-d", "postgres", "-q"], input=roles,
+                   text=True, env=admin_env, check=True)
+    if psql(f"SELECT 1 FROM pg_database WHERE datname='{DATABASE}'", env=admin_env) != "1":
+        subprocess.run(["createdb", "-O", LOGINS["migrator"], DATABASE], env=admin_env, check=True)
+        print("Created database:", DATABASE)
+    run_env = {**os.environ, "DATABASE_URL": values["FLARE_PLATFORM_MIGRATE_DATABASE_URL"]}
+    subprocess.run(["cargo", "run", "--quiet", "-p", "flare-admin", "--", "initialize"],
+                   cwd=ROOT, env=run_env, check=True)
+    subprocess.run(["cargo", "run", "--quiet", "-p", "flare-admin", "--", "bootstrap"],
+                   cwd=ROOT, check=True)
+    subprocess.run(["npm", "ci"], cwd=ROOT / "frontend/admin", check=True)
+    print("Ready. Run make dev and make web in two terminals, then open http://localhost:5188")
+
+
+if __name__ == "__main__":
+    main()

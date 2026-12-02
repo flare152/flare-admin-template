@@ -1,33 +1,55 @@
 name: flare-admin
+x-database: &database
+  DATABASE_URL: postgresql://flare_admin_api:${FLARE_API_PASSWORD:?Set FLARE_API_PASSWORD in .env}@postgres:5432/flare_admin
+  FLARE_PLATFORM_WORKER_DATABASE_URL: postgresql://flare_admin_worker:${FLARE_WORKER_PASSWORD:?Set FLARE_WORKER_PASSWORD in .env}@postgres:5432/flare_admin
+  FLARE_PLATFORM_READER_DATABASE_URL: postgresql://flare_admin_reader:${FLARE_READER_PASSWORD:?Set FLARE_READER_PASSWORD in .env}@postgres:5432/flare_admin
+  FLARE_IAM_SIGNING_KEY: ${FLARE_IAM_SIGNING_KEY:?Set FLARE_IAM_SIGNING_KEY in .env}
+  FLARE_IAM_KEY_ID: ${FLARE_IAM_KEY_ID:-iam-1}
+  APP_MODE: ${APP_MODE:-multi}
+  APP_DEFAULT_TENANT: ${APP_DEFAULT_TENANT:-default}
+  APP_ENTRY_HOSTS: ${APP_ENTRY_HOSTS:-localhost,127.0.0.1}
+  RUST_LOG: info
 services:
   postgres:
     image: postgres:17-alpine
     environment:
-      POSTGRES_DB: flare_admin
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      FLARE_API_PASSWORD: ${FLARE_API_PASSWORD}
+      FLARE_WORKER_PASSWORD: ${FLARE_WORKER_PASSWORD}
+      FLARE_READER_PASSWORD: ${FLARE_READER_PASSWORD}
+      FLARE_MIGRATE_PASSWORD: ${FLARE_MIGRATE_PASSWORD:?Set FLARE_MIGRATE_PASSWORD in .env}
     volumes:
       - database:/var/lib/postgresql/data
+      - ./deploy/postgres-init.sh:/docker-entrypoint-initdb.d/10-flare-admin.sh:ro
+      - ./server/resources/db-roles.sql:/flare/db-roles.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d flare_admin"]
       interval: 5s
       timeout: 3s
       retries: 15
+  init:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.api
+    environment:
+      <<: *database
+      FLARE_MIGRATE_URL: postgresql://flare_admin_migrate:${FLARE_MIGRATE_PASSWORD}@postgres:5432/flare_admin
+      BOOTSTRAP_PASSWORD: ${BOOTSTRAP_PASSWORD:?Set BOOTSTRAP_PASSWORD in .env}
+    entrypoint: ["/bin/sh", "-c", "DATABASE_URL=\"$$FLARE_MIGRATE_URL\" flare-admin initialize && flare-admin bootstrap"]
+    depends_on:
+      postgres:
+        condition: service_healthy
   api:
     build:
       context: .
       dockerfile: deploy/Dockerfile.api
     environment:
-      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/flare_admin
-      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
-      BOOTSTRAP_PASSWORD: ${BOOTSTRAP_PASSWORD:?Set BOOTSTRAP_PASSWORD in .env}
+      <<: *database
       BIND_ADDRESS: 0.0.0.0:8088
-      RUST_LOG: info
-      APP_MODE: ${APP_MODE:-multi}
-      APP_DEFAULT_TENANT: ${APP_DEFAULT_TENANT:-default}
-      APP_ENTRY_HOSTS: ${APP_ENTRY_HOSTS:-localhost,127.0.0.1}
+    command: ["--role=all"]
     depends_on:
-      postgres:
-        condition: service_healthy
+      init:
+        condition: service_completed_successfully
     restart: unless-stopped
   web:
     build:

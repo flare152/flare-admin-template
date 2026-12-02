@@ -52,13 +52,11 @@ def check_catalog(root, frontend=False):
         assert all(k.startswith(('error.', 'field.')) for k in base), 'UI translations belong to the frontend'
         for suffix in ('unauthorized', 'forbidden', 'missing', 'conflict', 'large', 'rate', 'unavailable', 'invalid'):
             assert f'error.http.{suffix}' in base, f'Missing safe HTTP fallback: {suffix}'
-        for key in read(root / 'legacy-aliases.json').values():
-            assert key.startswith('error.') and key in base, f'Unknown legacy key: {key}'
     print(f'PASS: {root.relative_to(PROJECT)}, {len(catalogs)} languages, {len(base)} semantic keys')
     return base
 
 frontend = check_catalog(PROJECT / 'frontend/admin/src/i18n', True)
-backend = check_catalog(PROJECT / 'resources/i18n')
+backend = check_catalog(PROJECT / 'server/resources/i18n')
 # Keep checks in the owning scope; never require frontend/backend catalogs to match.
 paths = list((PROJECT / 'frontend/admin/src').rglob('*.vue')) + list((PROJECT / 'frontend/admin/src').rglob('*.ts'))
 paths += list((PROJECT / 'tools/flare-codegen/templates').glob('*.tpl'))
@@ -70,7 +68,7 @@ for path in paths:
         if '@@' in key and path.suffix == '.tpl':
             continue
         assert KEY.fullmatch(key) and key in frontend, f'Unregistered frontend key {key} in {path}'
-for directory in ('src', 'crates', 'tools'):
+for directory in ('server/src', 'crates', 'tools'):
     for path in (PROJECT / directory).rglob('*'):
         if path.suffix not in ('.rs', '.tpl'):
             continue

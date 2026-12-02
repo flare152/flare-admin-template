@@ -1,47 +1,54 @@
 #!/usr/bin/env python3
-"""Fail on boundary regressions; run in CI alongside behavior tests."""
-import pathlib,re
-root=pathlib.Path(__file__).resolve().parents[1]
-violations=[]
-# Libraries shared by every context; everything else under crates/flare-admin-* is a bounded context.
-LIBRARIES={"flare-admin-kernel","flare-admin-http"}
-modules=sorted(p.name.removeprefix("flare-admin-") for p in (root/"crates").glob("flare-admin-*") if p.is_dir() and p.name not in LIBRARIES)
-def sources(base,layer):
-    """A layer is `layer.rs`, optionally with a `layer/` directory of submodules."""
-    files=[base/(layer+".rs")] if (base/(layer+".rs")).is_file() else []
-    return files+sorted((base/layer).rglob("*.rs"))
-for name in modules:
-    base=root/"crates"/("flare-admin-"+name)/"src"
-    for required in ["domain.rs","application/mod.rs","infrastructure.rs"]:
-        if not (base/required).is_file():violations.append(f"{name}: missing {required}")
-    for p in sources(base,"domain")+sorted((base/"application").rglob("*.rs")):
-        code=p.read_text()
-        for forbidden in [r"sqlx::",r"axum::",r"crate::infrastructure",r"flare_admin_kernel::infrastructure"]:
-            if re.search(forbidden,code):violations.append(f"{p.relative_to(root)}: forbidden dependency {forbidden}")
-    for side in ["commands","queries"]:
-        if not (base/"application"/(side+".rs")).exists():violations.append(f"{name}: missing {side} handler")
-    for p in sources(base/"application","queries"):
-        if re.search(r"R\s*:\s*\w*(?<!Read)Repository\b",p.read_text()):violations.append(f"{p.relative_to(root)}: query handler depends on write repository")
-# The kernel stays framework-free outside its feature-gated infrastructure module.
-for p in (root/"crates/flare-admin-kernel/src").rglob("*.rs"):
-    if p.name!="infrastructure.rs" and re.search(r"axum::|sqlx::",p.read_text()):violations.append(f"{p.relative_to(root)}: kernel depends on framework")
-for p in [root/"src/auth.rs",* (root/"src/modules").rglob("*.rs")]:
-    if "sqlx::" in p.read_text():violations.append(f"{p.relative_to(root)}: HTTP adapter executes SQL")
-# Generated modules must keep all registered artifacts present and in this workspace.
-import json,tomllib
-cargo=tomllib.loads((root/"Cargo.toml").read_text())
-for manifest in (root/".flare/modules").glob("*.json"):
-    data=json.loads(manifest.read_text());name=data["definition"]["name"]
-    if f"crates/flare-admin-{name}" not in cargo["workspace"]["members"] or f"flare-admin-{name}" not in cargo["dependencies"]:
-        violations.append(f"{name}: missing workspace/application registration")
-    for relative in data["files"]:
-        target=root/relative
-        if root not in target.resolve().parents or not target.is_file():violations.append(f"{name}: missing/unsafe artifact {relative}")
-versions=[]
-for path in (root/"migrations").glob("*.sql"):
-    match=re.fullmatch(r"(\d+)_.+\.sql",path.name)
-    if not match:violations.append(f"Invalid migration filename: {path.name}")
-    else:versions.append(int(match[1]))
-if len(versions)!=len(set(versions)):violations.append("Duplicate migration versions")
-if violations:raise SystemExit("\n".join(violations))
-print(f"PASS: {len(modules)} domain/application boundaries, read/write handlers, thin HTTP adapters and generated registrations")
+"""Fail on layout and dependency-direction regressions; runs in `make check`.
+
+- A context crate's `src/` top level holds only lib.rs, error.rs, api.rs, domain, application
+  and infrastructure (file or directory). The kernel is a shared library, not a context.
+- Domain and application code use neither SQL nor HTTP frameworks.
+- A crate reaches another context only through its `api` module.
+- The server's HTTP interface executes no SQL; SQL lives in context infrastructure and in
+  `server/src/bootstrap`.
+"""
+import pathlib
+import re
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+LIBRARY = "flare-admin-kernel"
+TOP = {"lib.rs", "error.rs", "api.rs", "domain", "domain.rs", "application", "infrastructure",
+       "infrastructure.rs"}
+violations = []
+contexts = sorted(p for p in (ROOT / "crates").glob("flare-admin-*") if p.is_dir() and p.name != LIBRARY)
+names = {p.name.replace("-", "_") for p in contexts} | {LIBRARY.replace("-", "_")}
+
+
+def rust(path):
+    return sorted(path.rglob("*.rs")) if path.is_dir() else ([path] if path.is_file() else [])
+
+
+for crate in contexts:
+    src = crate / "src"
+    for entry in src.iterdir():
+        if entry.name not in TOP:
+            violations.append(f"{entry.relative_to(ROOT)}: not a context layer (layout §3 C1)")
+    if not (src / "api.rs").is_file():
+        violations.append(f"{crate.name}: missing api.rs (C13)")
+    for layer in ("domain", "application"):
+        for path in rust(src / layer) + rust(src / (layer + ".rs")):
+            if re.search(r"\b(sqlx|axum)::", path.read_text()):
+                violations.append(f"{path.relative_to(ROOT)}: {layer} depends on sqlx/axum")
+
+for path in rust(ROOT / "crates") + rust(ROOT / "server/src") + rust(ROOT / "server/tests"):
+    code = path.read_text()
+    own = next((p.name.replace("-", "_") for p in contexts if p in path.parents), None)
+    for crate, rest in re.findall(r"\b(flare_admin_[a-z_]+)::([a-z_]+)", code):
+        if crate in names and crate != own and crate != LIBRARY.replace("-", "_") and rest != "api":
+            if "/tests/" in path.as_posix():
+                continue
+            violations.append(f"{path.relative_to(ROOT)}: uses {crate}::{rest}, only ::api is public (C13)")
+
+for path in rust(ROOT / "server/src/interface"):
+    if re.search(r"sqlx::query", path.read_text()):
+        violations.append(f"{path.relative_to(ROOT)}: HTTP interface executes SQL")
+
+if violations:
+    raise SystemExit("\n".join(sorted(set(violations))))
+print(f"PASS: {len(contexts)} context crates keep their layers, api-only dependencies and SQL-free HTTP")
