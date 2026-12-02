@@ -1,0 +1,16 @@
+[package]
+name = "flare-admin-files"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[dependencies]
+flare-admin-kernel = { path = "../flare-admin-kernel", features = ["sqlx"] }
+async-trait.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+tokio = { version = "1", features = ["fs", "io-util"] }
+uuid = { version = "1", features = ["v4"] }
+sha2 = "0.10"
+tracing.workspace = true

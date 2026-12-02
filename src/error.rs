@@ -19,7 +19,7 @@ pub fn ok<T: Serialize>(data: T) -> ApiResult<T> {
 pub struct ApiError {
     pub status: StatusCode,
     pub message: String,
-    pub fault: Option<flare_kernel::fault::Fault>,
+    pub fault: Option<flare_admin_kernel::fault::Fault>,
 }
 impl ApiError {
     pub fn new(status: StatusCode, message: impl Into<String>) -> Self {
@@ -65,9 +65,9 @@ impl From<sqlx::Error> for ApiError {
         Self::new(StatusCode::INTERNAL_SERVER_ERROR, "服务暂不可用")
     }
 }
-impl From<iam_core::IamCoreError> for ApiError {
-    fn from(e: iam_core::IamCoreError) -> Self {
-        Self::new(iam_rbac_axum::error::iam_status(&e), e.to_string())
+impl From<flare_admin_iam::IamCoreError> for ApiError {
+    fn from(e: flare_admin_iam::IamCoreError) -> Self {
+        Self::new(flare_admin_http::error::iam_status(&e), e.to_string())
     }
 }
 pub fn required(s: &str, name: &str, max: usize) -> Result<(), ApiError> {
@@ -79,11 +79,11 @@ pub fn required(s: &str, name: &str, max: usize) -> Result<(), ApiError> {
     Ok(())
 }
 
-impl From<flare_kernel::Error> for ApiError {
-    fn from(e: flare_kernel::Error) -> Self {
-        use flare_kernel::Error::*;
+impl From<flare_admin_kernel::Error> for ApiError {
+    fn from(e: flare_admin_kernel::Error) -> Self {
+        use flare_admin_kernel::Error::*;
         if let Business(fault) = e {
-            use flare_kernel::fault::FaultKind;
+            use flare_admin_kernel::fault::FaultKind;
             let status = match fault.kind {
                 FaultKind::Authentication => StatusCode::UNAUTHORIZED,
                 FaultKind::Validation => StatusCode::BAD_REQUEST,

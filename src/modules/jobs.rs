@@ -7,8 +7,8 @@ use axum::{
     Json,
     extract::{Extension, Path, Query, State},
 };
-use flare_kernel::{Page, TenantId};
-use flare_scheduler::{
+use flare_admin_kernel::{Page, TenantId};
+use flare_admin_scheduler::{
     application::{
         commands::{CommandHandler, SaveJob},
         queries::QueryHandler,

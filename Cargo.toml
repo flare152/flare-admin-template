@@ -6,24 +6,31 @@ license = "MIT"
 default-run = "admin-api"
 
 [workspace]
-default-members = ["."]
-members = [
-    "crates/flare-asset",
-    "crates/flare-codegen",
+default-members = [
     ".",
-    "crates/flare-settings",
-    "crates/flare-identity",
-    "crates/flare-kernel",
-    "crates/flare-persistence",
-    "crates/flare-dictionary",
-    "crates/flare-scheduler",
-    "crates/flare-audit",
-    "crates/flare-files",
-
-    "crates/iam-core",
-    "crates/iam-rbac-core",
-    "crates/iam-rbac-sqlx",
-    "crates/iam-rbac-axum",
+    "crates/flare-admin-kernel",
+    "crates/flare-admin-http",
+    "crates/flare-admin-iam",
+    "crates/flare-admin-asset",
+    "crates/flare-admin-audit",
+    "crates/flare-admin-dictionary",
+    "crates/flare-admin-files",
+    "crates/flare-admin-scheduler",
+    "crates/flare-admin-settings",
+    "tools/flare-codegen",
+]
+members = [
+    ".",
+    "crates/flare-admin-kernel",
+    "crates/flare-admin-http",
+    "crates/flare-admin-iam",
+    "crates/flare-admin-asset",
+    "crates/flare-admin-audit",
+    "crates/flare-admin-dictionary",
+    "crates/flare-admin-files",
+    "crates/flare-admin-scheduler",
+    "crates/flare-admin-settings",
+    "tools/flare-codegen",
 ]
 resolver = "2"
 
@@ -37,24 +44,17 @@ sqlx = { version = "0.8", features = ["runtime-tokio", "tls-rustls", "postgres",
 thiserror = "2.0"
 tracing = "0.1"
 tracing-subscriber = "0.3"
-iam-core = { path = "crates/iam-core" }
-iam-rbac-core = { path = "crates/iam-rbac-core" }
-iam-rbac-sqlx = { path = "crates/iam-rbac-sqlx" }
-iam-rbac-axum = { path = "crates/iam-rbac-axum" }
 
 [dependencies]
-flare-asset = { path = "crates/flare-asset" }
-flare-audit = { path = "crates/flare-audit" }
-flare-dictionary = { path = "crates/flare-dictionary" }
-flare-files = { path = "crates/flare-files" }
-flare-identity = { path = "crates/flare-identity" }
-flare-kernel = { path = "crates/flare-kernel" }
-flare-scheduler = { path = "crates/flare-scheduler" }
-flare-settings = { path = "crates/flare-settings" }
-iam-core.workspace = true
-iam-rbac-axum.workspace = true
-iam-rbac-core.workspace = true
-iam-rbac-sqlx.workspace = true
+flare-admin-asset = { path = "crates/flare-admin-asset" }
+flare-admin-audit = { path = "crates/flare-admin-audit" }
+flare-admin-dictionary = { path = "crates/flare-admin-dictionary" }
+flare-admin-files = { path = "crates/flare-admin-files" }
+flare-admin-http = { path = "crates/flare-admin-http" }
+flare-admin-iam = { path = "crates/flare-admin-iam" }
+flare-admin-kernel = { path = "crates/flare-admin-kernel", features = ["sqlx"] }
+flare-admin-scheduler = { path = "crates/flare-admin-scheduler" }
+flare-admin-settings = { path = "crates/flare-admin-settings" }
 anyhow.workspace = true
 async-trait.workspace = true
 axum = { workspace = true, features = ["multipart"] }

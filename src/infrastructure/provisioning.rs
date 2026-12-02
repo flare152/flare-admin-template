@@ -16,7 +16,7 @@ pub async fn bootstrap(pool: &sqlx::PgPool) -> anyhow::Result<()> {
             password.len() >= 12,
             "BOOTSTRAP_PASSWORD must contain 12+ characters"
         );
-        let hash = iam_core::crypto::hash_password(&password)?;
+        let hash = flare_admin_kernel::hash_password(&password)?;
         sqlx::query("INSERT INTO flare_iam_employees(id,tenant_id,username,password_hash,display_name) VALUES ('1000000000000000003',NULL,'superAdmin',$1,'平台管理员'),('1000000000000000002','1000000000000000001','admin',$1,'租户管理员')").bind(hash).execute(&mut *tx).await?;
         sqlx::query("INSERT INTO flare_iam_tenant_superusers(tenant_id,user_sub) VALUES ('1000000000000000001','1000000000000000002')").execute(&mut *tx).await?;
     }

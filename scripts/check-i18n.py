@@ -61,8 +61,8 @@ frontend = check_catalog(PROJECT / 'frontend/admin/src/i18n', True)
 backend = check_catalog(PROJECT / 'resources/i18n')
 # Keep checks in the owning scope; never require frontend/backend catalogs to match.
 paths = list((PROJECT / 'frontend/admin/src').rglob('*.vue')) + list((PROJECT / 'frontend/admin/src').rglob('*.ts'))
-paths += list((PROJECT / 'crates/flare-codegen/templates').glob('*.tpl'))
-paths += [PROJECT / 'crates/flare-codegen/src/templates.rs']
+paths += list((PROJECT / 'tools/flare-codegen/templates').glob('*.tpl'))
+paths += [PROJECT / 'tools/flare-codegen/src/templates.rs']
 for path in paths:
     source = html.unescape(path.read_text())
     for match in re.finditer(r'''\bt\(\s*(['"])((?:\\.|(?!\1).)*?)\1''', source, re.S):
@@ -70,7 +70,7 @@ for path in paths:
         if '@@' in key and path.suffix == '.tpl':
             continue
         assert KEY.fullmatch(key) and key in frontend, f'Unregistered frontend key {key} in {path}'
-for directory in ('src', 'crates'):
+for directory in ('src', 'crates', 'tools'):
     for path in (PROJECT / directory).rglob('*'):
         if path.suffix not in ('.rs', '.tpl'):
             continue

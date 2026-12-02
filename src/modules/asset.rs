@@ -8,7 +8,7 @@ use axum::{
     extract::{Extension, Path, Query, State},
     routing::get,
 };
-use flare_asset::{
+use flare_admin_asset::{
     application::{
         commands::CommandHandler,
         queries::{QueryHandler, Record, RecordPage},
@@ -16,7 +16,7 @@ use flare_asset::{
     domain::Input,
     infrastructure::Postgres,
 };
-use flare_kernel::{Page, TenantId};
+use flare_admin_kernel::{Page, TenantId};
 fn repo(s: &AppState) -> Postgres {
     Postgres {
         pool: s.pool.clone(),

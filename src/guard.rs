@@ -5,13 +5,13 @@ use axum::{
     middleware::Next,
     response::{IntoResponse, Response},
 };
-use iam_rbac_axum::route_policy::{MatchedRoutePermission, match_required_permission};
+use flare_admin_http::route_policy::{MatchedRoutePermission, match_required_permission};
 
-pub use flare_identity::domain::Actor;
+pub use flare_admin_iam::domain::identity::Actor;
 pub async fn authenticate(s: &AppState, h: &HeaderMap) -> Result<Actor, ApiError> {
     let actor = crate::auth::queries(s).authenticate(&bearer(h)?).await?;
     let host = crate::auth::host(h)?;
-    if s.deployment.mode == flare_settings::domain::AppMode::Single
+    if s.deployment.mode == flare_admin_settings::domain::AppMode::Single
         || !s.deployment.entry_hosts.contains(&host)
     {
         let realm = crate::auth::settings(s).realm(&host, &s.deployment).await?;
@@ -38,7 +38,8 @@ pub async fn access(State(s): State<AppState>, mut req: Request, next: Next) -> 
         match &actor {
             Err(e) => denial = Some(e.clone()),
             Ok(a) => {
-                match iam_rbac_sqlx::load_http_route_policies(&s.pool).await {
+                match flare_admin_iam::infrastructure::rbac::load_http_route_policies(&s.pool).await
+                {
                     Err(_) => {
                         denial = Some(ApiError::new(
                             StatusCode::SERVICE_UNAVAILABLE,
@@ -48,7 +49,7 @@ pub async fn access(State(s): State<AppState>, mut req: Request, next: Next) -> 
                     Ok(policies) => {
                         let matched = policies.iter().any(|p| {
                             (p.method == "*" || p.method.eq_ignore_ascii_case(method.as_str()))
-                                && iam_rbac_axum::http_route_path_matches(&path, &p.path_pattern)
+                                && flare_admin_http::http_route_path_matches(&path, &p.path_pattern)
                         });
                         if !matched {
                             denial = Some(ApiError::forbidden());
@@ -78,7 +79,7 @@ pub async fn access(State(s): State<AppState>, mut req: Request, next: Next) -> 
                         }
                     }
                 }
-                if s.deployment.mode == flare_settings::domain::AppMode::Single
+                if s.deployment.mode == flare_admin_settings::domain::AppMode::Single
                     && path.starts_with("/api/v1/admin/rbac/tenants")
                 {
                     denial = Some(ApiError::forbidden());
@@ -98,12 +99,12 @@ pub async fn access(State(s): State<AppState>, mut req: Request, next: Next) -> 
             .map(|v| v.0.ip().to_string())
             .unwrap_or_default();
         // Reserve a durable pending record before dispatch. Never store passwords or request bodies.
-        let saved = flare_audit::application::commands::CommandHandler(
-            flare_audit::infrastructure::Postgres {
+        let saved = flare_admin_audit::application::commands::CommandHandler(
+            flare_admin_audit::infrastructure::Postgres {
                 pool: s.pool.clone(),
             },
         )
-        .reserve(flare_audit::domain::Operation {
+        .reserve(flare_admin_audit::domain::Operation {
             request_id: request_id.clone(),
             tenant_id: a.and_then(|v| v.tenant_id.clone()),
             actor_id: a.map(|v| v.id.clone()),
@@ -127,12 +128,12 @@ pub async fn access(State(s): State<AppState>, mut req: Request, next: Next) -> 
             .extensions()
             .get::<Actor>()
             .or_else(|| actor.as_ref().ok());
-        if let Err(e) = flare_audit::application::commands::CommandHandler(
-            flare_audit::infrastructure::Postgres {
+        if let Err(e) = flare_admin_audit::application::commands::CommandHandler(
+            flare_admin_audit::infrastructure::Postgres {
                 pool: s.pool.clone(),
             },
         )
-        .complete(flare_audit::domain::Completion {
+        .complete(flare_admin_audit::domain::Completion {
             request_id: request_id.clone(),
             status: response.status().as_u16() as i32,
             duration_ms: start.elapsed().as_millis() as i64,

@@ -1,6 +1,8 @@
 use axum::http::Method;
-use iam_rbac_axum::{MatchedRoutePermission, http_route_path_matches, match_required_permission};
-use iam_rbac_core::dto::HttpRoutePolicy;
+use flare_admin_http::{
+    MatchedRoutePermission, http_route_path_matches, match_required_permission,
+};
+use flare_admin_iam::domain::dto::HttpRoutePolicy;
 fn policy(path: &str, code: &str, bypass: bool, priority: i32) -> HttpRoutePolicy {
     HttpRoutePolicy {
         method: "GET".into(),
@@ -33,7 +35,8 @@ fn path_placeholders_do_not_match_multiple_segments() {
 }
 #[test]
 fn tokens_are_unique_and_require_tenant() {
-    let jwt = iam_core::Hs256AccessJwt::new("test-secret-at-least-thirty-two-bytes-long", 3600);
+    let jwt =
+        flare_admin_kernel::Hs256AccessJwt::new("test-secret-at-least-thirty-two-bytes-long", 3600);
     assert!(jwt.issue("1", "admin", None).is_err());
     assert_ne!(
         jwt.issue("1", "admin", Some("2")).unwrap(),

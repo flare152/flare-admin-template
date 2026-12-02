@@ -1,0 +1,14 @@
+[package]
+name = "flare-admin-http"
+version = "0.1.0"
+edition = "2024"
+description = "HTTP mechanics shared by flare admin services: caller extraction, route policy matching, response envelope, error status mapping"
+license = "MIT"
+
+[dependencies]
+flare-admin-iam = { path = "../flare-admin-iam" }
+flare-admin-kernel = { path = "../flare-admin-kernel" }
+axum.workspace = true
+chrono = { version = "0.4", features = ["serde"] }
+serde.workspace = true
+serde_json.workspace = true

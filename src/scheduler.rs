@@ -1,6 +1,6 @@
 //! Composition root: handlers communicate through other contexts' application APIs.
-use flare_kernel::Result;
-use flare_scheduler::{
+use flare_admin_kernel::Result;
+use flare_admin_scheduler::{
     application::{Registry, TaskHandler},
     domain::Claim,
 };
@@ -18,7 +18,7 @@ impl TaskHandler for Heartbeat {
         Ok(json!({"message_key":"job.heartbeat.ok","run_id":c.run_id}))
     }
 }
-struct DictionaryStatistics(flare_dictionary::infrastructure::Postgres);
+struct DictionaryStatistics(flare_admin_dictionary::infrastructure::Postgres);
 #[async_trait::async_trait]
 impl TaskHandler for DictionaryStatistics {
     fn code(&self) -> &'static str {
@@ -28,7 +28,7 @@ impl TaskHandler for DictionaryStatistics {
         "字典统计"
     }
     async fn execute(&self, c: &Claim) -> Result<Value> {
-        let count = flare_dictionary::application::queries::QueryHandler(self.0.clone())
+        let count = flare_admin_dictionary::application::queries::QueryHandler(self.0.clone())
             .count(&c.tenant)
             .await?;
         Ok(json!({"dictionary_count":count}))
@@ -38,13 +38,13 @@ pub fn registry(pool: sqlx::PgPool) -> Result<Registry> {
     let mut r = Registry::default();
     r.register(Heartbeat)?;
     r.register(DictionaryStatistics(
-        flare_dictionary::infrastructure::Postgres { pool },
+        flare_admin_dictionary::infrastructure::Postgres { pool },
     ))?;
     Ok(r)
 }
 pub async fn run(s: crate::AppState, stop: tokio::sync::watch::Receiver<bool>) -> Result<()> {
-    flare_scheduler::application::worker::run(
-        flare_scheduler::infrastructure::Postgres { pool: s.pool },
+    flare_admin_scheduler::application::worker::run(
+        flare_admin_scheduler::infrastructure::Postgres { pool: s.pool },
         s.tasks,
         stop,
     )

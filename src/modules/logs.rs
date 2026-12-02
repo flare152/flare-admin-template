@@ -4,7 +4,7 @@ use crate::{
     guard::Actor,
 };
 use axum::extract::{Extension, Query, State};
-use flare_audit::{
+use flare_admin_audit::{
     application::queries::{Filter, QueryHandler},
     infrastructure::Postgres,
 };

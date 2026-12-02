@@ -10,18 +10,18 @@ use axum::{
     Router, middleware,
     routing::{get, post},
 };
-use iam_core::Hs256AccessJwt;
-use iam_rbac_core::{application::IamService, ports::NoOpPermissionCache};
-use iam_rbac_sqlx::SqlxIamRepository;
+use flare_admin_iam::infrastructure::rbac::SqlxIamRepository;
+use flare_admin_iam::{application::IamService, domain::cache::NoOpPermissionCache};
+use flare_admin_kernel::Hs256AccessJwt;
 use sqlx::PgPool;
 use std::sync::Arc;
 
 #[derive(Clone)]
 pub struct AppState {
     pub pool: PgPool,
-    pub deployment: flare_settings::domain::Deployment,
-    pub captcha: flare_identity::infrastructure::captcha::Captcha,
-    pub tasks: flare_scheduler::application::Registry,
+    pub deployment: flare_admin_settings::domain::Deployment,
+    pub captcha: flare_admin_iam::infrastructure::captcha::Captcha,
+    pub tasks: flare_admin_scheduler::application::Registry,
     pub jwt: Arc<Hs256AccessJwt>,
 }
 impl AppState {
@@ -33,9 +33,9 @@ impl AppState {
     }
 }
 pub fn router(state: AppState) -> Router {
-    let options = iam_rbac_axum::RbacApiOptions::new(
+    let options = crate::modules::iam::RbacApiOptions::new(
         Arc::new(|s: &AppState| s.iam()),
-        iam_rbac_axum::hs256_caller_extractor(state.jwt.clone()),
+        flare_admin_http::hs256_caller_extractor(state.jwt.clone()),
     );
     let admin = Router::new()
         .route("/api/v1/admin/rbac/auth/login", post(auth::login))
@@ -45,7 +45,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/admin/auth/logout", post(auth::logout))
         .route("/api/v1/admin/me", get(auth::me).put(auth::update_me))
         .merge(modules::router());
-    iam_rbac_axum::http::register_rbac_routes(admin, options)
+    crate::modules::iam::register_rbac_routes(admin, options)
         .route_layer(middleware::from_fn_with_state(state.clone(), guard::access))
         .route(
             "/health",

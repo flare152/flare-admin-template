@@ -1,6 +1,7 @@
 pub mod asset;
 pub mod dictionary;
 pub mod files;
+pub mod iam;
 pub mod jobs;
 pub mod logs;
 pub mod settings;

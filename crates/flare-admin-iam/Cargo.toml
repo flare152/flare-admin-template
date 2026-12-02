@@ -1,0 +1,20 @@
+[package]
+name = "flare-admin-iam"
+version = "0.1.0"
+edition = "2024"
+description = "Identity and access management context: tenants, employees, roles, permissions, sessions"
+license = "MIT"
+
+[dependencies]
+flare-admin-kernel = { path = "../flare-admin-kernel", features = ["sqlx"] }
+async-trait.workspace = true
+base64 = "0.22"
+chrono = { version = "0.4", features = ["serde"] }
+hmac = "0.12"
+png = "0.17"
+rand = "0.8"
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.10"
+sqlx.workspace = true
+thiserror.workspace = true

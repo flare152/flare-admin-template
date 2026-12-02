@@ -16,13 +16,16 @@ async fn main() -> anyhow::Result<()> {
     bootstrap(&pool).await?;
     let state = AppState {
         deployment: config.deployment,
-        captcha: flare_identity::infrastructure::captcha::Captcha {
+        captcha: flare_admin_iam::infrastructure::captcha::Captcha {
             pool: pool.clone(),
             secret: config.jwt_secret.clone(),
         },
         tasks: scheduler::registry(pool.clone())?,
         pool,
-        jwt: Arc::new(iam_core::Hs256AccessJwt::new(config.jwt_secret, 3600)),
+        jwt: Arc::new(flare_admin_kernel::Hs256AccessJwt::new(
+            config.jwt_secret,
+            3600,
+        )),
     };
     let (stop_tx, stop_rx) = tokio::sync::watch::channel(false);
     let worker = tokio::spawn(scheduler::run(state.clone(), stop_rx));

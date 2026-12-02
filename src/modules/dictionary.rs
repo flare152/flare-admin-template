@@ -8,7 +8,7 @@ use axum::{
     extract::{Extension, Path, Query, State},
     http::HeaderMap,
 };
-use flare_dictionary::{
+use flare_admin_dictionary::{
     application::{
         DictionaryFilter,
         commands::{CommandHandler, SaveDictionary},
@@ -17,7 +17,7 @@ use flare_dictionary::{
     domain::{CategoryInput, Input},
     infrastructure::Postgres,
 };
-use flare_kernel::TenantId;
+use flare_admin_kernel::TenantId;
 fn repo(s: &AppState) -> Postgres {
     Postgres {
         pool: s.pool.clone(),
@@ -137,7 +137,7 @@ pub async fn options(
         .await?;
     for option in &mut options {
         option.label =
-            flare_kernel::localization::translated(&option.label_i18n, locale, &option.label)
+            flare_admin_kernel::localization::translated(&option.label_i18n, locale, &option.label)
                 .to_owned();
     }
     ok(serde_json::json!(options))

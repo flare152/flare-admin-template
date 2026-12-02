@@ -446,18 +446,15 @@ dependencies = [
  "async-trait",
  "axum",
  "dotenvy",
- "flare-asset",
- "flare-audit",
- "flare-dictionary",
- "flare-files",
- "flare-identity",
- "flare-kernel",
- "flare-scheduler",
- "flare-settings",
- "iam-core",
- "iam-rbac-axum",
- "iam-rbac-core",
- "iam-rbac-sqlx",
+ "flare-admin-asset",
+ "flare-admin-audit",
+ "flare-admin-dictionary",
+ "flare-admin-files",
+ "flare-admin-http",
+ "flare-admin-iam",
+ "flare-admin-kernel",
+ "flare-admin-scheduler",
+ "flare-admin-settings",
  "serde",
  "serde_json",
  "sqlx",
@@ -468,23 +465,118 @@ dependencies = [
 ]
 
 [[package]]
-name = "flare-asset"
+name = "flare-admin-asset"
 version = "0.1.0"
 dependencies = [
  "async-trait",
- "flare-kernel",
- "flare-persistence",
+ "flare-admin-kernel",
  "serde",
  "sqlx",
 ]
 
 [[package]]
-name = "flare-audit"
+name = "flare-admin-audit"
 version = "0.1.0"
 dependencies = [
  "async-trait",
- "flare-kernel",
- "flare-persistence",
+ "flare-admin-kernel",
+ "serde",
+ "serde_json",
+ "sqlx",
+]
+
+[[package]]
+name = "flare-admin-dictionary"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "flare-admin-kernel",
+ "serde",
+ "serde_json",
+ "sqlx",
+]
+
+[[package]]
+name = "flare-admin-files"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "flare-admin-kernel",
+ "serde",
+ "serde_json",
+ "sha2",
+ "sqlx",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "flare-admin-http"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "chrono",
+ "flare-admin-iam",
+ "flare-admin-kernel",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "flare-admin-iam"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "base64",
+ "chrono",
+ "flare-admin-kernel",
+ "hmac",
+ "png",
+ "rand",
+ "serde",
+ "serde_json",
+ "sha2",
+ "sqlx",
+ "thiserror",
+]
+
+[[package]]
+name = "flare-admin-kernel"
+version = "0.1.0"
+dependencies = [
+ "argon2",
+ "chrono",
+ "jsonwebtoken",
+ "serde",
+ "sqlx",
+ "thiserror",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "flare-admin-scheduler"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "cron",
+ "flare-admin-kernel",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "flare-admin-settings"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "flare-admin-kernel",
  "serde",
  "serde_json",
  "sqlx",
@@ -496,100 +588,6 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
-]
-
-[[package]]
-name = "flare-dictionary"
-version = "0.1.0"
-dependencies = [
- "async-trait",
- "flare-kernel",
- "flare-persistence",
- "serde",
- "serde_json",
- "sqlx",
-]
-
-[[package]]
-name = "flare-files"
-version = "0.1.0"
-dependencies = [
- "async-trait",
- "flare-kernel",
- "flare-persistence",
- "serde",
- "serde_json",
- "sha2",
- "sqlx",
- "tokio",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "flare-identity"
-version = "0.1.0"
-dependencies = [
- "async-trait",
- "base64",
- "flare-kernel",
- "flare-persistence",
- "hmac",
- "iam-core",
- "iam-rbac-core",
- "iam-rbac-sqlx",
- "png",
- "rand",
- "serde",
- "serde_json",
- "sha2",
- "sqlx",
-]
-
-[[package]]
-name = "flare-kernel"
-version = "0.1.0"
-dependencies = [
- "serde",
- "thiserror",
-]
-
-[[package]]
-name = "flare-persistence"
-version = "0.1.0"
-dependencies = [
- "flare-kernel",
- "sqlx",
- "tracing",
-]
-
-[[package]]
-name = "flare-scheduler"
-version = "0.1.0"
-dependencies = [
- "async-trait",
- "chrono",
- "cron",
- "flare-kernel",
- "flare-persistence",
- "serde",
- "serde_json",
- "sqlx",
- "tokio",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "flare-settings"
-version = "0.1.0"
-dependencies = [
- "async-trait",
- "flare-kernel",
- "flare-persistence",
- "serde",
- "serde_json",
- "sqlx",
 ]
 
 [[package]]
@@ -879,52 +877,6 @@ dependencies = [
  "pin-project-lite",
  "tokio",
  "tower-service",
-]
-
-[[package]]
-name = "iam-core"
-version = "0.1.0"
-dependencies = [
- "argon2",
- "chrono",
- "jsonwebtoken",
- "serde",
- "thiserror",
- "uuid",
-]
-
-[[package]]
-name = "iam-rbac-axum"
-version = "0.1.0"
-dependencies = [
- "axum",
- "chrono",
- "iam-core",
- "iam-rbac-core",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "iam-rbac-core"
-version = "0.1.0"
-dependencies = [
- "async-trait",
- "chrono",
- "iam-core",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "iam-rbac-sqlx"
-version = "0.1.0"
-dependencies = [
- "async-trait",
- "iam-core",
- "iam-rbac-core",
- "serde_json",
- "sqlx",
 ]
 
 [[package]]

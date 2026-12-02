@@ -9,18 +9,18 @@ use axum::{
     http::HeaderMap,
     response::{IntoResponse, Response},
 };
-use flare_identity::{
-    application::{commands::CommandHandler, queries::QueryHandler},
-    domain::{Login, LoginPolicy, Profile},
-    infrastructure::{Jwt, Postgres},
+use flare_admin_iam::{
+    application::{commands::identity::CommandHandler, queries::identity::QueryHandler},
+    domain::identity::{Login, LoginPolicy, Profile},
+    infrastructure::identity::{Jwt, Postgres},
 };
 use serde_json::json;
 pub fn bearer(h: &HeaderMap) -> Result<String, ApiError> {
-    iam_rbac_axum::bearer_token_from_headers(h).map_err(|_| ApiError::unauthorized())
+    flare_admin_http::bearer_token_from_headers(h).map_err(|_| ApiError::unauthorized())
 }
 fn commands(
     s: &AppState,
-) -> CommandHandler<Postgres, Postgres, Jwt, flare_identity::infrastructure::captcha::Captcha> {
+) -> CommandHandler<Postgres, Postgres, Jwt, flare_admin_iam::infrastructure::captcha::Captcha> {
     CommandHandler {
         repository: Postgres {
             pool: s.pool.clone(),
@@ -82,10 +82,14 @@ pub async fn update_me(
 
 pub fn settings(
     s: &AppState,
-) -> flare_settings::application::queries::QueryHandler<flare_settings::infrastructure::Postgres> {
-    flare_settings::application::queries::QueryHandler(flare_settings::infrastructure::Postgres {
-        pool: s.pool.clone(),
-    })
+) -> flare_admin_settings::application::queries::QueryHandler<
+    flare_admin_settings::infrastructure::Postgres,
+> {
+    flare_admin_settings::application::queries::QueryHandler(
+        flare_admin_settings::infrastructure::Postgres {
+            pool: s.pool.clone(),
+        },
+    )
 }
 pub fn host(h: &HeaderMap) -> Result<String, ApiError> {
     let raw = h
@@ -94,18 +98,20 @@ pub fn host(h: &HeaderMap) -> Result<String, ApiError> {
         .ok_or_else(|| ApiError::bad("缺少访问域名"))?;
     let authority: axum::http::uri::Authority =
         raw.parse().map_err(|_| ApiError::bad("访问域名无效"))?;
-    Ok(flare_settings::domain::normalize_host(authority.host())?)
+    Ok(flare_admin_settings::domain::normalize_host(
+        authority.host(),
+    )?)
 }
 async fn login_policy(
     s: &AppState,
     h: &HeaderMap,
-) -> Result<(LoginPolicy, flare_settings::domain::Effective), ApiError> {
+) -> Result<(LoginPolicy, flare_admin_settings::domain::Effective), ApiError> {
     let host = host(h)?;
-    let allow_platform = s.deployment.mode == flare_settings::domain::AppMode::Multi
+    let allow_platform = s.deployment.mode == flare_admin_settings::domain::AppMode::Multi
         && s.deployment.entry_hosts.contains(&host);
     let realm = match settings(s).realm(&host, &s.deployment).await {
         Ok(realm) => realm,
-        Err(flare_kernel::Error::Forbidden) if allow_platform => {
+        Err(flare_admin_kernel::Error::Forbidden) if allow_platform => {
             // A disabled default workspace must not lock platform operators out of recovery.
             let effective = settings(s).get(None).await?.effective;
             return Ok((

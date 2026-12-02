@@ -9,14 +9,14 @@ use axum::{
     http::header,
     response::{IntoResponse, Response},
 };
-use flare_files::{
+use flare_admin_files::{
     application::{
         commands::{CommandHandler, UploadFile},
         queries::QueryHandler,
     },
     infrastructure::Postgres,
 };
-use flare_kernel::{Page, TenantId};
+use flare_admin_kernel::{Page, TenantId};
 fn repo(s: &AppState) -> Postgres {
     Postgres {
         pool: s.pool.clone(),

@@ -24,7 +24,7 @@ p=target/"src/main.rs";p.write_text(p.read_text().replace("use flare_admin::","u
 import json
 p=target/"frontend/admin/src/config.ts"
 p.write_text("export const appConfig = "+json.dumps({"name":args.title,"subtitle":name.upper(),"storagePrefix":name.replace("-","_"),"homeRoute":"overview"},ensure_ascii=False,indent=2)+";\n")
-p=target/"crates/flare-settings/src/domain.rs"
+p=target/"crates/flare-admin-settings/src/domain.rs"
 settings_source=p.read_text().replace('site_name: "Flare 管理后台".into()', 'site_name: '+json.dumps(args.title,ensure_ascii=False)+'.into()')
 if args.title_en is not None:
     settings_source=settings_source.replace('"Flare Admin".into()', json.dumps(args.title_en,ensure_ascii=False)+".into()")

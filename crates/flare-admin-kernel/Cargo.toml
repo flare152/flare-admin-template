@@ -1,0 +1,21 @@
+[package]
+name = "flare-admin-kernel"
+version = "0.1.0"
+edition = "2024"
+description = "Shared errors, IDs, time, cryptography and JWT for flare admin contexts"
+license = "MIT"
+
+[features]
+default = []
+# SQLx error mapping for infrastructure adapters; pure contexts leave it off.
+sqlx = ["dep:sqlx", "dep:tracing"]
+
+[dependencies]
+argon2 = "0.5"
+chrono = { version = "0.4", features = ["serde"] }
+jsonwebtoken = "9.2"
+serde.workspace = true
+sqlx = { workspace = true, optional = true }
+thiserror.workspace = true
+tracing = { workspace = true, optional = true }
+uuid = { version = "1", features = ["v4"] }
