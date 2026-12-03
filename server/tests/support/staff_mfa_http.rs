@@ -11,7 +11,7 @@ impl Drop for Server {
         self.0.abort();
     }
 }
-fn cookies(response: &reqwest::Response) -> Check<String> {
+pub(super) fn cookies(response: &reqwest::Response) -> Check<String> {
     response
         .headers()
         .get_all("set-cookie")

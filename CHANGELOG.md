@@ -9,6 +9,7 @@
 - 一张路由表：模板表 = IAM 行 + 模板自己的行，guard 直接挂在各自的行上；`permissions_catalog.py`、`management_contract.py` 与路由快照同时读 crate 与 server 两处表行，生成的 `contracts/admin/*` 与管理契约除源码指纹（`source_files`、`x-source-files`、`.sources.json`）外不变。
 - 从 IM 控制台移植的通用能力：宿主凭证源（取代控制台写死的网关员工上下文分支，`credential_id` 为 `session:<会话族>` 时可做交互会话再认证）、宿主证明的请求关联 ID（`AdminHost::request_correlation`，与凭证携带的 ID 不一致即拒绝）、审计原因保留原始编码供转发（`AuditReason::require_encoded`）、幂等重放的宿主范围复核（`AdminHost::replay_scope`）、`guard::scope::audited` 给响应标注目标租户。
 - 行为变化：凭证类响应的 `no-store` 由路由标记 `Flag::NoStore` 声明，不再按控制台的应用凭证路径硬编码；本地化的字段标签与插件安装冲突改写移到模板 server，经 `Localizer::with_field_labels` / `with_rewrite` 注册；`StaffKeys` 的错误文本不再提环境变量名。
+- 新增 PostgreSQL HTTP 测试（`make test-pg` 的 `staff_cookie_session_http`）：经 crate 的 `router` 与模板真实路由表、状态走完登录、带 cookie 读 `/me/permissions`、无 `x-csrf-token` 的写被拒而带上通过、租户创建与 `Idempotent` 中间件的幂等重放、登出后 cookie 被拒。
 - 删除无调用方的 RBAC 调用方提取器与旧响应类型（`guard/rbac/`）以及未用到的路由查找 `find`。
 
 ## v0.2.1（2026-12-03）

@@ -22,6 +22,8 @@ mod jit_cases;
 mod mail_cases;
 #[path = "support/staff_mfa_reset_pg.rs"]
 mod reset_cases;
+#[path = "support/staff_session_http.rs"]
+mod session_cases;
 
 type Check<T> = Result<T, &'static str>;
 fn checked<T, E>(r: Result<T, E>, id: &'static str) -> Check<T> {
@@ -151,6 +153,9 @@ async fn business(pool: &PgPool, mode: u8) -> Check<()> {
     checked(sqlx::query("UPDATE platform_iam.flare_iam_employees SET attrs=attrs-'must_change_password' WHERE id=$1").bind(&id).execute(pool).await,"MFA established fixture")?;
     if mode == 5 {
         return reset_cases::run(pool, &keys, &id).await;
+    }
+    if mode == 6 {
+        return session_cases::run(pool).await;
     }
     if mode == 3 {
         return break_glass_cases::run(pool, &keys, &id).await;
@@ -652,6 +657,11 @@ async fn staff_break_glass_business() {
 #[ignore = "explicit local PostgreSQL URL; nonce-owned staff MFA recovery only"]
 async fn staff_mfa_admin_reset_business() {
     owned_case(5).await;
+}
+#[tokio::test]
+#[ignore = "explicit local PostgreSQL URL; nonce-owned cookie session through the crate router"]
+async fn staff_cookie_session_http() {
+    owned_case(6).await;
 }
 async fn owned_case(mode: u8) {
     let result = async {
