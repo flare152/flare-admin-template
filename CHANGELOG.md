@@ -1,5 +1,16 @@
 # 变更记录
 
+## v0.2.4（未发布）
+
+补上 IM 控制台改用 `flare-admin-iam` 替换自有 IAM 时缺的四处。接入方式见 README「宿主如何接入」。
+
+- `CommandAssurance` 加访问器 `credential_id()` 与 `now_ms()`，宿主的再认证声明要用；`staff_mfa_business_pg` 断言两者。
+- 角色变更出口归 IAM：`ProjectionOutbox` 移到 `domain::ports`，`IamHost` 加字段 `outbox: Arc<dyn ProjectionOutbox>`，新增 `IamHost::new(catalog, resources, grants)` 装默认的 `role_change_events` 出口；`RoleChangeOutbox` 不再公开。所有写路径改经 `host.outbox`：`BoundStaffSessions::new`、`StaffManagementCommandHandler::new` 与 `tenancy::api::Postgres::new` 去掉单独的 `outbox` 参数，`StaffMail::new` 的 `outbox` 参数换成 `IamHost`；`RoleBundleTransaction::{prepare, prepare_persisted}(host, keys, force)`、`role_bundle::{compile(tx, host, keys), publish(pool, host, keys, force)}` 与 `initialization::initialize(pool, host, username, password, keys)` 收 `IamHost` 取代目录与出口参数；模板 server 的 `scheduler::registry` 与 `RoleBundlePublisher` 带上 `IamHost`。`role_bundle_borrowed_pg` 证明宿主出口收到变更且 `role_change_events` 不变。
+- 角色包含宿主授权：编译时对每个租户角色合并 `IamHost.grants.codes(tx, tenant, &[role])`（经 `check_extra_grants`，不合法即拒绝发布），计入内容哈希；只改宿主授权也会发布新版本，不靠 `force`；合并后仍受每角色 1024 码上限；平台角色不带宿主授权。`role_bundle_borrowed_pg` 覆盖：租户角色带上、平台角色不带、只改宿主授权出新版本与新哈希而不变时不重发、非法码与合并超限时拒绝且不分配版本不写入。
+- `StaffAuthority::actor(subject, catalog)` 按目录 `builtin_roles` 的声明顺序选显示角色，宿主的内置角色按名显示而非 `custom`；`BuiltinRoles` 保留声明顺序，`permissions_catalog.py` 按显示优先级声明内置角色（不再按键排序），模板目录只调了顺序。单元测试用多一个内置角色的目录。
+
+无存量迁移。
+
 ## v0.2.3（2026-12-03）
 
 补上 IM 控制台接入审计、设置与公告时遇到的三处缺口。接入方式见 README「宿主如何接入」。
