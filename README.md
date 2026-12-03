@@ -50,6 +50,9 @@ scripts/                    setup、权限目录与契约构建、架构与 i18n
 make check   # 架构与 i18n 检查、权限目录与契约漂移、fmt、clippy、前端格式与构建
 make test    # Rust 单元与集成测试（依赖数据库的测试默认忽略）
 make contract  # 路由变更后重生成路由快照、权限目录与契约
+make test-pg   # 依赖数据库的测试（--ignored），在私有临时集群上逐个运行
 ```
+
+`make test-pg`（`scripts/test-pg.py`）用本机 PostgreSQL 16+（默认 Homebrew `postgresql@18`，可用 `PG_BIN` 指定 bin 目录）的 `initdb` 在 `/private/tmp/flare-id-lease.*` 建两个只监听 127.0.0.1、trust 认证的临时集群：19886 装平台角色，供各测试建自己的库；19887 不带平台角色，供连接池测试自己建角色。脚本为每个测试二进制准备好库、角色与环境变量，逐个运行，结束（含失败与中断）后停库并删除目录。它不连接任何已有集群，不用 5432/5433，也不起容器（podman 虚拟机时钟漂移会打断 ID 租约）；19886 或 19887 被占用时直接退出。只跑一部分：`python3 scripts/test-pg.py staff_mfa`。
 
 更多说明见 [架构](docs/architecture.md)、[接口契约](docs/api-contract.md)、[登录与配置](docs/login-and-settings.md)。
