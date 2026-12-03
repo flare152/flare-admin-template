@@ -94,13 +94,13 @@ async fn http_sessions(
     assert!(
         permissions["data"]
             .as_array()
-            .is_some_and(|codes| codes.contains(&json!("im:users")))
+            .is_some_and(|codes| codes.contains(&json!("admin:dictionaries")))
     );
     assert!(
         !permissions["data"]
             .as_array()
             .unwrap()
-            .contains(&json!("im:users:freeze"))
+            .contains(&json!("admin:dictionaries:delete"))
     );
     // Credential changes without CSRF cannot dispatch through the production guard.
     let denied = client
@@ -124,15 +124,21 @@ async fn http_sessions(
     assert_eq!(token.status(), 200);
     let token: serde_json::Value = token.json().await?;
     let pat = token["data"]["token"].as_str().expect("issued PAT");
-    let introspect = client
-        .post(format!("{url}/api/v1/admin/auth/introspect"))
-        .header("host", "console.fixture")
-        .bearer_auth(pat)
-        .send()
-        .await?;
+    // The template has no introspection route: the PAT authenticates a normal request instead.
+    let by_token = || {
+        client
+            .get(format!("{url}/api/v1/admin/me/permissions"))
+            .header("host", "console.fixture")
+            .bearer_auth(pat)
+            .send()
+    };
+    let introspect = by_token().await?;
     assert_eq!(introspect.status(), 200);
     let introspect: serde_json::Value = introspect.json().await?;
-    assert_eq!(introspect["data"]["roles"], json!(["2301"]));
+    assert_eq!(
+        introspect["data"], permissions["data"],
+        "PAT carries the role grants"
+    );
     let rotate = || {
         client
             .post(format!("{url}/api/v1/admin/auth/session/refresh"))
@@ -178,12 +184,7 @@ async fn http_sessions(
         .await?;
     assert_eq!(replay.status(), 401);
     sqlx::query("UPDATE platform_iam.role_bindings SET expires_at=public.ms_now()-1 WHERE subject_id='2201'").execute(pool).await?;
-    let expired = client
-        .post(format!("{url}/api/v1/admin/auth/introspect"))
-        .header("host", "console.fixture")
-        .bearer_auth(pat)
-        .send()
-        .await?;
+    let expired = by_token().await?;
     assert_eq!(expired.status(), 401);
     println!(
         "Normal Platform HTTP login, role IDs, cookie/CSRF, PAT, refresh race, logout and role expiry PASS (no Edge/TLS)"
@@ -194,16 +195,12 @@ async fn http_sessions(
 async fn business(pool: &PgPool) -> anyhow::Result<()> {
     initial_schema_fixture::create(pool).await?;
     let _id_lease = flare_admin_iam::api::initialize(pool.clone()).await?;
-    sqlx::raw_sql("INSERT INTO platform_catalog.tenants(id,code,name,im_app_id,is_active) VALUES
-        ('2101','business-a','Business A','2101',true),('2102','business-b','Business B','2102',true);
-        INSERT INTO platform_catalog.flare_applications(app_id,tenant_id,tenant_ref,name) VALUES
-        ('2101','2101','2101','Business A'),('2102','2102','2102','Business B');
-        INSERT INTO platform_catalog.application_runtime(app_id,status,quota,settings,version,revision)
-        VALUES('2101','active','{}','{}',10,0),('2102','active','{}','{}',11,0);
-        INSERT INTO platform_iam.flare_iam_permissions(id,code,name,resource_type) VALUES('2401','im:users','Users','api') ON CONFLICT(code) DO NOTHING;
+    // The catalog synchronizer already stored every code of the route table.
+    sqlx::raw_sql("INSERT INTO platform_catalog.tenants(id,code,name,is_active) VALUES
+        ('2101','business-a','Business A',true),('2102','business-b','Business B',true);
         INSERT INTO platform_iam.flare_iam_roles(id,tenant_id,scope_type,code,name,builtin_key) VALUES('2301','2101','tenant','viewer','Viewer','viewer');
-        INSERT INTO platform_iam.tenant_permissions(tenant_id,permission_id) SELECT '2101',id FROM platform_iam.flare_iam_permissions WHERE code='im:users';
-        INSERT INTO platform_iam.flare_iam_role_permissions(role_id,permission_id) SELECT '2301',id FROM platform_iam.flare_iam_permissions WHERE code='im:users';").execute(pool).await?;
+        INSERT INTO platform_iam.tenant_permissions(tenant_id,permission_id) SELECT '2101',id FROM platform_iam.flare_iam_permissions WHERE code='admin:dictionaries';
+        INSERT INTO platform_iam.flare_iam_role_permissions(role_id,permission_id) SELECT '2301',id FROM platform_iam.flare_iam_permissions WHERE code='admin:dictionaries';").execute(pool).await?;
     let password = "owned-business-password";
     let hash = flare_admin_iam::api::hash_password(password).await?;
     sqlx::query("INSERT INTO platform_iam.flare_iam_employees(id,tenant_id,username,display_name,password_hash,is_active,attrs)
@@ -512,7 +509,7 @@ async fn staff_crud(
         request(
             reqwest::Method::PUT,
             format!("roles/{role_id}/permissions?tenant_id=2101"),
-            json!({"permission_codes":["im:users"]})
+            json!({"permission_codes":["admin:dictionaries"]})
         )
         .send()
         .await?
@@ -539,7 +536,7 @@ async fn staff_crud(
     .await?
     .json()
     .await?;
-    assert_eq!(permissions["data"], json!(["im:users"]));
+    assert_eq!(permissions["data"], json!(["admin:dictionaries"]));
     let expires = flare_admin_kernel::api::time_ms::unix_millis_now() + 60000;
     let binding = || json!({"role_id":role_id,"expires_at":expires});
     let grant = request(
@@ -669,7 +666,7 @@ async fn staff_crud(
         request(
             reqwest::Method::PUT,
             format!("roles/{role_id}/permissions?tenant_id=2101"),
-            json!({"permission_codes":["im:users"]})
+            json!({"permission_codes":["admin:dictionaries"]})
         )
         .send()
         .await?
@@ -723,7 +720,7 @@ async fn staff_crud(
         grants["data"]
             .as_array()
             .unwrap()
-            .contains(&json!("im:users"))
+            .contains(&json!("admin:dictionaries"))
     );
     // Revocation is persisted in the SAME normal CRUD transaction as new grants.
     assert_eq!(
@@ -755,7 +752,7 @@ async fn staff_crud(
         request(
             reqwest::Method::PUT,
             format!("roles/{role_id}/permissions?tenant_id=2101"),
-            json!({"permission_codes":["im:users"]})
+            json!({"permission_codes":["admin:dictionaries"]})
         )
         .send()
         .await?

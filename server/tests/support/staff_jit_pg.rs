@@ -231,7 +231,7 @@ pub async fn run(
                 &reviewer,
                 &BindingScope::Platform,
                 role,
-                vec!["im:users:freeze".into()],
+                vec!["admin:jobs:run".into()],
             )
             .await,
         "JTP normal role edit",
@@ -358,7 +358,7 @@ pub async fn run(
     )?;
     require(
         issued.identity.roles.iter().any(|r| r == role)
-            && issued.permissions.contains("im:users:freeze"),
+            && issued.permissions.contains("admin:jobs:run"),
         "JTP011 new login carries actual temporary role id",
     )?;
     let pending_role = checked(
@@ -393,7 +393,7 @@ pub async fn run(
     )?;
     require(
         !current.role_ids.iter().any(|r| r == role)
-            && !current.permissions.contains("im:users:freeze"),
+            && !current.permissions.contains("admin:jobs:run"),
         "JTP012 natural expiry removes authority without sweep",
     )?;
     let history = checked(

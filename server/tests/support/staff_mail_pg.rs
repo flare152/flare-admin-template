@@ -343,7 +343,7 @@ pub async fn run(
         token_count(pool).await? == before,
         "MLP009 persistent account quota keeps generic outcome",
     )?;
-    let before:String=checked(sqlx::query_scalar("SELECT jsonb_build_object('password',(SELECT password_hash FROM platform_iam.flare_iam_employees WHERE id=$1),'tokens',(SELECT jsonb_agg(t ORDER BY id) FROM platform_iam.staff_mail_tokens t),'sessions',(SELECT jsonb_agg(s ORDER BY sid) FROM platform_iam.flare_auth_refresh_sessions s),'outbox',(SELECT jsonb_agg(o ORDER BY id) FROM platform_catalog.flare_control_outbox o))::text").bind(target).fetch_one(pool).await,"mail pre rollback snapshot")?;
+    let before:String=checked(sqlx::query_scalar("SELECT jsonb_build_object('password',(SELECT password_hash FROM platform_iam.flare_iam_employees WHERE id=$1),'tokens',(SELECT jsonb_agg(t ORDER BY id) FROM platform_iam.staff_mail_tokens t),'sessions',(SELECT jsonb_agg(s ORDER BY sid) FROM platform_iam.flare_auth_refresh_sessions s),'outbox',(SELECT jsonb_agg(o ORDER BY version) FROM platform_iam.role_change_events o))::text").bind(target).fetch_one(pool).await,"mail pre rollback snapshot")?;
     exec(pool,"CREATE FUNCTION public.reject_mail_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.payload->>'aggregate'='staff_mail' AND NEW.payload->>'action'='password_replaced' THEN RAISE EXCEPTION 'fixture'; END IF; RETURN NEW; END $$; CREATE TRIGGER reject_mail_audit BEFORE INSERT ON platform_audit.management_events FOR EACH ROW EXECUTE FUNCTION public.reject_mail_audit();").await?;
     require(
         mail.complete(&policy(), HOST, &current, "owned-next-password")
@@ -351,7 +351,7 @@ pub async fn run(
             .is_err(),
         "MLP010 audit tail failure rolls back password consumption",
     )?;
-    let after:String=checked(sqlx::query_scalar("SELECT jsonb_build_object('password',(SELECT password_hash FROM platform_iam.flare_iam_employees WHERE id=$1),'tokens',(SELECT jsonb_agg(t ORDER BY id) FROM platform_iam.staff_mail_tokens t),'sessions',(SELECT jsonb_agg(s ORDER BY sid) FROM platform_iam.flare_auth_refresh_sessions s),'outbox',(SELECT jsonb_agg(o ORDER BY id) FROM platform_catalog.flare_control_outbox o))::text").bind(target).fetch_one(pool).await,"mail post rollback snapshot")?;
+    let after:String=checked(sqlx::query_scalar("SELECT jsonb_build_object('password',(SELECT password_hash FROM platform_iam.flare_iam_employees WHERE id=$1),'tokens',(SELECT jsonb_agg(t ORDER BY id) FROM platform_iam.staff_mail_tokens t),'sessions',(SELECT jsonb_agg(s ORDER BY sid) FROM platform_iam.flare_auth_refresh_sessions s),'outbox',(SELECT jsonb_agg(o ORDER BY version) FROM platform_iam.role_change_events o))::text").bind(target).fetch_one(pool).await,"mail post rollback snapshot")?;
     require(
         before == after,
         "MLP015 actual password token family and projection rollback equality",

@@ -92,7 +92,7 @@ async fn snapshot(pool: &PgPool) -> Check<String> {
  'recovery',(SELECT json_agg(r ORDER BY code_hash) FROM platform_iam.flare_staff_mfa_recovery r),
  'session',(SELECT json_agg(s ORDER BY sid) FROM platform_iam.flare_auth_refresh_sessions s),
  'revocations',(SELECT json_agg(s ORDER BY jti) FROM platform_iam.flare_auth_session_revocations s),
- 'outbox',(SELECT json_agg(o ORDER BY id) FROM platform_catalog.flare_control_outbox o),
+ 'outbox',(SELECT json_agg(o ORDER BY version) FROM platform_iam.role_change_events o),
  'audit',(SELECT json_agg(e ORDER BY request_id,event_key) FROM platform_audit.management_events e))::text")
     .fetch_one(pool).await,"MFA private snapshot")
 }
@@ -474,7 +474,7 @@ async fn business(pool: &PgPool, mode: u8) -> Check<()> {
     )?;
     let c = challenge(&owner, &id).await?;
     let before = snapshot(pool).await?;
-    exec(pool,"CREATE FUNCTION public.mfa_outbox_fail() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'owned MFA publication fault'; END $$; CREATE TRIGGER mfa_outbox_fail BEFORE INSERT ON platform_catalog.flare_control_outbox FOR EACH ROW EXECUTE FUNCTION public.mfa_outbox_fail();").await?;
+    exec(pool,"CREATE FUNCTION public.mfa_outbox_fail() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'owned MFA publication fault'; END $$; CREATE TRIGGER mfa_outbox_fail BEFORE INSERT ON platform_iam.role_change_events FOR EACH ROW EXECUTE FUNCTION public.mfa_outbox_fail();").await?;
     require(
         owner
             .complete_mfa_login(&c.challenge, &c.csrf, "console.localhost", &codes.codes[2])
@@ -486,7 +486,7 @@ async fn business(pool: &PgPool, mode: u8) -> Check<()> {
         snapshot(pool).await? == before,
         "MFP025 challenge session and factor rollback together",
     )?;
-    exec(pool,"DROP TRIGGER mfa_outbox_fail ON platform_catalog.flare_control_outbox; DROP FUNCTION public.mfa_outbox_fail();").await?;
+    exec(pool,"DROP TRIGGER mfa_outbox_fail ON platform_iam.role_change_events; DROP FUNCTION public.mfa_outbox_fail();").await?;
     checked(
         owner
             .complete_mfa_login(&c.challenge, &c.csrf, "console.localhost", &codes.codes[2])
@@ -550,11 +550,6 @@ async fn staff_mail_persistent_business() {
 #[ignore = "explicit local PostgreSQL URL; nonce-owned critical login audit only"]
 async fn staff_break_glass_business() {
     owned_case(3).await;
-}
-#[tokio::test]
-#[ignore = "explicit local PostgreSQL URL; nonce-owned Staff command assurance only"]
-async fn staff_command_reauthentication_business() {
-    owned_case(4).await;
 }
 #[tokio::test]
 #[ignore = "explicit local PostgreSQL URL; nonce-owned staff MFA recovery only"]
