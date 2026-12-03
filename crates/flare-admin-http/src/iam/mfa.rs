@@ -67,7 +67,7 @@ pub async fn complete_login<S: AdminHost>(
     let actor = session::store(&s)
         .authority(&issued.identity.sub, issued.identity.tenant_id.as_deref())
         .await?
-        .actor(&issued.identity.sub);
+        .actor(&issued.identity.sub, &s.iam_host().catalog);
     session::issued_login_response(&s, issued, actor).await
 }
 pub async fn status<S: AdminHost>(

@@ -117,7 +117,10 @@ async fn actor(pool: &PgPool, id: &str) -> Check<Actor> {
         .await,
         "mail actor",
     )?
-    .actor(id))
+    .actor(
+        id,
+        &flare_admin::bootstrap::wire::iam::host().unwrap().catalog,
+    ))
 }
 async fn token_count(pool: &PgPool) -> Check<i64> {
     checked(

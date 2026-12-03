@@ -67,8 +67,9 @@ struct CompiledRole {
     deny: Vec<CompiledSelector>,
 }
 
+/// The rules in the order the catalog declares them, which is also their display priority.
 #[derive(Debug)]
-pub struct BuiltinRoles(BTreeMap<String, CompiledRole>);
+pub struct BuiltinRoles(Vec<CompiledRole>);
 
 fn invalid() -> IamCoreError {
     IamCoreError::Validation("invalid builtin role rules".into())
@@ -143,7 +144,7 @@ impl BuiltinRoles {
         if rules.is_empty() || rules.len() > 64 {
             return Err(invalid());
         }
-        let mut compiled = BTreeMap::new();
+        let mut compiled: Vec<CompiledRole> = Vec::with_capacity(rules.len());
         for rule in rules {
             if !valid_code(&rule.key)
                 || rule.name.is_empty()
@@ -165,19 +166,16 @@ impl BuiltinRoles {
                 .iter()
                 .map(|s| compile(s, rule.scope_type))
                 .collect::<Result<_, _>>()?;
-            let key = rule.key.clone();
-            if compiled
-                .insert(key, CompiledRole { rule, allow, deny })
-                .is_some()
-            {
+            if compiled.iter().any(|role| role.rule.key == rule.key) {
                 return Err(invalid());
             }
+            compiled.push(CompiledRole { rule, allow, deny });
         }
         Ok(Self(compiled))
     }
 
     pub fn rules(&self) -> impl Iterator<Item = &RoleRule> {
-        self.0.values().map(|role| &role.rule)
+        self.0.iter().map(|role| &role.rule)
     }
 
     /// `universe` is the complete persisted permission directory. No new code is
@@ -188,7 +186,11 @@ impl BuiltinRoles {
         universe: &BTreeMap<String, PermissionFacts>,
         tenant_pool: &BTreeSet<String>,
     ) -> Result<BTreeSet<String>, IamCoreError> {
-        let role = self.0.get(key).ok_or_else(invalid)?;
+        let role = self
+            .0
+            .iter()
+            .find(|role| role.rule.key == key)
+            .ok_or_else(invalid)?;
         Ok(universe
             .iter()
             .filter_map(|(code, facts)| {

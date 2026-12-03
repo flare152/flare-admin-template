@@ -66,7 +66,10 @@ pub async fn run(pool: &PgPool, keys: &StaffKeys, owner_id: &str) -> Check<()> {
         .await,
         "reset fixture authority",
     )?
-    .actor(owner_id);
+    .actor(
+        owner_id,
+        &flare_admin::bootstrap::wire::iam::host().unwrap().catalog,
+    );
     let scope = BindingScope::Platform;
     let target = checked(
         manager

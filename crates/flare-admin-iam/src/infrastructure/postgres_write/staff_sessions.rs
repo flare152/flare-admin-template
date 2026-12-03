@@ -20,7 +20,10 @@ const EMPLOYEE_LIVE: &str = "e.is_active AND (e.tenant_id IS NULL OR t.is_active
 
 async fn actor(store: &Postgres, id: String, row: &sqlx::postgres::PgRow) -> Result<Actor> {
     let tenant_id: Option<String> = row.get("tenant_id");
-    Ok(store.authority(&id, tenant_id.as_deref()).await?.actor(&id))
+    Ok(store
+        .authority(&id, tenant_id.as_deref())
+        .await?
+        .actor(&id, &store.host.catalog))
 }
 
 fn token(row: &sqlx::postgres::PgRow) -> PersonalToken {

@@ -198,7 +198,10 @@ async fn business(pool: &PgPool, mode: u8) -> Check<()> {
         pool: pool.clone(),
         host: flare_admin::bootstrap::wire::iam::host().unwrap(),
     };
-    let actor = checked(identity.authority(&id, None).await, "MFA actual actor")?.actor(&id);
+    let actor = checked(identity.authority(&id, None).await, "MFA actual actor")?.actor(
+        &id,
+        &flare_admin::bootstrap::wire::iam::host().unwrap().catalog,
+    );
     let before = snapshot(pool).await?;
     require(
         owner

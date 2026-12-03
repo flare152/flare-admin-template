@@ -34,19 +34,19 @@ def builtin_role_rules():
                 "restrict_to_pool": scope == "tenant", "allow": allow, "deny": list(deny)}
 
     read = [{"kind": "read"}]
-    roles = [
+    # Declared in display priority: a staff member is shown as the first one they hold.
+    return [
         role("platform_admin", "平台管理员", "platform", tree("platform", "catalog", "admin")),
-        role("platform_auditor", "平台审计员", "platform", read),
         role("security_officer", "平台安全官", "platform",
              [{"kind": "read_subtree", "value": "admin:rbac"}]
              + exact("admin:logs", "admin:rbac:employees:create", "admin:rbac:employees:update",
                      "admin:rbac:employees:delete", "admin:rbac:employees:password",
                      "admin:rbac:employees:assign_roles:manage", "catalog:tenants:read")),
+        role("platform_auditor", "平台审计员", "platform", read),
         role("tenant_owner", "租户所有者", "tenant", [{"kind": "pool"}]),
         role("tenant_admin", "租户管理员", "tenant", [{"kind": "pool"}], tree("admin:rbac:owners")),
         role("viewer", "租户只读成员", "tenant", read),
     ]
-    return sorted(roles, key=lambda r: r["key"])
 
 
 def require(condition, message):

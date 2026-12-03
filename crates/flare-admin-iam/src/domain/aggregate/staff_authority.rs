@@ -2,6 +2,7 @@
 //! the identity a session or delegation carries,
 //! and the permissions a caller may see.
 use super::super::Actor;
+use super::rbac::permission_catalog::PermissionCatalog;
 use super::staff_session::{AllResources, StaffResources, StaffSessionError, StaffSessionIdentity};
 use serde::Deserialize;
 use std::collections::BTreeSet;
@@ -24,22 +25,17 @@ pub struct StaffAuthority {
 }
 
 impl StaffAuthority {
-    /// Display/ownership classification only. Authorization always uses effective permissions.
-    pub fn actor(&self, subject: &str) -> Actor {
-        let priority = [
-            "platform_admin",
-            "security_officer",
-            "platform_auditor",
-            "tenant_owner",
-            "tenant_admin",
-            "viewer",
-        ];
+    /// Display/ownership classification only: the first built-in role the staff member holds,
+    /// in the catalog's declared order. Authorization always uses effective permissions.
+    pub fn actor(&self, subject: &str, catalog: &PermissionCatalog) -> Actor {
         Actor {
             id: subject.into(),
             name: self.username.clone(),
             tenant_id: self.tenant_id.clone(),
-            role: priority
-                .into_iter()
+            role: catalog
+                .builtin_roles()
+                .rules()
+                .map(|rule| rule.key.as_str())
                 .find(|key| self.builtin_keys.contains(*key))
                 .unwrap_or("custom")
                 .into(),
@@ -83,5 +79,53 @@ impl StaffAuthority {
             return Vec::new();
         }
         self.permissions.into_iter().collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The template catalog with a host built-in role appended after its own.
+    fn catalog() -> PermissionCatalog {
+        let mut document: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../../contracts/admin/permissions.catalog.json"
+        ))
+        .unwrap();
+        document["builtin_roles"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({"key":"im_operator","name":"IM operator",
+                "scope_type":"tenant","restrict_to_pool":true,"allow":[{"kind":"pool"}],"deny":[]}));
+        PermissionCatalog::parse(document.to_string().leak()).unwrap()
+    }
+
+    fn holding(keys: &[&str]) -> StaffAuthority {
+        StaffAuthority {
+            username: "fixture".into(),
+            tenant_id: Some("1001".into()),
+            resource_ids: Vec::new(),
+            now_ms: 0,
+            role_ids: vec!["1".into()],
+            permissions: BTreeSet::new(),
+            builtin_keys: keys.iter().map(|key| key.to_string()).collect(),
+            earliest_expiry_ms: None,
+            permission_version: 0,
+            must_change_password: false,
+        }
+    }
+
+    #[test]
+    fn the_display_role_follows_the_catalog_declaration_order() {
+        let catalog = catalog();
+        let role = |keys: &[&str]| holding(keys).actor("2", &catalog).role;
+        assert_eq!(role(&["im_operator"]), "im_operator");
+        assert_eq!(role(&["im_operator", "viewer"]), "viewer");
+        assert_eq!(role(&["tenant_admin", "tenant_owner"]), "tenant_owner");
+        assert_eq!(
+            role(&["security_officer", "platform_auditor"]),
+            "security_officer"
+        );
+        assert_eq!(role(&["unknown"]), "custom");
     }
 }

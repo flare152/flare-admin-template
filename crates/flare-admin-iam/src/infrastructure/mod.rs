@@ -154,7 +154,10 @@ impl IdentityReadModel for Postgres {
         {
             return Err(Error::Unauthorized);
         }
-        Ok(self.authority(id, tenant.as_deref()).await?.actor(id))
+        Ok(self
+            .authority(id, tenant.as_deref())
+            .await?
+            .actor(id, &self.host.catalog))
     }
     async fn profile(&self, a: &Actor) -> Result<Value> {
         // A platform employee may hold a real binding in a tenant while

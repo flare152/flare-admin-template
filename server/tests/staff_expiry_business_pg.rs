@@ -264,10 +264,10 @@ async fn business(pool: &PgPool) -> anyhow::Result<()> {
     assert_eq!(first.identity.perm_v, current_version as u64);
     let pat = identity
         .issue_personal_token(
-            &identity
-                .authority("2201", Some("2101"))
-                .await?
-                .actor("2201"),
+            &identity.authority("2201", Some("2101")).await?.actor(
+                "2201",
+                &flare_admin::bootstrap::wire::iam::host().unwrap().catalog,
+            ),
             "fixture",
             &fingerprint("owned-test-pat"),
             first.access_expires_at_ms + 60000,
@@ -348,10 +348,10 @@ async fn business(pool: &PgPool) -> anyhow::Result<()> {
     let fresh = sessions
         .login("2201", Some("2101"), password, "attempt")
         .await?;
-    let actor = identity
-        .authority("2201", Some("2101"))
-        .await?
-        .actor("2201");
+    let actor = identity.authority("2201", Some("2101")).await?.actor(
+        "2201",
+        &flare_admin::bootstrap::wire::iam::host().unwrap().catalog,
+    );
     sessions
         .update_profile(
             &actor,
@@ -663,10 +663,10 @@ async fn staff_crud(pool: &PgPool, keys: Arc<flare_admin_http::StaffKeys>) -> an
         pool: pool.clone(),
         host: flare_admin::bootstrap::wire::iam::host().unwrap(),
     };
-    let subject_actor = identity
-        .authority(&subject, Some("2101"))
-        .await?
-        .actor(&subject);
+    let subject_actor = identity.authority(&subject, Some("2101")).await?.actor(
+        &subject,
+        &flare_admin::bootstrap::wire::iam::host().unwrap().catalog,
+    );
     sessions
         .update_profile(
             &subject_actor,
@@ -972,7 +972,10 @@ async fn staff_crud(pool: &PgPool, keys: Arc<flare_admin_http::StaffKeys>) -> an
     }
     .authority("2501", None)
     .await?
-    .actor("2501");
+    .actor(
+        "2501",
+        &flare_admin::bootstrap::wire::iam::host().unwrap().catalog,
+    );
     let failing = StaffManagementCommandHandler::new(
         pool.clone(),
         keys.projection_keys.clone(),
@@ -1070,7 +1073,10 @@ async fn staff_crud(pool: &PgPool, keys: Arc<flare_admin_http::StaffKeys>) -> an
     }
     .authority("2202", None)
     .await?
-    .actor("2202");
+    .actor(
+        "2202",
+        &flare_admin::bootstrap::wire::iam::host().unwrap().catalog,
+    );
     limited.role = "platform_admin".into();
     assert!(matches!(
         store

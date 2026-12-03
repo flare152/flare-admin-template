@@ -86,7 +86,10 @@ pub async fn run(pool: &PgPool, keys: &flare_admin_http::StaffKeys, owner_id: &s
         identity.authority(owner_id, None).await,
         "JTP actual reviewer",
     )?
-    .actor(owner_id);
+    .actor(
+        owner_id,
+        &flare_admin::bootstrap::wire::iam::host().unwrap().catalog,
+    );
     let staff = checked(
         manager
             .create_employee(
@@ -133,7 +136,10 @@ pub async fn run(pool: &PgPool, keys: &flare_admin_http::StaffKeys, owner_id: &s
         identity.authority(subject, None).await,
         "JTP actual applicant",
     )?
-    .actor(subject);
+    .actor(
+        subject,
+        &flare_admin::bootstrap::wire::iam::host().unwrap().catalog,
+    );
     let custom = checked(
         manager
             .save_role(
