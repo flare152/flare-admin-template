@@ -47,7 +47,7 @@ scripts/                    setup、权限目录与契约构建、架构与 i18n
 
 ## 宿主如何接入
 
-模板自己零宿主代码就能运行：`server/src/bootstrap/wire/iam.rs` 的 `host()` 与 `AppState::tenants()` 接的都是下面的空实现。产品（例如 IM 控制台）把同一批上下文 crate 当库用，在自己的装配根换成自己的实现。端口方法都在调用方的事务里执行，拿到的是 kernel 的 `InTx`（不直接暴露 sqlx `Transaction`），只做本地数据库读写，不做远程调用。
+模板自己零宿主代码就能运行：`server/src/bootstrap/wire/iam.rs` 的 `host()` 与 `AppState::tenants()` 接的都是下面的空实现。产品（例如 IM 控制台）把同一批上下文 crate 当库用，在自己的装配根换成自己的实现。端口方法都在调用方的事务里执行，拿到的是 kernel 的 `InTx`（不直接暴露 sqlx `Transaction`），只做本地数据库读写，不做远程调用。`InTx::of(&mut tx)` 只能从一个打开的事务构造，任意层级都行：`tx.begin()` 开出的保存点同样可以，保存点回滚时端口与审计写入一起撤销；适配器用 `tx.connection()` 拿到连接执行 SQL。审计写入 `record`、`record_current`、`record_change` 与 `jobs::effect` 同样接收 `&mut InTx<'_>`。
 
 | 扩展点 | 默认 | 宿主提供自己的 |
 | --- | --- | --- |
@@ -56,9 +56,11 @@ scripts/                    setup、权限目录与契约构建、架构与 i18n
 | 角色额外授权 `flare_admin_iam::api::RoleGrants` | `NoRoleGrants`：角色只有目录码 | 实现 `codes(tx, tenant, roles)`（并入租户范围的 `extended_authority`，先经 `PermissionCatalog::check_extra_grants` 校验：不得是目录码、平台专属码或 IAM 平台 RBAC 码，格式合法且不超过每角色上限，否则整次读取拒绝）与 `check_assignable(tx, role, assigner)`（委派分配角色前否决），放进 `IamHost.grants` |
 | 租户钩子 `flare_admin_tenancy::api::TenantHook` | `NoTenantHook` | 实现 `activity_changed(tx, tenant, active)`，在停用 / 恢复租户的同一事务里更新宿主自己的行；不建跨 schema 外键，用 `tenant_parent::lock_existing_tenant` 锁父行；作为 `tenancy::api::Postgres::new(..., hook)` 的最后一个参数 |
 | 人机验证与邮件 | 未配置 Cap / SMTP 时 `Captcha::default()`、不起邮件投递 | 宿主从自己的配置读出后传 `Captcha::new(CaptchaConfig { .. })`、`SmtpDelivery::new(SmtpConfig { .. })`；上下文 crate 不读环境变量 |
+| 定时任务处理器 | 模板注册 `system.heartbeat`（kernel `api::SEEDS`）与 `role_bundle_publish`、`iam_retention`（iam `api::SEEDS`），都是平台任务 | 处理器在代码里注册进 `Registry`，同时在自己上下文的 `api::SEEDS` 里登记 `INSERT INTO platform_kernel.job_handlers(handler,platform) VALUES('<code>',true\|false)` 并给出默认任务行；数据库外键要求任务的处理器已登记且范围一致（平台任务 `tenant_id='*'` 只能用 `platform=true` 的处理器，租户任务只能用 `platform=false` 的）。用了 kernel 的 `SEEDS` 就要注册 `jobs::Heartbeat` |
+| 设置默认值 `flare_admin_settings::api::SettingsDefaults` | 模板 server `wire::kernel::settings_defaults()`：「Flare 管理后台」与登录页文案 | `QueryHandler::new(reads, SettingsDefaults { site_name, site_name_i18n, login_title, .. })`；空库时返回这些值，已存的设置覆盖在上面 |
 | 初始模型 | `server/src/bootstrap/initial/schema.rs` 按依赖顺序拼接各上下文的 `api::SCHEMA` / `api::SEEDS` | 宿主把这些常量与自己上下文的 SQL 拼成自己的初始模型，不复制 |
 
-宿主还可以直接用的通用能力：`role_bindings::extended_authority`（目录码 + 宿主授权 + 资源）、`iam::api::Postgres::credential_authority`（`session:` / `pat:` 凭证存活 + 扩展权限，一个 REPEATABLE READ 快照）、`BoundStaffSessions::{command_assurance, recheck_command_assurance_in}`（新鲜 MFA 会话对单个命令的再认证，带审计；复核在宿主的命令事务里执行并持有行锁到提交，`command_id` 由宿主去重）、`audit::api::transaction::record_change`（`<context>.<verb>` 变更证据）、`tenancy::api::Postgres::provision_tenant_in`（在调用方事务里建租户与所有者；会给调用方事务设 2 s 锁等待与 5 s 语句上限并取全局角色包锁，应在工作单元早期调用）。
+宿主还可以直接用的通用能力：`role_bindings::extended_authority`（目录码 + 宿主授权 + 资源）、`iam::api::Postgres::credential_authority`（`session:` / `pat:` 凭证存活 + 扩展权限，一个 REPEATABLE READ 快照）、`BoundStaffSessions::{command_assurance, recheck_command_assurance_in}`（新鲜 MFA 会话对单个命令的再认证，带审计；复核在宿主的命令事务里执行并持有行锁到提交，`command_id` 由宿主去重）、`audit::api::transaction::record_change`（`<context>.<verb>` 变更证据）、`tenancy::api::Postgres::provision_tenant_in`（在调用方事务里建租户与所有者；会给调用方事务设 2 s 锁等待与 5 s 语句上限并取全局角色包锁，应在工作单元早期调用）。`provision_tenant_in` 与 `recheck_command_assurance_in` 在调用方事务里开一个保存点做自己的工作：成功时并入调用方事务（锁持有到调用方提交），失败时只回滚自己的部分。
 
 ### HTTP 层：`flare-admin-http`
 
