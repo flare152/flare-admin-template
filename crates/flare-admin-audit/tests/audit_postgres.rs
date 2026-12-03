@@ -80,7 +80,7 @@ fn ids(page: &Value) -> Vec<String> {
 async fn snapshot(pool: &PgPool) -> Vec<Value> {
     fixed(
         sqlx::query_scalar(
-            "SELECT to_jsonb(l) FROM platform_audit.flare_operation_logs l ORDER BY request_id",
+            "SELECT to_jsonb(l) FROM platform_audit.operation_log_entries l ORDER BY request_id",
         )
         .fetch_all(pool)
         .await,
@@ -135,6 +135,12 @@ async fn exercise() {
     assert!(options.get_socket().is_none(), "C7PG-no-socket-override");
     let expected_runtime = options.get_username().to_string();
     assert!(!expected_runtime.is_empty(), "C7PG-runtime-name");
+    let migrator = fixed(
+        std::env::var("PLATFORM_CONTEXT_TEST_DATABASE_OWNER"),
+        "C7PG-migrator-env",
+    );
+    assert_ne!(migrator, expected_runtime, "C7PG-migrator-is-not-runtime");
+    let owner_options = options.clone().username(&migrator);
     let pool = fixed(
         PgPoolOptions::new()
             .max_connections(2)
@@ -149,13 +155,22 @@ async fn exercise() {
     assert_eq!(identity.0, owned_database, "C7PG-owned-database");
     assert_eq!(identity.2.as_deref(), Some(owner.as_str()), "C7PG-comment");
     assert!(identity.1 == expected_runtime, "C7PG-runtime-identity");
+    let database_owner: String = fixed(
+        sqlx::query_scalar(
+            "SELECT pg_get_userbyid(datdba)::text FROM pg_catalog.pg_database WHERE datname=current_database()",
+        )
+        .fetch_one(&pool)
+        .await,
+        "C7PG-database-owner",
+    );
+    assert_eq!(database_owner, migrator, "C7PG-database-owner");
     let privileges: (bool, bool, bool, bool, bool, bool, bool, bool) = fixed(sqlx::query_as(
-        "SELECT rolcanlogin, rolsuper, rolcreatedb, rolcreaterole, pg_has_role(current_user,'platform_api','USAGE'), pg_has_role(current_user,'platform_worker','USAGE'), has_schema_privilege(current_user,'platform_audit','CREATE'), has_table_privilege(current_user,'platform_audit.flare_operation_logs','SELECT') AND has_table_privilege(current_user,'platform_audit.flare_operation_logs','INSERT') AND has_table_privilege(current_user,'platform_audit.flare_operation_logs','UPDATE') AND has_table_privilege(current_user,'platform_audit.flare_operation_logs','DELETE') FROM pg_catalog.pg_roles WHERE rolname=current_user")
+        "SELECT rolcanlogin, rolsuper, rolcreatedb, rolcreaterole, pg_has_role(current_user,'platform_api','USAGE'), pg_has_role(current_user,'platform_worker','USAGE'), has_schema_privilege(current_user,'platform_audit','CREATE'), has_table_privilege(current_user,'platform_audit.flare_operation_logs','SELECT') AND has_table_privilege(current_user,'platform_audit.flare_operation_logs','INSERT') AND NOT has_table_privilege(current_user,'platform_audit.flare_operation_logs','UPDATE') AND NOT has_table_privilege(current_user,'platform_audit.flare_operation_logs','DELETE') AND NOT has_table_privilege(current_user,'platform_audit.flare_operation_logs','TRUNCATE') AND NOT has_table_privilege(current_user,'platform_audit.flare_operation_completions','UPDATE') AND NOT has_table_privilege(current_user,'platform_audit.flare_operation_completions','DELETE') FROM pg_catalog.pg_roles WHERE rolname=current_user")
         .fetch_one(&pool).await, "C7PG-runtime-privileges");
     assert_eq!(
         privileges,
         (true, false, false, false, true, true, false, true),
-        "C7PG-runtime-not-migrator"
+        "C7PG-runtime-append-only-not-migrator"
     );
     let search_path: String = fixed(
         sqlx::query_scalar("SHOW search_path")
@@ -319,16 +334,48 @@ async fn exercise() {
     );
     named("C7PG005");
 
+    // The history is append-only for runtime logins: a direct rewrite is refused.
+    let rewrite = sqlx::query(
+        "UPDATE platform_audit.flare_operation_logs SET created_at=$1 WHERE request_id LIKE $2",
+    )
+    .bind(1_700_000_000_000_i64)
+    .bind("c7pg-%")
+    .execute(&pool)
+    .await;
+    assert!(
+        rewrite
+            .as_ref()
+            .err()
+            .and_then(|error| error.as_database_error())
+            .and_then(|error| error.code())
+            .is_some_and(|code| code == "42501"),
+        "C7PG-runtime-update-denied"
+    );
+    assert_eq!(
+        snapshot(&pool).await,
+        before_conflict,
+        "C7PG-denied-update-no-effect"
+    );
+    // Only the context owner may pin the timestamps that make the order fixture exact.
+    let owner_pool = fixed(
+        PgPoolOptions::new()
+            .max_connections(1)
+            .acquire_timeout(Duration::from_secs(3))
+            .connect_with(owner_options)
+            .await,
+        "C7PG-owner-connect",
+    );
     fixed(
         sqlx::query(
             "UPDATE platform_audit.flare_operation_logs SET created_at=$1 WHERE request_id LIKE $2",
         )
         .bind(1_700_000_000_000_i64)
         .bind("c7pg-%")
-        .execute(&pool)
+        .execute(&owner_pool)
         .await,
         "C7PG-fixed-order-fixture",
     );
+    owner_pool.close().await;
     let all = fixed(
         queries
             .list(
@@ -547,16 +594,16 @@ async fn exercise() {
     let mut tx = fixed(pool.begin().await, "C7PG-begin-rollback");
     fixed(
         sqlx::query(
-            "UPDATE platform_audit.flare_operation_logs SET duration_ms=77 WHERE request_id=$1",
+            "INSERT INTO platform_audit.flare_operation_logs(request_id,tenant_id,actor_id,actor_name,method,path,ip,status,duration_ms) VALUES($1,'2101','9011','fixture caller','POST','/fixture/caller','198.51.100.7',0,0)",
         )
-        .bind("c7pg-tenant-a")
+        .bind("c7pg-caller-write")
         .execute(&mut *tx)
         .await,
         "C7PG-caller-write",
     );
     let before_local: Vec<Value> = fixed(
         sqlx::query_scalar(
-            "SELECT to_jsonb(l) FROM platform_audit.flare_operation_logs l ORDER BY request_id",
+            "SELECT to_jsonb(l) FROM platform_audit.operation_log_entries l ORDER BY request_id",
         )
         .fetch_all(&mut *tx)
         .await,
@@ -573,7 +620,7 @@ async fn exercise() {
     );
     let after_local: Vec<Value> = fixed(
         sqlx::query_scalar(
-            "SELECT to_jsonb(l) FROM platform_audit.flare_operation_logs l ORDER BY request_id",
+            "SELECT to_jsonb(l) FROM platform_audit.operation_log_entries l ORDER BY request_id",
         )
         .fetch_all(&mut *tx)
         .await,
