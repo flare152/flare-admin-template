@@ -8,7 +8,7 @@ use flare_admin_iam::api::{StaffResources, StaffSessionIdentity};
 use flare_admin_kernel::api::Error;
 use flare_admin_kernel::api::{InTx, resources::TenantResources};
 use sqlx::PgPool;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -1394,7 +1394,7 @@ impl TenantResources for Owned {
     }
 }
 
-/// Grants one extra code per tenant to any bound role and refuses to let anyone assign a role.
+/// Grants every bound role one extra code per tenant and refuses to let anyone assign a role.
 /// `None`: one extension code per tenant; `Some(code)`: exactly that code.
 struct ExtraGrants(Option<&'static str>);
 #[async_trait::async_trait]
@@ -1404,14 +1404,14 @@ impl RoleGrants for ExtraGrants {
         _tx: &mut InTx<'_>,
         tenant: &str,
         roles: &[String],
-    ) -> flare_admin_kernel::api::Result<BTreeSet<String>> {
-        Ok(if roles.is_empty() {
-            BTreeSet::new()
-        } else {
-            BTreeSet::from([self
-                .0
-                .map_or_else(|| format!("ext:op@{tenant}"), str::to_owned)])
-        })
+    ) -> flare_admin_kernel::api::Result<BTreeMap<String, BTreeSet<String>>> {
+        let code = self
+            .0
+            .map_or_else(|| format!("ext:op@{tenant}"), str::to_owned);
+        Ok(roles
+            .iter()
+            .map(|role| (role.clone(), BTreeSet::from([code.clone()])))
+            .collect())
     }
     async fn check_assignable(
         &self,

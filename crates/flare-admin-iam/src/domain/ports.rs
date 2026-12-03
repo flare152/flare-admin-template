@@ -3,7 +3,7 @@ use async_trait::async_trait;
 use flare_admin_kernel::resources::TenantResources;
 use flare_admin_kernel::{InTx, Result};
 use serde_json::Value;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use super::aggregate::staff_authority::StaffAuthority;
@@ -47,13 +47,14 @@ pub trait ProjectionOutbox: Send + Sync {
 /// extensions). Read inside the caller's transaction. Platform roles receive none.
 #[async_trait]
 pub trait RoleGrants: Send + Sync {
-    /// The extra codes the tenant's `roles` hold together.
+    /// The extra codes each of the tenant's `roles` holds, keyed by role id; a role with none
+    /// may be left out. One call serves every role of the tenant a reader needs.
     async fn codes(
         &self,
         tx: &mut InTx<'_>,
         tenant: &str,
         roles: &[String],
-    ) -> Result<BTreeSet<String>>;
+    ) -> Result<BTreeMap<String, BTreeSet<String>>>;
     /// Refuses assigning `role` when its extra grants are not delegable by `assigner` (their
     /// catalog authority; the port reads the assigner's own extra grants from its role ids).
     async fn check_assignable(
@@ -75,8 +76,8 @@ impl RoleGrants for NoRoleGrants {
         _tx: &mut InTx<'_>,
         _tenant: &str,
         _roles: &[String],
-    ) -> Result<BTreeSet<String>> {
-        Ok(BTreeSet::new())
+    ) -> Result<BTreeMap<String, BTreeSet<String>>> {
+        Ok(BTreeMap::new())
     }
     async fn check_assignable(
         &self,

@@ -1,6 +1,6 @@
 //! Real formal-PG UOW checks. The driver supplies an owned nonce DB/runtime login.
 //! Uses IAM's own outbox, never a receiver ACK; BRB010 swaps in a host outbox and BRB011-013
-//! host role grants.
+//! host role grants (one host call per tenant).
 use flare_admin_iam::api::{
     IamHost, IamKeys, ProjectionOutbox, RoleBundleTransaction, RoleGrants, StaffAuthority,
     role_bundle,
@@ -8,7 +8,7 @@ use flare_admin_iam::api::{
 use flare_admin_kernel::api::InTx;
 use serde_json::Value;
 use sqlx::{Connection, PgConnection, PgPool};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -31,12 +31,22 @@ impl ProjectionOutbox for Recorded {
     }
 }
 
-/// Host grants a test sets: every tenant role it is asked about holds these codes.
+/// One `codes` call: the tenant and the roles asked about.
+type Call = (String, Vec<String>);
+
+/// Host grants a test sets: every tenant role it is asked about holds these codes. Records
+/// each call's tenant and roles.
 #[derive(Clone, Default)]
-struct HostGrants(Arc<Mutex<BTreeSet<String>>>);
+struct HostGrants {
+    codes: Arc<Mutex<BTreeSet<String>>>,
+    calls: Arc<Mutex<Vec<Call>>>,
+}
 impl HostGrants {
     fn set(&self, codes: &[&str]) {
-        *self.0.lock().unwrap() = codes.iter().map(|code| code.to_string()).collect();
+        *self.codes.lock().unwrap() = codes.iter().map(|code| code.to_string()).collect();
+    }
+    fn take_calls(&self) -> Vec<Call> {
+        std::mem::take(&mut *self.calls.lock().unwrap())
     }
 }
 #[async_trait::async_trait]
@@ -44,10 +54,43 @@ impl RoleGrants for HostGrants {
     async fn codes(
         &self,
         _: &mut InTx<'_>,
+        tenant: &str,
+        roles: &[String],
+    ) -> flare_admin_kernel::api::Result<BTreeMap<String, BTreeSet<String>>> {
+        self.calls
+            .lock()
+            .unwrap()
+            .push((tenant.to_owned(), roles.to_vec()));
+        let codes = self.codes.lock().unwrap().clone();
+        Ok(roles
+            .iter()
+            .map(|role| (role.clone(), codes.clone()))
+            .collect())
+    }
+    async fn check_assignable(
+        &self,
+        _: &mut InTx<'_>,
+        _: &str,
+        _: &StaffAuthority,
+    ) -> flare_admin_kernel::api::Result<()> {
+        Ok(())
+    }
+}
+
+/// A host that also answers for the platform role it was never asked about.
+struct Stray;
+#[async_trait::async_trait]
+impl RoleGrants for Stray {
+    async fn codes(
+        &self,
+        _: &mut InTx<'_>,
         _: &str,
         _: &[String],
-    ) -> flare_admin_kernel::api::Result<BTreeSet<String>> {
-        Ok(self.0.lock().unwrap().clone())
+    ) -> flare_admin_kernel::api::Result<BTreeMap<String, BTreeSet<String>>> {
+        Ok(BTreeMap::from([(
+            "18000003".to_string(),
+            BTreeSet::from(["ext:brb:stray".to_string()]),
+        )]))
     }
     async fn check_assignable(
         &self,
@@ -491,7 +534,12 @@ async fn run() -> Checked<()> {
         INSERT INTO platform_iam.flare_iam_roles(id,scope_type,tenant_id,code,name) VALUES('18000011','tenant','18000010','brb-host','Fixture');
         INSERT INTO platform_iam.role_bindings(subject_id,role_id,scope_type,scope_id) VALUES('18000002','18000011','tenant','18000010');
         INSERT INTO platform_iam.tenant_permissions(tenant_id,permission_id) SELECT '18000010',id FROM platform_iam.flare_iam_permissions WHERE code='admin:dictionaries';
-        INSERT INTO platform_iam.flare_iam_role_permissions(role_id,permission_id) SELECT '18000011',id FROM platform_iam.flare_iam_permissions WHERE code='admin:dictionaries'")
+        INSERT INTO platform_iam.flare_iam_role_permissions(role_id,permission_id) SELECT '18000011',id FROM platform_iam.flare_iam_permissions WHERE code='admin:dictionaries';
+        INSERT INTO platform_iam.flare_iam_roles(id,scope_type,tenant_id,code,name) VALUES('18000012','tenant','18000010','brb-host-2','Fixture');
+        INSERT INTO platform_iam.role_bindings(subject_id,role_id,scope_type,scope_id) VALUES('18000002','18000012','tenant','18000010');
+        INSERT INTO platform_catalog.tenants(id,code,name) VALUES('18000020','brb-host-other','fixture');
+        INSERT INTO platform_iam.flare_iam_roles(id,scope_type,tenant_id,code,name) VALUES('18000021','tenant','18000020','brb-host','Fixture');
+        INSERT INTO platform_iam.role_bindings(subject_id,role_id,scope_type,scope_id) VALUES('18000002','18000021','tenant','18000020')")
         .execute(&pool).await, "BRB host grant fixture failed")?;
     let grants = HostGrants::default();
     let granting = IamHost {
@@ -508,11 +556,27 @@ async fn run() -> Checked<()> {
         first["status"] == "published"
             && event_codes(&pool, first_version, "18000011").await?
                 == ["admin:dictionaries", "ext:brb:send"]
+            && event_codes(&pool, first_version, "18000012").await? == ["ext:brb:send"]
+            && event_codes(&pool, first_version, "18000021").await? == ["ext:brb:send"]
             && !event_codes(&pool, first_version, "18000003")
                 .await?
                 .iter()
                 .any(|code| code.starts_with("ext:")),
         "BRB011 host grants missing from a tenant role or present on a platform role",
+    )?;
+    // One host call per tenant, carrying all of that tenant's active roles and no platform role.
+    let mut calls = grants.take_calls();
+    calls.sort();
+    require(
+        calls
+            == [
+                (
+                    "18000010".to_string(),
+                    vec!["18000011".to_string(), "18000012".to_string()],
+                ),
+                ("18000020".to_string(), vec!["18000021".to_string()]),
+            ],
+        "BRB011 host grants not read once per tenant",
     )?;
     pass("BRB011");
 
@@ -561,6 +625,17 @@ async fn run() -> Checked<()> {
         "BRB host grant clock unavailable",
     )?;
     let overflow: Vec<String> = (0..1024).map(|n| format!("ext:brb:op{n:04}")).collect();
+    // A host answering for a role it was not asked about (here the platform role) is refused.
+    let stray = IamHost {
+        grants: Arc::new(Stray),
+        ..host.clone()
+    };
+    require(
+        role_bundle::publish(&pool, &stray, &keys, true)
+            .await
+            .is_err(),
+        "BRB013 host grants for an unrequested role published",
+    )?;
     for codes in [
         vec!["admin:dictionaries".to_string()],
         vec!["platform:x".to_string()],

@@ -12,7 +12,7 @@ use crate::infrastructure::postgres_write::role_bundle::{
 use flare_admin_kernel::{Error, InTx, Result, resources};
 use serde::Deserialize;
 use sqlx::{Postgres, Row, Transaction};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 const MANAGE_BINDINGS: &str = "admin:rbac:employees:assign_roles:manage";
 
@@ -79,11 +79,12 @@ pub async fn extended_authority(
         let mut tx = InTx::of(tx);
         authority.resource_ids =
             resources::owned_by(host.resources.as_ref(), &mut tx, tenant).await?;
-        let extra = host
-            .grants
-            .codes(&mut tx, tenant, &authority.role_ids)
-            .await?;
-        // A host cannot mint catalog or platform authority through its grants.
+        let extra: BTreeSet<String> = host_grants(host, &mut tx, tenant, &authority.role_ids)
+            .await?
+            .into_values()
+            .flatten()
+            .collect();
+        // The union is bounded and checked like a single role's grants.
         host.catalog
             .check_extra_grants(&extra)
             .map_err(|_| Error::Unavailable)?;
@@ -507,21 +508,22 @@ pub(crate) async fn compile_bundle(
     if snapshot.revoked.len() > 4096 {
         return Err(Error::bad("RoleBundle snapshot exceeds limits"));
     }
+    // One host call per tenant, over that tenant's active roles.
+    let mut tenants: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    for r in snapshot.roles.iter().filter(|r| r.scope_type == "tenant") {
+        tenants.entry(&r.scope_id).or_default().push(r.id.clone());
+    }
+    let mut extra: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for (tenant, ids) in tenants {
+        extra.extend(host_grants(host, &mut InTx::of(tx), tenant, &ids).await?);
+    }
     let mut roles = Vec::with_capacity(snapshot.roles.len());
     for mut r in snapshot.roles {
-        if r.scope_type == "tenant" {
-            let extra = host
-                .grants
-                .codes(&mut InTx::of(tx), &r.scope_id, std::slice::from_ref(&r.id))
-                .await?;
-            // A host cannot mint catalog or platform authority through its grants.
-            host.catalog
-                .check_extra_grants(&extra)
-                .map_err(|_| Error::Unavailable)?;
+        if let Some(codes) = extra.remove(&r.id) {
             r.permissions = r
                 .permissions
                 .into_iter()
-                .chain(extra)
+                .chain(codes)
                 .collect::<BTreeSet<_>>()
                 .into_iter()
                 .collect();
@@ -533,6 +535,27 @@ pub(crate) async fn compile_bundle(
         revoked_session_jti: snapshot.revoked,
         jwks: keys.jwks.clone(),
     })
+}
+
+/// The host's grants for some of a tenant's roles, each role's codes checked on their own. A host
+/// that answers for a role it was not asked about, or with a catalog or platform code, fails the
+/// read closed: it cannot mint catalog or platform authority through its grants.
+async fn host_grants(
+    host: &IamHost,
+    tx: &mut InTx<'_>,
+    tenant: &str,
+    roles: &[String],
+) -> Result<BTreeMap<String, BTreeSet<String>>> {
+    if roles.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    let grants = host.grants.codes(tx, tenant, roles).await?;
+    for (role, codes) in &grants {
+        if !roles.contains(role) || host.catalog.check_extra_grants(codes).is_err() {
+            return Err(Error::Unavailable);
+        }
+    }
+    Ok(grants)
 }
 
 /// One compiled role: its codes within the receiver's per-role bound.
