@@ -52,6 +52,7 @@ pub use crate::domain::ports::RoleBundlePublisher;
 pub use crate::domain::ports::{NoRoleGrants, RoleGrants};
 pub use crate::domain::read_repo::IdentityReadModel;
 pub use crate::domain::write_repo::StaffSessionStore;
+pub use crate::error::IamErrorCode;
 pub use crate::infrastructure::Postgres;
 pub use crate::infrastructure::adapters::captcha_http::{Captcha, CaptchaConfig};
 pub use crate::infrastructure::adapters::mfa_cipher_aes::MfaCipher;
