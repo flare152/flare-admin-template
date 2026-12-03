@@ -23,11 +23,13 @@ enum Stage<'a> {
     Recheck(&'a CommandAssurance),
 }
 impl CommandAssurance {
-    /// The enabled MFA credential the assurance was issued on.
+    /// The enabled MFA credential the assurance was issued on. For the host's command
+    /// re-authentication claim (the IM console signs it).
     pub fn credential_id(&self) -> &str {
         &self.credential_id
     }
-    /// The database clock when the assurance was issued.
+    /// The database clock when the assurance was issued. For the host's command
+    /// re-authentication claim (the IM console signs it).
     pub fn now_ms(&self) -> i64 {
         self.now_ms
     }
