@@ -40,10 +40,19 @@ pub async fn owned_by(
     checked(resources.owned_by(tx, tenant).await?)
 }
 
+/// A resource id as every boundary accepts it: 1 to 64 bytes, no control characters. Used for
+/// the ids a host port returns and for a resource named in an audit scope.
+pub fn resource_id(id: &str) -> Result<&str> {
+    if id.is_empty() || id.len() > 64 || id.chars().any(char::is_control) {
+        return Err(crate::Error::bad("invalid resource id"));
+    }
+    Ok(id)
+}
+
 fn checked(owned: Vec<String>) -> Result<Vec<String>> {
     if owned.len() > MAX_OWNED_RESOURCES
         || owned.windows(2).any(|pair| pair[0] >= pair[1])
-        || owned.iter().any(|id| id.is_empty())
+        || owned.iter().any(|id| resource_id(id).is_err())
     {
         return Err(crate::Error::Unavailable);
     }
@@ -59,12 +68,20 @@ mod tests {
         let ids = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         assert_eq!(checked(ids(&["a", "b"])).unwrap(), ids(&["a", "b"]));
         assert!(checked(Vec::new()).unwrap().is_empty());
-        for bad in [ids(&["b", "a"]), ids(&["a", "a"]), ids(&[""])] {
+        let long = "x".repeat(65);
+        for bad in [
+            ids(&["b", "a"]),
+            ids(&["a", "a"]),
+            ids(&[""]),
+            ids(&["a\nb"]),
+            ids(&[long.as_str()]),
+        ] {
             assert!(checked(bad).is_err());
         }
         let many: Vec<String> = (0..=MAX_OWNED_RESOURCES)
             .map(|i| format!("{i:03}"))
             .collect();
         assert!(checked(many).is_err());
+        assert_eq!(resource_id(&"x".repeat(64)).unwrap().len(), 64);
     }
 }
