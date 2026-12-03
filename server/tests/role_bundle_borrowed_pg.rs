@@ -730,6 +730,24 @@ async fn run() -> Checked<()> {
         "BRB013 refused host grants left a version or effects",
     )?;
     pass("BRB013");
+
+    // A host that leaves a role out and one that answers with no codes compile the same bundle.
+    grants.set(&[]);
+    let mut tx = checked(pool.begin().await, "BRB omitted transaction unavailable")?;
+    let omitted = checked(
+        role_bundle::compile(&mut tx, &host, &keys).await,
+        "BRB omitted compile failed",
+    )?;
+    let empty = checked(
+        role_bundle::compile(&mut tx, &granting, &keys).await,
+        "BRB empty compile failed",
+    )?;
+    checked(tx.rollback().await, "BRB omitted rollback failed")?;
+    require(
+        omitted == empty && omitted.content_hash() == empty.content_hash(),
+        "BRB015 an empty host answer changed the bundle",
+    )?;
+    pass("BRB015");
     pool.close().await;
     admin.close().await;
     Ok(())

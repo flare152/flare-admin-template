@@ -494,11 +494,11 @@ pub(crate) async fn compile_bundle(
             AND b.scope_id=COALESCE(r.tenant_id,'') AND (b.expires_at IS NULL OR b.expires_at>(SELECT now_ms FROM clock)))
           ORDER BY r.id LIMIT 4097)
         SELECT jsonb_build_object('roles',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',r.id,'scope_type',r.scope_type,
-             'scope_id',COALESCE(r.tenant_id,''),'code',r.code,'permissions',COALESCE((SELECT jsonb_agg(code ORDER BY code) FROM
-               (SELECT DISTINCT p.code FROM platform_iam.flare_iam_role_permissions rp
+             'scope_id',COALESCE(r.tenant_id,''),'code',r.code,'permissions',COALESCE((SELECT jsonb_agg(code ORDER BY code COLLATE \"C\") FROM
+               (SELECT DISTINCT p.code COLLATE \"C\" AS code FROM platform_iam.flare_iam_role_permissions rp
                  JOIN platform_iam.flare_iam_permissions p ON p.id=rp.permission_id WHERE rp.role_id=r.id
                  AND (r.scope_type='platform' OR EXISTS(SELECT 1 FROM platform_iam.tenant_permissions tp
-                   WHERE tp.tenant_id=r.tenant_id AND tp.permission_id=p.id)) ORDER BY p.code LIMIT $1) granted),'[]'::jsonb))
+                   WHERE tp.tenant_id=r.tenant_id AND tp.permission_id=p.id)) ORDER BY code LIMIT $1) granted),'[]'::jsonb))
              ORDER BY r.id) FROM active_roles r),'[]'::jsonb),
           'revoked',COALESCE((SELECT jsonb_agg(jti ORDER BY jti) FROM (SELECT jti FROM platform_iam.flare_auth_session_revocations
              WHERE expires_at>(SELECT now_ms FROM clock) ORDER BY jti LIMIT 4097) v),'[]'::jsonb))")
@@ -519,15 +519,15 @@ pub(crate) async fn compile_bundle(
     }
     let mut roles = Vec::with_capacity(snapshot.roles.len());
     for mut r in snapshot.roles {
-        if let Some(codes) = extra.remove(&r.id) {
-            r.permissions = r
-                .permissions
-                .into_iter()
-                .chain(codes)
-                .collect::<BTreeSet<_>>()
-                .into_iter()
-                .collect();
-        }
+        // Byte order in Rust for every role, with or without host codes, so the hash never
+        // depends on the database collation.
+        r.permissions = r
+            .permissions
+            .into_iter()
+            .chain(extra.remove(&r.id).unwrap_or_default())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect();
         roles.push(role_grant(r)?);
     }
     Ok(Bundle {
