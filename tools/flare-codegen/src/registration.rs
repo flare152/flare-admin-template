@@ -193,7 +193,7 @@ pub fn edits(
     let source = |path: &str| {
         sources
             .get(path)
-            .ok_or_else(|| Error(format!("Missing {path}; not a Flare admin project")))
+            .ok_or_else(|| Error(format!("Missing {path}; not a project generated from this template")))
     };
     let (name, snake, schema, owner) = (&spec.name, spec.snake(), spec.schema(), spec.owner());
     let crate_name = spec.crate_name();

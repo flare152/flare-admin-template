@@ -1,5 +1,4 @@
 {
-  "app.name": "Flare Admin",
   "asset.code": "Asset code",
   "asset.codePlaceholder": "e.g. LAPTOP-001",
   "asset.create": "Add asset",
@@ -232,8 +231,8 @@
   "login.welcomeDetail": "Start your day here.",
   "login.welcomeLead": "Enter your workspace.",
   "login.workspace": "Workspace",
-  "login.workspaceBadge": "FLARE · WORKSPACE",
-  "login.workspaceLabel": "Flare workspace",
+  "login.workspaceBadge": "WORKSPACE",
+  "login.workspaceLabel": "Workspace",
   "mfa.challengeExpired": "The verification expired. Sign in again.",
   "mfa.code": "Verification code",
   "mfa.codePlaceholder": "Authenticator or recovery code",

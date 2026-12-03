@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { t } from '@/i18n';
+import { appConfig } from '@/config';
 import { onBeforeUnmount, onMounted } from 'vue';
 import LanguageSelect from '@/components/LanguageSelect.vue';
 import LoginScene from '@/components/auth/LoginScene.vue';
@@ -33,7 +34,7 @@ onBeforeUnmount(stop);
     <main class="access-panel">
       <div class="panel-top">
         <LanguageSelect />
-        <span>{{ siteName || t('app.name') }}</span
+        <span>{{ siteName || appConfig.name }}</span
         ><svg viewBox="0 0 24 24" aria-hidden="true">
           <path
             d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6zM8 11l3 3 5-5"
@@ -44,7 +45,7 @@ onBeforeUnmount(stop);
         </svg>
       </div>
       <div class="access-content">
-        <span class="access-eyebrow">{{ siteName || 'FLARE ADMIN' }}</span>
+        <span class="access-eyebrow">{{ siteName || appConfig.name }}</span>
         <h2>
           {{ loginTitle || t('login.title') }}
         </h2>
@@ -144,7 +145,8 @@ onBeforeUnmount(stop);
         </button>
       </div>
       <footer class="panel-footer">
-        <span>FLARE ADMIN</span><span>{{ t('login.tagline') }}</span>
+        <span>{{ appConfig.subtitle }}</span
+        ><span>{{ t('login.tagline') }}</span>
       </footer>
     </main>
   </div>

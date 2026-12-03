@@ -8,7 +8,7 @@ import { appConfig } from '@/config';
 /** Session state only; the credential itself lives in HttpOnly cookies the script never sees. */
 export const useAuthStore = defineStore('auth', () => {
   const appMode = ref<'single' | 'multi'>('multi'),
-    siteNameSource = ref(appConfig.name || t('app.name'));
+    siteNameSource = ref(appConfig.name);
   const siteNameI18n = ref<Record<string, string>>({});
   const siteName = computed(() => localizedText(siteNameSource.value, siteNameI18n.value));
   const meId = ref(''),

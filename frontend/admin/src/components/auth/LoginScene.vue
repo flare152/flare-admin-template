@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { t } from '@/i18n';
+import { appConfig } from '@/config';
 /** The decorative half of the sign-in page; `siteName` is the localized setting or empty. */
 defineProps<{ siteName: string }>();
 </script>
@@ -8,7 +9,10 @@ defineProps<{ siteName: string }>();
     <header class="flare-brand">
       <svg viewBox="0 0 32 36" aria-hidden="true">
         <path d="M8 3H29L25 10H13L10 16H23L19 23H7L2 33H-2Z" fill="currentColor" /></svg
-      ><span>FLARE<span class="brand-caption">ADMIN WORKSPACE</span></span>
+      ><span
+        >{{ siteName || appConfig.name
+        }}<span class="brand-caption">{{ appConfig.subtitle }}</span></span
+      >
     </header>
     <div class="flare-art" aria-hidden="true">
       <svg viewBox="0 0 800 650" class="light-field">
@@ -70,7 +74,7 @@ defineProps<{ siteName: string }>();
       <span class="art-caption">ONE WORKSPACE. CLEAR FOCUS.</span>
     </div>
     <div class="flare-story">
-      <p class="eyebrow">{{ t('login.workspaceBadge') }}</p>
+      <p class="eyebrow">{{ appConfig.subtitle }} · {{ t('login.workspaceBadge') }}</p>
       <h1>
         {{ t('login.headlineLead') }}<br />{{ t('login.headlineFocus')
         }}<span>{{ t('login.period') }}</span>

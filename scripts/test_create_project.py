@@ -19,11 +19,13 @@ PROJECT = (ROOT / "server/src/bootstrap/project.rs").read_text()
 TITLE = re.search(r'^pub const SITE_NAME: &str = "(.*)";$', PROJECT, re.M).group(1)
 TITLE_EN = re.search(r'^pub const SITE_NAME_EN: Option<&str> = Some\("(.*)"\);$', PROJECT, re.M).group(1)
 DATABASE = re.search(r'^DATABASE = "(.*)"$', (ROOT / "scripts/setup.py").read_text(), re.M).group(1)
-# Places that may keep the template's name: history and docs, the pre-settings i18n fallback,
-# the template version mark, the platform API contract and the compose-internal database.
-ALLOWED = ("CHANGELOG.md", "README.md", "docs/", "frontend/admin/src/i18n/locales/",
-           "frontend/admin/src/components/AdminLayout.vue", "contracts/management/",
-           "scripts/management_contract.py", "compose.yaml", "deploy/postgres-init.sh")
+# Places that may keep the template's name because no end user of the generated product sees them:
+# - CHANGELOG.md, README.md, docs/: the template's own history and developer documentation.
+# - contracts/management/, scripts/management_contract.py: the management API's title, a developer
+#   contract that create-project must leave byte-identical (test_contract_sources_untouched).
+# - compose.yaml, deploy/postgres-init.sh: the compose-internal database and login names.
+ALLOWED = ("CHANGELOG.md", "README.md", "docs/", "contracts/management/", "scripts/management_contract.py",
+           "compose.yaml", "deploy/postgres-init.sh")
 
 
 def run(*args):
@@ -78,7 +80,7 @@ class CreateProject(unittest.TestCase):
             if not path.is_file() or relative.startswith((".git/", *ALLOWED)):
                 continue
             text = path.read_text(errors="ignore")
-            leftovers += [f"{relative}: {p}" for p in patterns if re.search(p, text)]
+            leftovers += [f"{relative}: {p}" for p in patterns if re.search(p, text, re.I)]
         self.assertEqual(leftovers, [])
 
     def test_no_english_title_means_none(self):

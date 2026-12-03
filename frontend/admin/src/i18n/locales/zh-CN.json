@@ -1,5 +1,4 @@
 {
-  "app.name": "Flare 管理后台",
   "asset.code": "资产编码",
   "asset.codePlaceholder": "如 LAPTOP-001",
   "asset.create": "新增资产",
@@ -232,8 +231,8 @@
   "login.welcomeDetail": "从这里开始今天的工作。",
   "login.welcomeLead": "进入你的工作空间，",
   "login.workspace": "管理工作台",
-  "login.workspaceBadge": "FLARE · 工作空间",
-  "login.workspaceLabel": "Flare 管理工作台",
+  "login.workspaceBadge": "工作空间",
+  "login.workspaceLabel": "管理工作台",
   "mfa.challengeExpired": "验证已过期，请重新登录",
   "mfa.code": "验证码",
   "mfa.codePlaceholder": "动态验证码或恢复码",
