@@ -1,12 +1,41 @@
-//! IAM-owned code directory synchronization; no implicit role or employee grants.
-//! The catalog itself comes from the host (`IamHost::catalog`).
+//! IAM-owned code directory and built-in role synchronization; no implicit role or employee
+//! grants. The catalog itself comes from the host (`IamHost::catalog`).
 use crate::domain::aggregate::rbac::permission_catalog::PermissionCatalog;
 use sqlx::{Connection, PgConnection, Postgres, Transaction, pool::PoolConnection};
+
+/// The catalog's built-in roles as `key scope_type`, byte-ordered like the SQL below.
+fn declared_builtin_roles(catalog: &PermissionCatalog) -> Vec<String> {
+    let mut rows: Vec<String> = catalog
+        .builtin_roles()
+        .rules()
+        .map(|rule| format!("{} {}", rule.key, rule.scope_type.as_str()))
+        .collect();
+    rows.sort();
+    rows
+}
+
+/// Whether `platform_iam.builtin_roles` holds exactly the catalog's built-in roles.
+pub(crate) async fn builtin_roles_match(
+    connection: &mut PgConnection,
+    catalog: &PermissionCatalog,
+) -> anyhow::Result<bool> {
+    sqlx::query_scalar(
+        "SELECT COALESCE((SELECT array_agg(key::text||' '||scope_type ORDER BY key COLLATE \"C\")
+           FROM platform_iam.builtin_roles),'{}')=$1::text[]",
+    )
+    .bind(declared_builtin_roles(catalog))
+    .fetch_one(connection)
+    .await
+    .map_err(|_| anyhow::anyhow!("built-in role directory unavailable"))
+}
 
 async fn matches(
     connection: &mut PgConnection,
     catalog: &PermissionCatalog,
 ) -> anyhow::Result<bool> {
+    if !builtin_roles_match(connection, catalog).await? {
+        return Ok(false);
+    }
     sqlx::query_scalar(
         "SELECT EXISTS(SELECT 1 FROM platform_iam.catalog_state
          WHERE singleton AND catalog_sha256=$1)
@@ -17,7 +46,8 @@ async fn matches(
     .map_err(|_| anyhow::anyhow!("admin permission directory state unavailable"))
 }
 
-/// External runtimes only SELECT; a stale/missing catalog requires the migrator.
+/// External runtimes only SELECT; a stale/missing catalog, or built-in roles that differ from
+/// it, require the migrator.
 pub async fn validate(
     connection: &mut PgConnection,
     catalog: &PermissionCatalog,
@@ -31,6 +61,8 @@ pub async fn validate(
 
 /// Consumes the migrator's SAME connection after SQLx DDL. Data and hash commit together.
 /// Existing names/menu metadata and permissions referenced by bindings are never removed.
+/// Built-in roles follow the catalog exactly; one the catalog dropped while roles still use it,
+/// or whose scope changed under them, fails the synchronization (foreign key) instead.
 /// A matching replay does not allocate IDs, change timestamps or rewrite the state row.
 /// The owned connection is retired on completion/error/cancellation. A cancelled SQLx
 /// query can leave unread protocol responses, so it must not be returned for reuse.
@@ -83,6 +115,34 @@ pub async fn sync_in_transaction(
              ORDER BY expected.code COLLATE \"C\"",
         ).bind(catalog.codes()).execute(&mut **tx).await
             .map_err(|_| anyhow::anyhow!("permission directory synchronization unavailable"))?;
+        // Runtime logins may only read built-in roles: write them only when they differ.
+        if !builtin_roles_match(tx, catalog).await? {
+            let (keys, scopes): (Vec<&str>, Vec<&str>) = catalog
+                .builtin_roles()
+                .rules()
+                .map(|rule| (rule.key.as_str(), rule.scope_type.as_str()))
+                .unzip();
+            sqlx::query("DELETE FROM platform_iam.builtin_roles WHERE NOT key=ANY($1::text[])")
+                .bind(&keys)
+                .execute(&mut **tx)
+                .await
+                .map_err(|_| {
+                    anyhow::anyhow!("a built-in role removed from the catalog is still in use")
+                })?;
+            sqlx::query(
+                "INSERT INTO platform_iam.builtin_roles(key,scope_type)
+                 SELECT * FROM unnest($1::text[],$2::text[])
+                 ON CONFLICT(key) DO UPDATE SET scope_type=EXCLUDED.scope_type
+                 WHERE platform_iam.builtin_roles.scope_type<>EXCLUDED.scope_type",
+            )
+            .bind(&keys)
+            .bind(&scopes)
+            .execute(&mut **tx)
+            .await
+            .map_err(|_| {
+                anyhow::anyhow!("a built-in role's scope changed while roles still use it")
+            })?;
+        }
         sqlx::query(
             "INSERT INTO platform_iam.catalog_state(singleton,catalog_sha256) VALUES(true,$1)
              ON CONFLICT(singleton) DO UPDATE SET catalog_sha256=EXCLUDED.catalog_sha256,synced_at=public.ms_now()

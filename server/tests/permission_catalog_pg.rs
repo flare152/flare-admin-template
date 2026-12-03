@@ -431,6 +431,217 @@ async fn run() -> Checked<()> {
         "CDIR automatic mode changed directory metadata",
     )?;
     pass("CDIR012");
+    builtin_roles(&admin_url, &runtime_url).await?;
+    Ok(())
+}
+
+/// The template catalog with a host's extra platform (`sre`) and tenant (`im_admin`) roles.
+fn host_catalog() -> flare_admin_iam::api::PermissionCatalog {
+    let mut document: serde_json::Value =
+        serde_json::from_str(flare_admin::bootstrap::wire::iam::PERMISSION_CATALOG).unwrap();
+    let roles = document["builtin_roles"].as_array_mut().unwrap();
+    roles.push(
+        serde_json::json!({"key":"sre","name":"SRE","scope_type":"platform",
+        "restrict_to_pool":false,"allow":[{"kind":"read"}],"deny":[]}),
+    );
+    roles.push(
+        serde_json::json!({"key":"im_admin","name":"IM admin","scope_type":"tenant",
+        "restrict_to_pool":true,"allow":[{"kind":"pool"}],"deny":[]}),
+    );
+    flare_admin_iam::api::PermissionCatalog::parse(document.to_string().leak()).unwrap()
+}
+
+fn sqlstate(result: Result<sqlx::postgres::PgQueryResult, sqlx::Error>) -> Option<String> {
+    result
+        .err()?
+        .as_database_error()?
+        .code()
+        .map(|code| code.into_owned())
+}
+
+/// Built-in roles come from the catalog: the sync writes them, the roles table only accepts a
+/// synchronized key at its declared scope, validation flags drift, and the template's own
+/// directory is restored at the end.
+async fn builtin_roles(admin_url: &str, runtime_url: &str) -> Checked<()> {
+    let host = host_catalog();
+    let migrator = checked(PgPool::connect(admin_url).await, "CBR migrator connect")?;
+    let keys = |pool: PgPool| async move {
+        checked(
+            sqlx::query_scalar::<_, String>(
+                "SELECT key||' '||scope_type FROM platform_iam.builtin_roles ORDER BY key COLLATE \"C\"",
+            )
+            .fetch_all(&pool)
+            .await,
+            "CBR builtin rows",
+        )
+    };
+    let template_rows = keys(migrator.clone()).await?;
+    require(
+        template_rows
+            == [
+                "platform_admin platform",
+                "platform_auditor platform",
+                "security_officer platform",
+                "tenant_admin tenant",
+                "tenant_owner tenant",
+                "viewer tenant",
+            ],
+        "CBR001 template built-in roles not synchronized",
+    )?;
+    let mut runtime = checked(
+        PgConnection::connect(runtime_url).await,
+        "CBR runtime connect",
+    )?;
+    let (read, write): (bool, bool) = checked(
+        sqlx::query_as(
+            "SELECT has_table_privilege(current_user,'platform_iam.builtin_roles','SELECT'),
+             has_table_privilege(current_user,'platform_iam.builtin_roles',
+               'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')",
+        )
+        .fetch_one(&mut runtime)
+        .await,
+        "CBR runtime privileges",
+    )?;
+    checked(runtime.close().await, "CBR runtime close")?;
+    require(read && !write, "CBR001 runtime may write built-in roles")?;
+    pass("CBR001");
+
+    // Seeding a catalog whose built-in roles were never synchronized is refused.
+    let mut tx = checked(migrator.begin().await, "CBR seed transaction")?;
+    let mut fence = checked(
+        flare_admin_iam::api::RoleBundleTransaction::lock(&mut tx).await,
+        "CBR seed lock",
+    )?;
+    require(
+        matches!(
+            flare_admin_iam::api::role_bindings::seed_new_defaults(&mut fence, &host).await,
+            Err(flare_admin_kernel::api::Error::Conflict(_))
+        ),
+        "CBR002 seeding ran before the catalog sync",
+    )?;
+    checked(tx.rollback().await, "CBR seed rollback")?;
+    pass("CBR002");
+
+    // The host catalog synchronizes its extra roles and seeds them: the platform role directly,
+    // the tenant role into an existing tenant.
+    checked(
+        permission_catalog::sync(checked(migrator.acquire().await, "CBR acquire")?, &host).await,
+        "CBR003 host catalog sync failed",
+    )?;
+    require(
+        keys(migrator.clone()).await?.len() == 8
+            && permission_catalog::validate(
+                &mut *checked(migrator.acquire().await, "CBR acquire")?,
+                &host,
+            )
+            .await
+            .is_ok()
+            && permission_catalog::validate(
+                &mut *checked(migrator.acquire().await, "CBR acquire")?,
+                &IAM.catalog,
+            )
+            .await
+            .is_err(),
+        "CBR003 validation does not follow the built-in roles",
+    )?;
+    let mut tx = checked(migrator.begin().await, "CBR host seed transaction")?;
+    checked(
+        sqlx::query("INSERT INTO platform_catalog.tenants(id,code,name) VALUES('19000001','cbr-tenant','fixture')")
+            .execute(&mut *tx)
+            .await,
+        "CBR tenant fixture",
+    )?;
+    let mut fence = checked(
+        flare_admin_iam::api::RoleBundleTransaction::lock(&mut tx).await,
+        "CBR host seed lock",
+    )?;
+    checked(
+        flare_admin_iam::api::role_bindings::seed_new_defaults(&mut fence, &host).await,
+        "CBR003 host seed failed",
+    )?;
+    let seeded: Vec<String> = checked(
+        sqlx::query_scalar(
+            "SELECT builtin_key||' '||COALESCE(tenant_id,'-') FROM platform_iam.flare_iam_roles
+             WHERE builtin_key IN ('sre','im_admin') ORDER BY 1",
+        )
+        .fetch_all(&mut *tx)
+        .await,
+        "CBR seeded readback",
+    )?;
+    checked(tx.rollback().await, "CBR host seed rollback")?;
+    require(
+        seeded == ["im_admin 19000001", "sre -"],
+        "CBR003 host built-in roles not seeded",
+    )?;
+    pass("CBR003");
+
+    // A key outside the catalog, or a key at another scope, is refused by the foreign key.
+    let mut tx = checked(migrator.begin().await, "CBR refusal transaction")?;
+    for (statement, id) in [
+        (
+            "INSERT INTO platform_iam.flare_iam_roles(scope_type,code,name,builtin_key) VALUES('platform','cbr-x','x','not_in_catalog')",
+            "CBR004 unknown built-in key accepted",
+        ),
+        (
+            "INSERT INTO platform_iam.flare_iam_roles(scope_type,tenant_id,code,name,builtin_key) VALUES('tenant','19000002','cbr-y','y','sre')",
+            "CBR004 platform built-in key accepted at tenant scope",
+        ),
+        (
+            "INSERT INTO platform_iam.flare_iam_roles(scope_type,code,name,builtin_key) VALUES('platform','cbr-z','z','im_admin')",
+            "CBR004 tenant built-in key accepted at platform scope",
+        ),
+    ] {
+        let mut probe = checked(sqlx::Acquire::begin(&mut *tx).await, "CBR savepoint")?;
+        let result = sqlx::query(statement).execute(&mut *probe).await;
+        checked(probe.rollback().await, "CBR savepoint rollback")?;
+        require(sqlstate(result).as_deref() == Some("23503"), id)?;
+    }
+    checked(tx.rollback().await, "CBR refusal rollback")?;
+    pass("CBR004");
+
+    // Dropping a key still used by a role fails the sync; once unused it is removed.
+    checked(
+        sqlx::query("INSERT INTO platform_iam.flare_iam_roles(id,scope_type,code,name,builtin_key) VALUES('19000003','platform','cbr-sre','SRE','sre')")
+            .execute(&migrator)
+            .await,
+        "CBR in-use fixture",
+    )?;
+    require(
+        permission_catalog::sync(
+            checked(migrator.acquire().await, "CBR acquire")?,
+            &IAM.catalog,
+        )
+        .await
+        .is_err()
+            && keys(migrator.clone()).await?.len() == 8,
+        "CBR005 a used built-in role was dropped",
+    )?;
+    checked(
+        sqlx::query("DELETE FROM platform_iam.flare_iam_roles WHERE id='19000003'")
+            .execute(&migrator)
+            .await,
+        "CBR in-use cleanup",
+    )?;
+    checked(
+        permission_catalog::sync(
+            checked(migrator.acquire().await, "CBR acquire")?,
+            &IAM.catalog,
+        )
+        .await,
+        "CBR005 template catalog sync failed",
+    )?;
+    require(
+        keys(migrator.clone()).await? == template_rows
+            && permission_catalog::validate(
+                &mut *checked(migrator.acquire().await, "CBR acquire")?,
+                &IAM.catalog,
+            )
+            .await
+            .is_ok(),
+        "CBR005 template built-in roles not restored",
+    )?;
+    pass("CBR005");
+    migrator.close().await;
     Ok(())
 }
 

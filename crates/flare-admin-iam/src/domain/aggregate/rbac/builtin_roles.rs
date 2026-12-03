@@ -11,6 +11,15 @@ pub enum ScopeType {
     Platform,
     Tenant,
 }
+impl ScopeType {
+    /// The value `scope_type` columns store.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Platform => "platform",
+            Self::Tenant => "tenant",
+        }
+    }
+}
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -146,7 +155,9 @@ impl BuiltinRoles {
         }
         let mut compiled: Vec<CompiledRole> = Vec::with_capacity(rules.len());
         for rule in rules {
+            // A key is a `platform_iam.builtin_roles` row: at most 64 bytes.
             if !valid_code(&rule.key)
+                || rule.key.len() > 64
                 || rule.name.is_empty()
                 || rule.name.len() > 200
                 || rule.restrict_to_pool != (rule.scope_type == ScopeType::Tenant)

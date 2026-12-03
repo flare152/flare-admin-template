@@ -401,6 +401,15 @@ pub async fn seed_new_defaults(
     // The fresh initial model has no prototype role INSERTs. Explicit bootstrap
     // owns this publisher-fenced transaction; create code-owned platform roles
     // here, without a fixed employee ID, automatic login or implicit binding.
+    // Built-in roles come from the catalog sync, which must have run first.
+    if !super::permission_catalog::builtin_roles_match(fenced.transaction(), catalog)
+        .await
+        .map_err(|_| Error::Unavailable)?
+    {
+        return Err(Error::Conflict(
+            "built-in roles differ from the catalog; run the permission catalog sync first".into(),
+        ));
+    }
     let rules = catalog.builtin_roles();
     for rule in rules.rules().filter(|rule| {
         rule.scope_type == crate::domain::aggregate::rbac::builtin_roles::ScopeType::Platform

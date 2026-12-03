@@ -130,6 +130,20 @@ $$;
 ALTER FUNCTION platform_iam.tombstone_employee_access_tokens() OWNER TO platform_iam_owner;
 
 --
+-- Name: builtin_roles; Type: TABLE; Schema: platform_iam; Owner: platform_iam_owner
+--
+
+CREATE TABLE platform_iam.builtin_roles (
+    key character varying(64) NOT NULL,
+    scope_type text NOT NULL,
+    CONSTRAINT builtin_roles_key_check CHECK (((key)::text ~ '^[a-zA-Z0-9][a-zA-Z0-9:_-]{0,63}$'::text)),
+    CONSTRAINT builtin_roles_scope_type_check CHECK ((scope_type = ANY (ARRAY['platform'::text, 'tenant'::text])))
+);
+
+
+ALTER TABLE platform_iam.builtin_roles OWNER TO platform_iam_owner;
+
+--
 -- Name: catalog_state; Type: TABLE; Schema: platform_iam; Owner: platform_iam_owner
 --
 
@@ -288,8 +302,7 @@ CREATE TABLE platform_iam.flare_iam_roles (
     updated_at bigint DEFAULT public.ms_now() CONSTRAINT iam_roles_updated_at_not_null NOT NULL,
     scope_type text DEFAULT 'tenant'::text NOT NULL,
     builtin_key text,
-    CONSTRAINT flare_iam_roles_builtin_key_check CHECK ((builtin_key = ANY (ARRAY['platform_admin'::text, 'security_officer'::text, 'platform_auditor'::text, 'tenant_owner'::text, 'tenant_admin'::text, 'viewer'::text]))),
-    CONSTRAINT flare_iam_roles_builtin_scope CHECK (((builtin_key IS NULL) OR ((builtin_key = ANY (ARRAY['platform_admin'::text, 'security_officer'::text, 'platform_auditor'::text])) = (scope_type = 'platform'::text)))),
+    CONSTRAINT flare_iam_roles_builtin_key_check CHECK ((builtin_key ~ '^[a-zA-Z0-9][a-zA-Z0-9:_-]{0,63}$'::text)),
     CONSTRAINT flare_iam_roles_scope CHECK (((scope_type = 'platform'::text) = (tenant_id IS NULL))),
     CONSTRAINT flare_iam_roles_scope_type_check CHECK ((scope_type = ANY (ARRAY['platform'::text, 'tenant'::text])))
 );
@@ -590,6 +603,22 @@ CREATE VIEW platform_iam_read.staff WITH (security_invoker='true') AS
 
 
 ALTER VIEW platform_iam_read.staff OWNER TO platform_iam_owner;
+
+
+--
+-- Name: builtin_roles builtin_roles_pkey; Type: CONSTRAINT; Schema: platform_iam; Owner: platform_iam_owner
+--
+
+ALTER TABLE ONLY platform_iam.builtin_roles
+    ADD CONSTRAINT builtin_roles_pkey PRIMARY KEY (key);
+
+
+--
+-- Name: builtin_roles builtin_roles_key_scope_type_key; Type: CONSTRAINT; Schema: platform_iam; Owner: platform_iam_owner
+--
+
+ALTER TABLE ONLY platform_iam.builtin_roles
+    ADD CONSTRAINT builtin_roles_key_scope_type_key UNIQUE (key, scope_type);
 
 
 --
@@ -1145,6 +1174,14 @@ ALTER TABLE ONLY platform_iam.flare_staff_mfa_recovery
 
 
 --
+-- Name: flare_iam_roles flare_iam_roles_builtin_role_fkey; Type: FK CONSTRAINT; Schema: platform_iam; Owner: platform_iam_owner
+--
+
+ALTER TABLE ONLY platform_iam.flare_iam_roles
+    ADD CONSTRAINT flare_iam_roles_builtin_role_fkey FOREIGN KEY (builtin_key, scope_type) REFERENCES platform_iam.builtin_roles(key, scope_type);
+
+
+--
 -- Name: flare_iam_role_permissions iam_role_permissions_permission_id_fkey; Type: FK CONSTRAINT; Schema: platform_iam; Owner: platform_iam_owner
 --
 
@@ -1236,6 +1273,15 @@ GRANT USAGE ON SCHEMA platform_iam_read TO platform_api;
 GRANT USAGE ON SCHEMA platform_iam_read TO platform_reader;
 GRANT USAGE ON SCHEMA platform_iam_read TO platform_worker;
 GRANT USAGE ON SCHEMA public TO platform_iam_owner;
+
+
+--
+-- Name: TABLE builtin_roles; Type: ACL; Schema: platform_iam; Owner: platform_iam_owner
+--
+
+GRANT SELECT ON TABLE platform_iam.builtin_roles TO platform_api;
+GRANT SELECT ON TABLE platform_iam.builtin_roles TO platform_reader;
+GRANT SELECT ON TABLE platform_iam.builtin_roles TO platform_worker;
 
 
 --
