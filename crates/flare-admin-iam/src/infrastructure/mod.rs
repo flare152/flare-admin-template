@@ -99,6 +99,11 @@ impl Postgres {
             .map_err(|_| Error::Unauthorized)?
             .unwrap_or(crate::domain::aggregate::rbac::role_binding::BindingScope::Platform);
         let mut tx = self.pool.begin().await.map_err(map_error)?;
+        // One snapshot for the catalog codes and everything the host's ports add.
+        sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            .execute(&mut *tx)
+            .await
+            .map_err(map_error)?;
         let authority =
             crate::infrastructure::postgres_write::rbac::pg::role_bindings::extended_authority(
                 &mut tx, &self.host, subject, &scope,
