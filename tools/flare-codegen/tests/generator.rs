@@ -404,3 +404,22 @@ fn symlink_output_is_rejected() {
     assert!(!outside.0.join("flare-admin-test-asset").exists());
     assert_eq!(fs::read_to_string(f.0.join("Cargo.toml")).unwrap(), cargo);
 }
+#[cfg(unix)]
+#[test]
+fn failed_write_restores_every_shared_file() {
+    use std::os::unix::fs::PermissionsExt;
+    let f = Fixture::new();
+    let workspace = f.workspace();
+    let before = workspace.snapshot().unwrap();
+    let plan = QueryHandler(workspace.clone()).preview(&spec()).unwrap();
+    // Cargo.toml and the frontend files sort before routes.rs, so they are already written.
+    let routes = f.0.join("server/src/interface/http/routes.rs");
+    fs::set_permissions(&routes, fs::Permissions::from_mode(0o444)).unwrap();
+    let error = CommandHandler(workspace.clone())
+        .generate(plan)
+        .unwrap_err()
+        .0;
+    fs::set_permissions(&routes, fs::Permissions::from_mode(0o644)).unwrap();
+    assert!(!error.contains("rollback"), "{error}");
+    assert_eq!(workspace.snapshot().unwrap(), before);
+}

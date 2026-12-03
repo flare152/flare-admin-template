@@ -229,23 +229,34 @@ impl WorkspaceRepository for Workspace {
             }
             Ok(())
         })();
-        if result.is_err() {
-            for (path, old) in originals.into_iter().rev() {
-                match old {
-                    Some(bytes) => {
-                        fs::write(path, bytes)?;
-                    }
-                    None => {
-                        if path.exists() {
-                            fs::remove_file(path)?;
-                        }
-                    }
+        let Err(error) = result else {
+            return Ok(());
+        };
+        // Attempt every restore; a failed one must not leave the rest half-applied.
+        let mut failures = Vec::new();
+        for (path, old) in originals.into_iter().rev() {
+            let restored = match old {
+                Some(bytes) if fs::read(&path).ok().as_deref() != Some(&bytes[..]) => {
+                    fs::write(&path, bytes)
                 }
-            }
-            for directory in created_dirs.into_iter().rev() {
-                let _ = fs::remove_dir(directory);
+                Some(_) => Ok(()),
+                None if path.exists() => fs::remove_file(&path),
+                None => Ok(()),
+            };
+            if let Err(e) = restored {
+                failures.push(format!("{}: {e}", path.display()));
             }
         }
-        result
+        for directory in created_dirs.into_iter().rev() {
+            let _ = fs::remove_dir(directory);
+        }
+        if failures.is_empty() {
+            Err(error)
+        } else {
+            Err(Error(format!(
+                "{error}; rollback also failed for: {}",
+                failures.join("; ")
+            )))
+        }
     }
 }
