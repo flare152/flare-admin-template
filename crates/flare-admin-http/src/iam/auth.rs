@@ -1,4 +1,4 @@
-use crate::iam::browser::{self, StaffCredentialSource};
+use crate::iam::session::Credential;
 use crate::{
     error::{ApiError, ApiResult, ok},
     guard::access::Actor,
@@ -11,8 +11,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use flare_admin_iam::api::{
-    LoginPolicy, Postgres, Profile, handlers::CommandHandler, handlers::QueryHandler,
-    login_domains, staff_sessions::PAT_PREFIX,
+    LoginPolicy, Postgres, Profile, handlers::CommandHandler, handlers::QueryHandler, login_domains,
 };
 use serde_json::{Value, json};
 pub(crate) fn commands<S: AdminHost>(
@@ -38,24 +37,17 @@ pub fn queries<S: AdminHost>(s: &S) -> QueryHandler<Postgres> {
         },
     }
 }
-/// Ends the cookie family (and its access token) that made the request. A personal token is
-/// revoked through `/me/tokens/{id}`, never here.
+/// Ends the cookie family (and its access token) that authenticated the request. A personal
+/// token is revoked through `/me/tokens/{id}`, never here; a host credential has no cookie
+/// family of its own, so it ends none (any cookie riding along may belong to someone else).
 pub async fn logout<S: AdminHost>(
     State(s): State<S>,
-    headers: HeaderMap,
+    Extension(credential): Extension<Credential>,
 ) -> Result<Response, ApiError> {
-    let credentials =
-        browser::parse_staff_credentials(&headers).map_err(|_| ApiError::unauthorized())?;
-    match credentials.source() {
-        StaffCredentialSource::Browser(cookies) => {
-            crate::iam::session::logout_cookie(&s, cookies).await
-        }
-        StaffCredentialSource::PatBearer(token) if token.starts_with(PAT_PREFIX) => {
-            Err(ApiError::bad("个人令牌不能注销会话，请撤销令牌"))
-        }
-        StaffCredentialSource::PatBearer(_) | StaffCredentialSource::Anonymous => {
-            Err(ApiError::unauthorized())
-        }
+    match credential {
+        Credential::Cookie { session } => crate::iam::session::logout_session(&s, &session).await,
+        Credential::PersonalToken { .. } => Err(ApiError::bad("个人令牌不能注销会话，请撤销令牌")),
+        Credential::Host { .. } => Err(ApiError::forbidden()),
     }
 }
 pub async fn me<S: AdminHost>(State(s): State<S>, Extension(a): Extension<Actor>) -> ApiResult {

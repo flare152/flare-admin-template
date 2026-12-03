@@ -220,6 +220,18 @@ pub fn require_csrf(h: &HeaderMap, session: &VerifiedStaffSession) -> Result<(),
     browser::verify_session_csrf(h, &expected, &trusted_origin(h)?).map_err(|_| csrf_denied())
 }
 
+/// A mutation authenticated otherwise (a host credential) that still carries the staff cookie
+/// must pass that cookie's CSRF check: the browser sends the cookie on any cross-site request,
+/// so its presence alone never vouches for the request. A cookie that does not verify refuses.
+pub async fn require_cookie_csrf<S: AdminHost>(s: &S, h: &HeaderMap) -> Result<(), ApiError> {
+    let credentials = browser::parse_staff_credentials(h).map_err(|_| ApiError::unauthorized())?;
+    let StaffCredentialSource::Browser(cookies) = credentials.source() else {
+        return Ok(());
+    };
+    let (_, session) = cookie_session(s, cookies).await?;
+    require_csrf(h, &session)
+}
+
 pub fn mutates(method: &Method) -> bool {
     !matches!(*method, Method::GET | Method::HEAD | Method::OPTIONS)
 }
@@ -406,13 +418,13 @@ fn cleared(error: ApiError) -> Response {
     response
 }
 
-/// Cookie branch of `POST /api/v1/admin/auth/logout`: end the family, revoke the access token
-/// and clear the cookies. The guard has already verified the session and its CSRF nonce.
-pub async fn logout_cookie<S: AdminHost>(
+/// `POST /api/v1/admin/auth/logout` for the cookie session that authenticated the request: end
+/// the family, revoke the access token and clear the cookies. The guard has already verified
+/// the session and its CSRF nonce.
+pub async fn logout_session<S: AdminHost>(
     s: &S,
-    cookies: &StaffCookies,
+    session: &VerifiedStaffSession,
 ) -> Result<Response, ApiError> {
-    let (_, session) = cookie_session(s, cookies).await?;
     bound_store(s)
         .logout(&session.as_claims().sub, &session.as_claims().sid)
         .await?;

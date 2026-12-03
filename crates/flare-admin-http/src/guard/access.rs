@@ -112,16 +112,20 @@ pub async fn access<S: AdminHost>(
         match &actor {
             Err(e) => denial = Some(e.clone()),
             Ok(a) => {
-                // A cookie session mutates only with the double-submit CSRF nonce and a
-                // same-origin browser; token credentials carry no ambient authority.
-                if let Ok(Authenticated {
-                    credential: Credential::Cookie { session },
-                    ..
-                }) = &authenticated
-                    && session::mutates(&method)
-                    && let Err(e) = session::require_csrf(req.headers(), session)
-                {
-                    denial = Some(e);
+                // A mutation carrying the staff cookie needs its double-submit CSRF nonce and a
+                // same-origin browser, whatever credential authenticated it; a bare token
+                // carries no ambient authority.
+                if session::mutates(&method) {
+                    let checked = match &authenticated {
+                        Ok(Authenticated {
+                            credential: Credential::Cookie { session },
+                            ..
+                        }) => session::require_csrf(req.headers(), session),
+                        _ => session::require_cookie_csrf(&s, req.headers()).await,
+                    };
+                    if let Err(e) = checked {
+                        denial = Some(e);
+                    }
                 }
                 // Route ownership is code-only; IAM grants remain live DB checks.
                 match route.access {
