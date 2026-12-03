@@ -1,5 +1,9 @@
 # 变更记录
 
+## v0.2.6（未发布）
+
+- `tenancy::api::Postgres::provision_tenant_in(tx, actor, input, authorized_by)` 多一个参数：授权这次开通的目录权限码。宿主从自己的命令开通租户（例如 IM 控制台按 `im:applications:review` 审批入驻申请）时传自己的码，不再额外要求 `catalog:tenants:create`。执行者仍须是平台员工（租户员工 `Forbidden`），并在调用方事务里实时持有这个码；目录里没有的码以 `Validation` 拒绝。`create_tenant` 的调用方式不变，内部仍用 `catalog:tenants:create`。`tenancy_pg` 覆盖：只持有该码的平台员工能开通，不持有、租户员工与目录外的码都被拒绝。
+
 ## v0.2.5（2026-12-03）
 
 内置角色改由宿主目录声明，IM 控制台的 11 个内置角色（多出 sre、support_operator、billing_ops、im_admin、im_operator）可以直接初始化。接入方式见 README「宿主如何接入」。
