@@ -478,7 +478,8 @@ async fn run() -> Checked<()> {
     )?;
     pass("BRB009");
 
-    // A host outbox replaces IAM's: the role change reaches it and IAM's table stays untouched.
+    // A host outbox replaces IAM's: the role change is routed to it and IAM's table stays
+    // untouched. (The fake keeps events in memory; it proves routing, not transactional coupling.)
     let recorded = Arc::new(Recorded::default());
     let hosted = IamHost {
         outbox: recorded.clone(),
@@ -631,24 +632,35 @@ async fn run() -> Checked<()> {
         ..host.clone()
     };
     require(
-        role_bundle::publish(&pool, &stray, &keys, true)
-            .await
-            .is_err(),
+        matches!(
+            role_bundle::publish(&pool, &stray, &keys, true).await,
+            Err(flare_admin_kernel::api::Error::Unavailable)
+        ),
         "BRB013 host grants for an unrequested role published",
     )?;
     for codes in [
         vec!["admin:dictionaries".to_string()],
         vec!["platform:x".to_string()],
-        overflow,
     ] {
         grants.set(&codes.iter().map(String::as_str).collect::<Vec<_>>());
         require(
-            role_bundle::publish(&pool, &granting, &keys, true)
-                .await
-                .is_err(),
+            matches!(
+                role_bundle::publish(&pool, &granting, &keys, true).await,
+                Err(flare_admin_kernel::api::Error::Unavailable)
+            ),
             "BRB013 invalid host grants published",
         )?;
     }
+    // 1024 host codes pass on their own; with the role's catalog code the role is over the bound.
+    grants.set(&overflow.iter().map(String::as_str).collect::<Vec<_>>());
+    require(
+        matches!(
+            role_bundle::publish(&pool, &granting, &keys, true).await,
+            Err(flare_admin_kernel::api::Error::Validation(message))
+                if message == "role 18000011 holds more than 1024 permission codes"
+        ),
+        "BRB013 a merged role over the per-role bound published",
+    )?;
     let sequence_after: i64 = checked(
         sqlx::query_scalar("SELECT last_value FROM platform_iam.role_change_version")
             .fetch_one(&admin)
