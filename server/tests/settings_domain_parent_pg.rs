@@ -1,5 +1,6 @@
 //! Candidate: real owner Writers + real Catalog parent helper. No DDL/migrate or service here.
-//! Two separate ignored methods: basic has initial-model/no-FK epochs; cancel is initial-model only.
+//! Two separate ignored methods: basic has the initial-model epoch and an orphan-row epoch (the
+//! model has no cross-context foreign key); cancel is initial-model only.
 //! This test composition does not prove private root factories or HTTP authorization.
 use async_trait::async_trait;
 use flare_admin_iam::api::{AppMode, Deployment, DomainBinding};
@@ -70,7 +71,7 @@ impl Fixture {
                 && matches!(lane, "sad_basic" | "sad_cancel"),
             "SAD_NONCE_LANE",
         )?;
-        // Recreated live parents must not recycle the formal epoch's retained app identity.
+        // Each epoch seeds its own parent identities, never one an earlier epoch removed.
         let number = nonce
             .bytes()
             .chain(epoch.bytes())
@@ -286,14 +287,23 @@ async fn image<'e, E: Executor<'e, Database = Postgres>>(e: E) -> Checked<Value>
 async fn unrelated<'e, E: Executor<'e, Database = Postgres>>(e: E, f: &Fixture) -> Checked<Value> {
     checked(sqlx::query_scalar("SELECT jsonb_build_object(\
       'parents',(SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY id),'[]') FROM platform_catalog.tenants t WHERE NOT(id=ANY($1))),\
-      'apps',(SELECT coalesce(jsonb_agg(to_jsonb(a) ORDER BY app_id),'[]') FROM platform_catalog.flare_applications a WHERE NOT(app_id=ANY($1)) AND (tenant_id IS NULL OR NOT(tenant_id=ANY($1)))),\
       'settings',(SELECT coalesce(jsonb_agg(to_jsonb(s) ORDER BY scope),'[]') FROM platform_kernel.flare_settings s WHERE scope<>'global' AND NOT(tenant_id=ANY($1))))")
         .bind(&f.ids).fetch_one(e).await,"SAD_UNRELATED")
 }
 async fn seed(p: &PgPool, f: &Fixture) -> Checked<()> {
     for i in 0..5 {
-        checked(sqlx::query("INSERT INTO platform_catalog.tenants(id,code,name,is_active,im_app_id) VALUES($1,$2,$3,$4,$1)")
-            .bind(&f.ids[i]).bind(f.code(i)).bind(format!("SAD owned {i}")).bind(i!=3).execute(p).await,"SAD_SEED_PARENT")?;
+        checked(
+            sqlx::query(
+                "INSERT INTO platform_catalog.tenants(id,code,name,is_active) VALUES($1,$2,$3,$4)",
+            )
+            .bind(&f.ids[i])
+            .bind(f.code(i))
+            .bind(format!("SAD owned {i}"))
+            .bind(i != 3)
+            .execute(p)
+            .await,
+            "SAD_SEED_PARENT",
+        )?;
     }
     Ok(())
 }
@@ -1138,22 +1148,11 @@ async fn cleanup(p: &PgPool, f: &Fixture, original: &Value, baseline: &Value) ->
         "SAD_OWNED_ZERO",
     )?;
     need(n == 0, "SAD_OWNED_ZERO")?;
-    // Immutable application records remain by Catalog contract, unlike live parent/children.
-    let apps:Vec<(String,String,Option<String>)>=checked(sqlx::query_as(
-        "SELECT app_id,tenant_id,tenant_ref FROM platform_catalog.flare_applications WHERE app_id=ANY($1) ORDER BY app_id")
-        .bind(&f.ids).fetch_all(p).await,"SAD_RETAINED_APPS")?;
-    need(
-        apps.len() == 5
-            && apps.iter().all(|(app, tenant, current)| {
-                f.ids[..5].contains(app) && tenant == app && current.is_none()
-            }),
-        "SAD_RETAINED_APP_SHAPE",
-    )?;
     println!(
         "SAD_RESTORATION {}",
         serde_json::to_string(&json!({
             "owned_parent_settings_domains_zero":true,"full_settings_domains_restored":true,
-            "unowned_rows_unchanged":true,"retained_applications":apps
+            "unowned_rows_unchanged":true
         }))
         .map_err(|_| "SAD_RESTORATION_JSON")?
     );
@@ -1189,25 +1188,43 @@ async fn run(cancel: bool) -> Checked<()> {
         }
     };
     let mut originals: Option<(Value, Value)> = None;
-    let result:Checked<()>=async{
-        guard(&work,&f,&owner,&epoch).await?;guard(&peer,&f,&owner,&epoch).await?;guard(&observer,&f,&owner,&epoch).await?;
-        let before=image(&observer).await?;let unowned=unrelated(&observer,&f).await?;
-        let collision:i64=checked(sqlx::query_scalar("SELECT (SELECT count(*) FROM platform_catalog.tenants WHERE id=ANY($1))\
-            +(SELECT count(*) FROM platform_catalog.flare_applications WHERE app_id=ANY($1) OR tenant_id=ANY($1))")
-            .bind(&f.ids).fetch_one(&observer).await,"SAD_COLLISION")?;
-        need(collision==0,"SAD_COLLISION")?;
-        originals=Some((before,unowned));
-        seed(&work,&f).await?;
-        if cancel{
-            timeout(Duration::from_secs(115),async{
-                for which in 0..3{held_cancel(&work,&peer,&observer,&f,which).await?;}
-                mark("SADPG017");println!("SAD_CANCEL_COMPLETE");Ok::<(),&'static str>(())
-            }).await.map_err(|_|"SAD_METHOD_DEADLINE")?
-        }else{
-            timeout(Duration::from_secs(115),basic_cases(&work,&peer,&observer,&f,&epoch))
-                .await.map_err(|_|"SAD_METHOD_DEADLINE")?
+    let result: Checked<()> = async {
+        guard(&work, &f, &owner, &epoch).await?;
+        guard(&peer, &f, &owner, &epoch).await?;
+        guard(&observer, &f, &owner, &epoch).await?;
+        let before = image(&observer).await?;
+        let unowned = unrelated(&observer, &f).await?;
+        let collision: i64 = checked(
+            sqlx::query_scalar("SELECT count(*) FROM platform_catalog.tenants WHERE id=ANY($1)")
+                .bind(&f.ids)
+                .fetch_one(&observer)
+                .await,
+            "SAD_COLLISION",
+        )?;
+        need(collision == 0, "SAD_COLLISION")?;
+        originals = Some((before, unowned));
+        seed(&work, &f).await?;
+        if cancel {
+            timeout(Duration::from_secs(115), async {
+                for which in 0..3 {
+                    held_cancel(&work, &peer, &observer, &f, which).await?;
+                }
+                mark("SADPG017");
+                println!("SAD_CANCEL_COMPLETE");
+                Ok::<(), &'static str>(())
+            })
+            .await
+            .map_err(|_| "SAD_METHOD_DEADLINE")?
+        } else {
+            timeout(
+                Duration::from_secs(115),
+                basic_cases(&work, &peer, &observer, &f, &epoch),
+            )
+            .await
+            .map_err(|_| "SAD_METHOD_DEADLINE")?
         }
-    }.await;
+    }
+    .await;
     let restored: Checked<()> = if let Some((before, unowned)) = &originals {
         timeout(
             Duration::from_secs(15),
