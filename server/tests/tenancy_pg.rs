@@ -150,6 +150,21 @@ async fn tenant_provisioning_and_hook_follow_the_callers_transaction() {
     .await
     .unwrap();
     assert_eq!(owners, 1, "the owner is provisioned with the tenant");
+    // A database error inside the provisioning savepoint (a duplicate code, 23505) rolls back
+    // only the savepoint: the caller's transaction stays usable and its own write commits.
+    let mut tx = pool.begin().await.unwrap();
+    assert!(
+        tenants
+            .provision_tenant_in(&mut InTx::of(&mut tx), &actor, input("tn-kept"))
+            .await
+            .is_err()
+    );
+    sqlx::query("INSERT INTO platform_catalog.tenants(code,name) VALUES('tn-caller','Caller')")
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    assert!(exists(&pool, "tn-caller").await);
     let tenant_staff = Actor {
         tenant_id: Some(tenant.clone()),
         ..actor.clone()

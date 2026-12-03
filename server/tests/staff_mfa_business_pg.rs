@@ -443,6 +443,63 @@ async fn business(pool: &PgPool, mode: u8) -> Check<()> {
         "MFA assurance evidence",
     )?;
     require(evidence == 2, "MFP042 issue and recheck are audited")?;
+    // A database error inside the recheck's savepoint (its audit insert faults) fails the
+    // recheck and rolls back only the savepoint: the host's transaction stays usable.
+    let faulted = checked(
+        owner
+            .command_assurance(&id, None, &rotated.sid, "cmd-fault")
+            .await,
+        "MFA command assurance before fault",
+    )?;
+    exec(pool,"CREATE FUNCTION public.mfa_recheck_fail() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'owned MFA recheck fault'; END $$; CREATE TRIGGER mfa_recheck_fail BEFORE INSERT ON platform_audit.management_events FOR EACH ROW WHEN (NEW.payload->>'aggregate_id'='cmd-fault') EXECUTE FUNCTION public.mfa_recheck_fail();").await?;
+    let mut command = checked(pool.begin().await, "MFA faulted host transaction")?;
+    require(
+        owner
+            .recheck_command_assurance_in(
+                &mut InTx::of(&mut command),
+                &id,
+                None,
+                &rotated.sid,
+                "cmd-fault",
+                &faulted,
+            )
+            .await
+            .is_err(),
+        "MFP045 a faulted recheck fails",
+    )?;
+    checked(
+        sqlx::query("INSERT INTO platform_kernel.consumer_health(name,recorded,last_received_at) VALUES('mfa-host-write',1,0)")
+            .execute(&mut *command)
+            .await,
+        "MFP046 host transaction usable after a faulted recheck",
+    )?;
+    checked(command.commit().await, "MFA faulted host commit")?;
+    exec(pool,"DROP TRIGGER mfa_recheck_fail ON platform_audit.management_events; DROP FUNCTION public.mfa_recheck_fail();").await?;
+    let kept: bool = checked(
+        sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM platform_kernel.consumer_health WHERE name='mfa-host-write')",
+        )
+        .fetch_one(pool)
+        .await,
+        "MFA host write read",
+    )?;
+    require(kept, "MFP047 the host's own write commits")?;
+    // Without the fault the same recheck passes: the refusal above came from the database.
+    let mut command = checked(pool.begin().await, "MFA unfaulted host transaction")?;
+    checked(
+        owner
+            .recheck_command_assurance_in(
+                &mut InTx::of(&mut command),
+                &id,
+                None,
+                &rotated.sid,
+                "cmd-fault",
+                &faulted,
+            )
+            .await,
+        "MFP048 the recheck passes once the fault is gone",
+    )?;
+    checked(command.commit().await, "MFA unfaulted host commit")?;
     advance(pool, 300_001).await?;
     require(
         owner
