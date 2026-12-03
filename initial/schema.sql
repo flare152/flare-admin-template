@@ -1750,13 +1750,6 @@ ALTER TABLE ONLY platform_iam.flare_auth_refresh_sessions
 
 
 --
--- Name: flare_login_domains flare_login_domains_tenant_id_fkey; Type: FK CONSTRAINT; Schema: platform_iam; Owner: platform_iam_owner
---
-
-
-
-
---
 -- Name: flare_staff_mfa_challenges flare_staff_mfa_challenges_credential_id_fkey; Type: FK CONSTRAINT; Schema: platform_iam; Owner: platform_iam_owner
 --
 
@@ -1789,13 +1782,6 @@ ALTER TABLE ONLY platform_iam.flare_staff_mfa_recovery
 
 
 --
--- Name: flare_iam_employees iam_employees_tenant_id_fkey; Type: FK CONSTRAINT; Schema: platform_iam; Owner: platform_iam_owner
---
-
-
-
-
---
 -- Name: flare_iam_role_permissions iam_role_permissions_permission_id_fkey; Type: FK CONSTRAINT; Schema: platform_iam; Owner: platform_iam_owner
 --
 
@@ -1812,25 +1798,11 @@ ALTER TABLE ONLY platform_iam.flare_iam_role_permissions
 
 
 --
--- Name: flare_iam_roles iam_roles_tenant_id_fkey; Type: FK CONSTRAINT; Schema: platform_iam; Owner: platform_iam_owner
---
-
-
-
-
---
 -- Name: tenant_permissions tenant_permissions_permission_id_fkey; Type: FK CONSTRAINT; Schema: platform_iam; Owner: platform_iam_owner
 --
 
 ALTER TABLE ONLY platform_iam.tenant_permissions
     ADD CONSTRAINT tenant_permissions_permission_id_fkey FOREIGN KEY (permission_id) REFERENCES platform_iam.flare_iam_permissions(id) ON DELETE CASCADE;
-
-
---
--- Name: tenant_permissions tenant_permissions_tenant_id_fkey; Type: FK CONSTRAINT; Schema: platform_iam; Owner: platform_iam_owner
---
-
-
 
 
 --
@@ -1874,17 +1846,15 @@ ALTER TABLE ONLY platform_iam.staff_mail_tokens
 
 
 --
--- Name: flare_jobs flare_jobs_tenant_ref_fkey; Type: FK CONSTRAINT; Schema: platform_kernel; Owner: platform_kernel_owner
+-- Trigger functions run only as triggers; no anonymous EXECUTE entry point.
 --
 
-
-
-
---
--- Name: flare_settings flare_settings_tenant_id_fkey; Type: FK CONSTRAINT; Schema: platform_kernel; Owner: platform_kernel_owner
---
-
-
+REVOKE ALL ON FUNCTION platform_iam.bound_role_guard() FROM PUBLIC;
+REVOKE ALL ON FUNCTION platform_iam.bound_staff_guard() FROM PUBLIC;
+REVOKE ALL ON FUNCTION platform_iam.revoke_employee_sessions() FROM PUBLIC;
+REVOKE ALL ON FUNCTION platform_iam.role_binding_guard() FROM PUBLIC;
+REVOKE ALL ON FUNCTION platform_iam.tombstone_employee_access_tokens() FROM PUBLIC;
+REVOKE ALL ON FUNCTION platform_kernel.require_command_response() FROM PUBLIC;
 
 
 --
@@ -2435,7 +2405,7 @@ REVOKE ALL ON SCHEMA platform_dictionary FROM PUBLIC;
 GRANT USAGE ON SCHEMA platform_dictionary TO platform_api,platform_worker,platform_reader;
 CREATE TABLE platform_dictionary.flare_dictionary_categories (
     id character varying(20) DEFAULT (nextval('public.sq_global_numeric_id'::regclass))::text NOT NULL PRIMARY KEY,
-    tenant_id character varying(20) NOT NULL REFERENCES platform_catalog.tenants(id) ON DELETE CASCADE,
+    tenant_id character varying(20) NOT NULL,
     code character varying(64) NOT NULL,
     name character varying(128) NOT NULL,
     sort_order integer DEFAULT 0 NOT NULL,
@@ -2445,7 +2415,7 @@ CREATE TABLE platform_dictionary.flare_dictionary_categories (
 );
 CREATE TABLE platform_dictionary.flare_dictionaries (
     id character varying(20) DEFAULT (nextval('public.sq_global_numeric_id'::regclass))::text NOT NULL PRIMARY KEY,
-    tenant_id character varying(20) NOT NULL REFERENCES platform_catalog.tenants(id) ON DELETE CASCADE,
+    tenant_id character varying(20) NOT NULL,
     code character varying(64) NOT NULL,
     name character varying(128) NOT NULL,
     description text DEFAULT ''::text NOT NULL,
@@ -2486,7 +2456,7 @@ REVOKE ALL ON SCHEMA platform_files FROM PUBLIC;
 GRANT USAGE ON SCHEMA platform_files TO platform_api,platform_worker,platform_reader;
 CREATE TABLE platform_files.flare_files (
     id character varying(20) DEFAULT (nextval('public.sq_global_numeric_id'::regclass))::text NOT NULL PRIMARY KEY,
-    tenant_id character varying(20) NOT NULL REFERENCES platform_catalog.tenants(id) ON DELETE CASCADE,
+    tenant_id character varying(20) NOT NULL,
     name character varying(180) NOT NULL,
     size_bytes bigint NOT NULL CHECK (size_bytes BETWEEN 1 AND 10485760),
     sha256 character varying(64) NOT NULL,
@@ -2516,7 +2486,7 @@ REVOKE ALL ON SCHEMA platform_asset FROM PUBLIC;
 GRANT USAGE ON SCHEMA platform_asset TO platform_api,platform_worker,platform_reader;
 CREATE TABLE platform_asset.flare_assets (
     id character varying(20) DEFAULT (nextval('public.sq_global_numeric_id'::regclass))::text NOT NULL PRIMARY KEY,
-    tenant_id character varying(20) NOT NULL REFERENCES platform_catalog.tenants(id) ON DELETE CASCADE,
+    tenant_id character varying(20) NOT NULL,
     code character varying(64) NOT NULL CHECK (length(trim(code)) > 0),
     name character varying(128) NOT NULL CHECK (length(trim(name)) > 0),
     location character varying(128) NOT NULL,
