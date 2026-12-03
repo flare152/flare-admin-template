@@ -2,7 +2,11 @@
 """Fail on layout and dependency-direction regressions; runs in `make check`.
 
 - A context crate's `src/` top level holds only lib.rs, error.rs, api.rs, domain, application
-  and infrastructure (file or directory). The kernel is a shared library, not a context.
+  and infrastructure (file or directory). The kernel and the HTTP crate are shared libraries,
+  not contexts.
+- The HTTP crate (`flare-admin-http`) depends on no context but IAM and audit, reaches the
+  kernel, IAM and audit only through their `api`, and executes no SQL (no `sqlx::query`, no SQL
+  text). No context crate depends on it.
 - Domain and application code use neither SQL nor HTTP frameworks.
 - A crate reaches another context only through its `api` module.
 - The server's HTTP interface executes no SQL; SQL lives in context infrastructure and in
@@ -17,10 +21,13 @@ import re
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 LIBRARY = "flare-admin-kernel"
+HTTP = "flare-admin-http"
+HTTP_DEPENDENCIES = {"flare-admin-kernel", "flare-admin-iam", "flare-admin-audit"}
 TOP = {"lib.rs", "error.rs", "api.rs", "domain", "domain.rs", "application", "infrastructure",
        "infrastructure.rs"}
 violations = []
-contexts = sorted(p for p in (ROOT / "crates").glob("flare-admin-*") if p.is_dir() and p.name != LIBRARY)
+contexts = sorted(p for p in (ROOT / "crates").glob("flare-admin-*")
+                  if p.is_dir() and p.name not in (LIBRARY, HTTP))
 names = {p.name.replace("-", "_") for p in contexts} | {LIBRARY.replace("-", "_")}
 
 
@@ -53,6 +60,29 @@ for path in rust(ROOT / "server/src/interface"):
     if re.search(r"sqlx::query", path.read_text()):
         violations.append(f"{path.relative_to(ROOT)}: HTTP interface executes SQL")
 
+
+def http_dependencies(manifest):
+    """flare-admin-* crates a Cargo.toml lists outside the HTTP crate's allowed set."""
+    listed = re.findall(r"^(flare-admin-[a-z-]+)\s*(?:=|\.)", manifest, re.M)
+    return sorted(set(listed) - HTTP_DEPENDENCIES)
+
+
+def http_uses(code):
+    """Paths the HTTP crate may not use: a context other than IAM and audit, anything but `api`."""
+    allowed = {name.replace("-", "_") for name in HTTP_DEPENDENCIES}
+    return sorted({f"{crate}::{rest}" for crate, rest in re.findall(r"\b(flare_admin_[a-z_]+)::(\w+)", code)
+                   if crate != "flare_admin_http" and (crate not in allowed or rest != "api")})
+
+
+def http_sql(code):
+    """SQL execution in HTTP crate source: `sqlx::query*` or a string literal that reads as SQL."""
+    found = ["sqlx::query"] if re.search(r"\bsqlx::query", code) else []
+    for match in LITERAL.finditer(code):
+        text = match.group(2) if match.group(2) is not None else match.group(3)
+        if LOOKS_LIKE_SQL.search(text):
+            found.append(text[:40])
+    return found
+
 LITERAL = re.compile(r'r(#*)"(.*?)"\1|"((?:[^"\\]|\\.)*)"', re.S)
 LOOKS_LIKE_SQL = re.compile(r"\bSELECT\b|\bINSERT\s+INTO\b|\bUPDATE\s+\S+\s+SET\b|\bDELETE\s+FROM\b")
 TARGET = re.compile(r"(?<![\w.])(FROM|JOIN|INTO|UPDATE)\s+([A-Za-z_][\w.]*)(\s*\()?")
@@ -80,6 +110,15 @@ def unqualified(sql, ctes=frozenset()):
 
 
 def self_test():
+    assert http_dependencies('flare-admin-iam.workspace = true\nflare-admin-kernel = { path = "x" }') == []
+    assert http_dependencies('flare-admin-tenancy = { path = "x" }') == ["flare-admin-tenancy"]
+    assert http_uses("flare_admin_iam::api::Actor; flare_admin_kernel::api::TenantId") == []
+    assert http_uses("flare_admin_http::route::Route") == []
+    assert http_uses("flare_admin_iam::IamCoreError") == ["flare_admin_iam::IamCoreError"]
+    assert http_uses("flare_admin_settings::api::Effective") == ["flare_admin_settings::api"]
+    assert http_sql('sqlx::query("SELECT 1")') == ["sqlx::query", "SELECT 1"]
+    assert http_sql('let x = "SELECT id FROM platform_iam.t";') == ["SELECT id FROM platform_iam.t"]
+    assert http_sql('let pool: sqlx::PgPool; "selected"') == []
     assert unqualified("SELECT 1 FROM platform_iam.roles r JOIN platform_iam.bindings b ON true") == []
     assert unqualified("WITH clock AS MATERIALIZED(SELECT 1), x AS (SELECT 2) SELECT * FROM clock JOIN x ON true") == []
     assert unqualified("SELECT 1 FROM pg_stat_activity, unnest($1::text[]) code") == []
@@ -112,6 +151,19 @@ def sql_texts():
 
 
 self_test()
+http = ROOT / "crates" / HTTP
+if http.is_dir():
+    for name in http_dependencies((http / "Cargo.toml").read_text().split("[dev-dependencies]")[0]):
+        violations.append(f"{HTTP}/Cargo.toml: depends on {name} (only kernel, iam and audit)")
+    for path in rust(http / "src"):
+        code = path.read_text()
+        for used in http_uses(code):
+            violations.append(f"{path.relative_to(ROOT)}: uses {used}, only kernel/iam/audit ::api")
+        for sql in http_sql(code):
+            violations.append(f"{path.relative_to(ROOT)}: HTTP crate executes SQL ({sql})")
+    for crate in contexts + [ROOT / "crates" / LIBRARY]:
+        if re.search(rf"^{HTTP}\s*(?:=|\.)", (crate / "Cargo.toml").read_text(), re.M):
+            violations.append(f"{crate.name}/Cargo.toml: a context depends on {HTTP}")
 for path, texts in sql_texts():
     # A query assembled from several literals (format!) names its CTEs in another literal.
     ctes = {name for text in texts for name in CTE.findall(text)}
@@ -122,4 +174,4 @@ for path, texts in sql_texts():
 if violations:
     raise SystemExit("\n".join(sorted(set(violations))))
 print(f"PASS: {len(contexts)} context crates keep their layers, api-only dependencies, SQL-free HTTP"
-      " and schema-qualified SQL")
+      f" ({HTTP}: kernel/iam/audit api only) and schema-qualified SQL")
