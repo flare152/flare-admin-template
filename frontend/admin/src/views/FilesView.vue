@@ -1,142 +1,35 @@
 <script setup lang="ts">
-import { errorMessage, notifyError } from '@/api/errors';
-import { computed } from 'vue';
-
+import { computed, h, onMounted, ref } from 'vue';
 import { t } from '@/i18n';
-
 import ListPage from '@/components/ListPage/ListPage.vue';
-import { ref, h, onMounted } from 'vue';
-import { NButton, NSpace, useMessage, useDialog, type DataTableColumns } from 'naive-ui';
-import { http, unwrap, type ApiResponse } from '@/api/http';
-import { systemGet, systemSave, systemDelete, dateTime, type Page } from '@/api/system';
-import { useAuthStore } from '@/stores/auth';
-interface Asset {
-  id: string;
-  name: string;
-  size_bytes: number;
-  sha256: string;
-  created_at: number;
-  created_by: string;
-}
-const auth = useAuthStore(),
-  message = useMessage(),
-  dialog = useDialog();
-const rows = ref<Asset[]>([]),
-  page = ref(1),
-  total = ref(0),
-  keyword = ref(''),
-  loading = ref(false),
-  uploading = ref(false),
-  progress = ref(0),
-  error = ref(''),
-  show = ref(false),
-  name = ref(''),
-  editing = ref(''),
-  saving = ref(false),
-  picker = ref<HTMLInputElement>();
-const downloading = ref('');
-async function load() {
-  loading.value = true;
-  error.value = '';
-  try {
-    const data = await systemGet<Page<Asset>>('/files', {
-      page: page.value,
-      keyword: keyword.value,
-    });
-    rows.value = data.items;
-    total.value = data.total;
-  } catch (e) {
-    error.value = errorMessage(e);
-  } finally {
-    loading.value = false;
-  }
-}
-async function upload(event: Event) {
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
-  if (!file) return;
-  if (file.size === 0 || file.size > 10 * 1024 * 1024) {
-    message.warning(t('file.sizeInvalid'));
-    input.value = '';
-    return;
-  }
-  uploading.value = true;
-  progress.value = 0;
-  try {
-    const form = new FormData();
-    form.append('file', file);
-    await unwrap(
-      http.post<ApiResponse<Asset>>('/api/v1/admin/system/files', form, {
-        headers: { 'Content-Type': undefined },
-        onUploadProgress: (e) => {
-          progress.value = Math.round((e.loaded / (e.total || file.size)) * 100);
-        },
-      }),
-    );
-    message.success(t('file.uploaded'));
-    page.value = 1;
-    await load();
-  } catch (e) {
-    notifyError(e, message.error);
-  } finally {
-    uploading.value = false;
-    input.value = '';
-  }
-}
-async function download(row: Asset) {
-  downloading.value = row.id;
-  try {
-    const response = await http.get('/api/v1/admin/system/files/' + row.id + '/download', {
-      responseType: 'blob',
-    });
-    const url = URL.createObjectURL(response.data);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = row.name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  } catch (e) {
-    notifyError(e, message.error);
-  } finally {
-    downloading.value = '';
-  }
-}
-function rename(row: Asset) {
-  editing.value = row.id;
-  name.value = row.name;
-  show.value = true;
-}
-async function save() {
-  saving.value = true;
-  try {
-    await systemSave('/files', { name: name.value }, editing.value);
-    show.value = false;
-    message.success(t('file.renamed'));
-    await load();
-  } catch (e) {
-    notifyError(e, message.error);
-  } finally {
-    saving.value = false;
-  }
-}
-function remove(row: Asset) {
-  dialog.warning({
-    title: t('file.deleteTitle'),
-    content: t('file.deleteConfirmation', { name: row.name }),
-    positiveText: t('common.delete'),
-    negativeText: t('common.cancel'),
-    onPositiveClick: async () => {
-      try {
-        await systemDelete('/files', row.id);
-        message.success(t('file.deleted'));
-        await load();
-      } catch (e) {
-        notifyError(e, message.error);
-        return false;
-      }
-    },
-  });
-}
+import { NButton, NSpace, type DataTableColumns } from 'naive-ui';
+import { dateTime } from '@/utils/format';
+import { useFiles, type StoredFile } from '@/viewmodels/system/useFiles';
+const {
+  rows,
+  page,
+  total,
+  keyword,
+  loading,
+  uploading,
+  progress,
+  error,
+  show,
+  name,
+  saving,
+  downloading,
+  canUpload,
+  canDownload,
+  canUpdate,
+  canDelete,
+  load,
+  upload,
+  download,
+  rename,
+  save,
+  remove,
+} = useFiles();
+const picker = ref<HTMLInputElement>();
 function size(n: number) {
   return n >= 1048576
     ? (n / 1048576).toFixed(2) + ' MB'
@@ -144,7 +37,7 @@ function size(n: number) {
       ? (n / 1024).toFixed(1) + ' KB'
       : n + ' B';
 }
-const cols = computed<DataTableColumns<Asset>>(() => [
+const cols = computed<DataTableColumns<StoredFile>>(() => [
   { title: t('file.name'), key: 'name', minWidth: 220, ellipsis: { tooltip: true } },
   { title: t('file.size'), key: 'size_bytes', width: 110, render: (r) => size(r.size_bytes) },
   {
@@ -166,7 +59,7 @@ const cols = computed<DataTableColumns<Asset>>(() => [
     width: 210,
     render: (r) =>
       h(NSpace, {}, () => [
-        auth.hasButton('admin:files:download')
+        canDownload.value
           ? h(
               NButton,
               {
@@ -178,10 +71,10 @@ const cols = computed<DataTableColumns<Asset>>(() => [
               () => t('file.download'),
             )
           : null,
-        auth.hasButton('admin:files:update')
+        canUpdate.value
           ? h(NButton, { text: true, onClick: () => rename(r) }, () => t('file.rename'))
           : null,
-        auth.hasButton('admin:files:delete')
+        canDelete.value
           ? h(NButton, { text: true, type: 'error', onClick: () => remove(r) }, () =>
               t('common.delete'),
             )
@@ -198,7 +91,7 @@ onMounted(load);
       type="file"
       style="display: none"
       :aria-label="t('file.uploadLabel')"
-      @change="upload"
+      @change="upload($event.target as HTMLInputElement)"
     />
     <ListPage
       :loading="loading"
@@ -243,13 +136,9 @@ onMounted(load);
         ><n-button quaternary @click="load">{{ t('common.refresh') }}</n-button></template
       >
       <template #actions
-        ><n-button
-          v-if="auth.hasButton('admin:files:upload')"
-          type="primary"
-          :loading="uploading"
-          @click="picker?.click()"
-          >{{ uploading ? t('file.uploading') + progress + '%' : t('file.upload') }}</n-button
-        ></template
+        ><n-button v-if="canUpload" type="primary" :loading="uploading" @click="picker?.click()">{{
+          uploading ? t('file.uploading') + progress + '%' : t('file.upload')
+        }}</n-button></template
       >
       <template #table
         ><n-data-table flex-height :columns="cols" :data="rows" :bordered="false" :scroll-x="890"

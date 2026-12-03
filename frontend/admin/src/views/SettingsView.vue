@@ -1,9 +1,7 @@
 <script setup lang="ts">
-import { errorMessage, notifyError } from '@/api/errors';
-import { localizedText, t, type Translations } from '@/i18n';
-
+import { localizedText, t } from '@/i18n';
 import TranslationFields from '@/components/TranslationFields.vue';
-import { ref, computed, onMounted } from 'vue';
+import { computed, onMounted } from 'vue';
 import {
   NCard,
   NForm,
@@ -15,47 +13,30 @@ import {
   NAlert,
   NCheckbox,
   NTag,
-  useMessage,
 } from 'naive-ui';
-import { http, unwrap, type ApiResponse } from '@/api/http';
-import { listTenants } from '@/modules/iam/api/tenants';
-import { useAuthStore } from '@/stores/auth';
-type Values = {
-  site_name_i18n?: Translations | null;
-  login_title_i18n?: Translations | null;
-  login_description_i18n?: Translations | null;
-  site_name: string | null;
-  login_title: string | null;
-  login_description: string | null;
-  captcha_enabled: boolean | null;
-};
-type Settings = {
-  mode: 'single' | 'multi';
-  scope: string | null;
-  snapshot: { overrides: Values; inherited: Values; effective: Values; revision: number };
-};
-type Binding = { hostname: string; tenant_id: string };
-const auth = useAuthStore(),
-  message = useMessage(),
-  loading = ref(false),
-  saving = ref(false),
-  error = ref(''),
-  selected = ref(''),
-  data = ref<Settings>(),
-  values = ref<Values>({
-    site_name: null,
-    login_title: null,
-    login_description: null,
-    captcha_enabled: null,
-  });
-const tenants = ref<{ label: string; value: string }[]>([]),
-  bindings = ref<Binding[]>([]),
-  domainSaving = ref(false),
-  domainsReady = ref(false);
-const isPlatform = computed(() => !auth.tenantId && auth.appMode === 'multi');
-/** Login domains are a platform capability with their own code. */
-const canDomains = computed(() => isPlatform.value && auth.hasButton('admin:rbac:tenants:domains'));
-const scopes = computed(() => [{ label: t('settings.defaults'), value: '' }, ...tenants.value]);
+import { useSettings } from '@/viewmodels/system/useSettings';
+const {
+  auth,
+  loading,
+  saving,
+  error,
+  selected,
+  data,
+  values,
+  tenants,
+  bindings,
+  domainSaving,
+  domainsReady,
+  isPlatform,
+  canUpdate,
+  canDomains,
+  scopes,
+  load,
+  save,
+  saveDomains,
+  loadPlatform,
+  start,
+} = useSettings();
 const fields = computed(
   () =>
     [
@@ -79,76 +60,7 @@ const fields = computed(
       },
     ] as const,
 );
-const params = () => (selected.value ? { tenant_id: selected.value } : {});
-async function load() {
-  loading.value = true;
-  error.value = '';
-  data.value = undefined;
-  try {
-    data.value = await unwrap(
-      http.get<ApiResponse<Settings>>('/api/v1/admin/system/settings', { params: params() }),
-    );
-    values.value = { ...data.value.snapshot.overrides };
-  } catch (e) {
-    error.value = errorMessage(e);
-  } finally {
-    loading.value = false;
-  }
-}
-async function save() {
-  if (!data.value) return;
-  saving.value = true;
-  try {
-    data.value = await unwrap(
-      http.put<ApiResponse<Settings>>(
-        '/api/v1/admin/system/settings',
-        { overrides: values.value, revision: data.value.snapshot.revision },
-        { params: params() },
-      ),
-    );
-    values.value = { ...data.value.snapshot.overrides };
-    await auth.ensureMe(true);
-    message.success(t('settings.saved'));
-  } catch (e) {
-    notifyError(e, message.error);
-  } finally {
-    saving.value = false;
-  }
-}
-async function saveDomains() {
-  domainSaving.value = true;
-  try {
-    bindings.value = await unwrap(
-      http.put<ApiResponse<Binding[]>>('/api/v1/admin/system/domains', bindings.value),
-    );
-    message.success(t('settings.domainsSaved'));
-  } catch (e) {
-    notifyError(e, message.error);
-  } finally {
-    domainSaving.value = false;
-  }
-}
-async function loadPlatform() {
-  if (!isPlatform.value) return;
-  domainsReady.value = false;
-  try {
-    const [rows, domains] = await Promise.all([
-      auth.hasButton('catalog:tenants:read') ? listTenants({ limit: 100 }) : [],
-      canDomains.value
-        ? unwrap(http.get<ApiResponse<Binding[]>>('/api/v1/admin/system/domains'))
-        : [],
-    ]);
-    tenants.value = rows.map((t) => ({ label: t.name + ' (' + t.code + ')', value: t.tenant_id }));
-    bindings.value = domains;
-    domainsReady.value = true;
-  } catch (e) {
-    message.error(t('settings.domainsLoadFailed', { reason: errorMessage(e) }));
-  }
-}
-onMounted(async () => {
-  await load();
-  await loadPlatform();
-});
+onMounted(start);
 </script>
 <template>
   <section class="page settings-page">
@@ -169,10 +81,7 @@ onMounted(async () => {
       >{{ error }}<n-button @click="load">{{ t('common.reload') }}</n-button></n-alert
     >
     <n-card :title="t('settings.applicationAndLogin')" :segmented="{ content: true }"
-      ><n-form
-        @submit.prevent="save"
-        :disabled="loading || saving || !auth.hasButton('admin:settings:update')"
-      >
+      ><n-form @submit.prevent="save" :disabled="loading || saving || !canUpdate">
         <n-form-item v-if="isPlatform" :label="t('settings.scope')"
           ><n-select
             v-model:value="selected"
@@ -215,7 +124,7 @@ onMounted(async () => {
                 v-if="values[field.translation] != null"
                 v-model:value="values[field.translation]"
                 :max-length="field.max"
-                :disabled="saving || !auth.hasButton('admin:settings:update')"
+                :disabled="saving || !canUpdate"
               /></div
           ></n-form-item>
           <n-form-item :label="t('settings.captcha')"
@@ -246,12 +155,9 @@ onMounted(async () => {
             {{ t('settings.entryHelp') }}
           </p>
           <n-space
-            ><n-button
-              v-if="auth.hasButton('admin:settings:update')"
-              type="primary"
-              attr-type="submit"
-              :loading="saving"
-              >{{ t('settings.save') }}</n-button
+            ><n-button v-if="canUpdate" type="primary" attr-type="submit" :loading="saving">{{
+              t('settings.save')
+            }}</n-button
             ><n-button :disabled="saving" @click="load">{{ t('common.reload') }}</n-button></n-space
           ></template
         >

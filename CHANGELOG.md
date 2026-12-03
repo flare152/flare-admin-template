@@ -4,6 +4,8 @@
 
 - `scripts/create-project.py` 只改写宿主自有的固定位置（server `bootstrap/project.rs` 的 `SITE_NAME` / `SITE_NAME_EN`、前端 `config.ts`、`compose.yaml` 的 `name:`、`setup.py` 的 `DATABASE` 与 `.env.example`），任何一处找不到或不唯一即报错退出；此前它改写 settings crate 里已不存在的标题，新项目静默保留模板名。`--title` 改为必填，`--title-en` 不给时没有英文名。`index.html` 标题改由 `vite.config.ts` 从 `appConfig.name` 注入，`setup.py` 的四个登录名由 `DATABASE` 派生。`make test` 新增 `scripts/test_create_project.py`：实际生成项目并核对每一处与无残留模板默认值。
 
+- 前端改为 MVVM：页面状态、请求、校验与权限判断移入 `src/viewmodels/`，只有 viewmodel 与 store 导入 `@/api`；`src/modules/iam/api` 并入 `src/api/iam`，上传下载与系统设置的请求收进 `src/api`。权限码常量由 `make contract` 生成到 `src/api/generated/permissions.ts`（`make check` 校验漂移），只经 `stores/auth` 的 `can()` 判断；`auth.hasButton` 与 `v-perm-btn` 指令删除，无权限的操作按钮不再渲染（此前以 `display:none` 隐藏）。`DictionaryView`、`LoginView` 拆为 viewmodel 与 `components/<area>/` 子组件。新增 `frontend/admin/tests/`（`node:test`）：每个 viewmodel 的单测与 `test-web-shape.mjs` 分层门禁，`npm test` 并入 `make check`。侧栏底部显示 `appConfig.name`，不再写死产品名与版本。
+
 ## v0.2.6（2026-12-03）
 
 - `tenancy::api::Postgres::provision_tenant_in(tx, actor, input, authorized_by)` 多一个参数：授权这次开通的目录权限码。宿主从自己的命令开通租户（例如 IM 控制台按 `im:applications:review` 审批入驻申请）时传自己的码，不再额外要求 `catalog:tenants:create`。执行者仍须是平台员工（租户员工 `Forbidden`），并在调用方事务里实时持有这个码；目录里没有的码以 `Validation` 拒绝。`create_tenant` 的调用方式不变，内部仍用 `catalog:tenants:create`。`tenancy_pg` 覆盖：只持有该码的平台员工能开通，不持有、租户员工与目录外的码都被拒绝。

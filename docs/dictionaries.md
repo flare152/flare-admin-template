@@ -20,10 +20,10 @@ const status = ref<string | string[] | null>(null);
 
 增加 `multiple` 启用多选。支持 `disabled`、`clearable`、搜索和 Naive UI Select 透传属性。组件暴露 `reload()`，修改字典后可主动刷新。选中值始终为字符串，清空返回 null，多选返回字符串数组。已有停用值不会自动清除，以免静默修改业务数据。
 
-需要展示标签或自行渲染控件时：
+需要展示标签或自行渲染控件时，在页面的 viewmodel 里使用：
 
 ```ts
-import { useDictionary } from '@/composables/useDictionary';
+import { useDictionary } from '@/viewmodels/system/useDictionary';
 const { options, loading, error, reload, labelOf } = useDictionary('common_status');
 // options: { label: string; value: string }[]
 // labelOf('enabled')，未找到时返回原始值。

@@ -41,7 +41,9 @@ make web
 
 - 使用 Vue + TypeScript + Naive UI，以及现有列表/抽屉结构。
 - 页面包含加载、错误重试、空态、分页和提交反馈。保存失败保留输入。
-- 所有操作按钮使用 auth.hasButton / v-perm-btn；后端权限仍必须校验。
+- MVVM：页面 `views/**/XxxView.vue` 只做展示；状态、请求、校验和权限判断放 `viewmodels/<area>/useXxx.ts`。只有 `viewmodels/` 与 `stores/` 导入 `@/api`（`import type` 除外），API 客户端只在 `src/api/`；页面子组件与样式放 `components/<area>/`。
+- 权限码常量由 `make contract` 从 `contracts/admin/permissions.catalog.json` 生成到 `src/api/generated/permissions.ts`。只经 `stores/auth` 的 `can(PERMISSIONS.X)` 判断；viewmodel 暴露具名布尔值（如 `canCreate`），页面和组件不写权限码；后端权限仍必须校验。
+- 前端测试在 `frontend/admin/tests/`（`node:test`）：每个 viewmodel 一份单测，`tests/contracts/test-web-shape.mjs` 守住以上分层；`npm test` 与 `make check` 都会运行。
 - 菜单 component_path 对应 views/ExampleView.vue，组件必须在前端构建产物内。
 - IDs 始终用 string；UTC 毫秒按本地时区展示。
 - 新增文件相关请求沿用 api/http，multipart 不手动设置 boundary。
@@ -57,7 +59,7 @@ make web
   <ListPage :loading="loading" :error="error" @search="search" @reset="reset">
     <template #search><!-- 查询字段，推荐使用 ListPageSearchField --> </template>
     <template #actions>
-      <n-button v-if="auth.hasButton('admin:example:create')" @click="create">新建</n-button>
+      <n-button v-if="canCreate" @click="create">新建</n-button>
     </template>
     <template #table>
       <n-data-table flex-height :columns="columns" :data="rows" :bordered="false" />

@@ -1,67 +1,11 @@
 <script setup lang="ts">
-import { notifyError } from '@/api/errors';
-import { computed, h, onMounted, ref } from 'vue';
+import { computed, h, onMounted } from 'vue';
 import { t } from '@/i18n';
-import { NButton, useDialog, useMessage, type DataTableColumns } from 'naive-ui';
-import { createMyToken, listMyTokens, revokeMyToken, type PersonalToken } from '@/api/admin';
-import { dateTime } from '@/api/system';
-const message = useMessage(),
-  dialog = useDialog();
-const rows = ref<PersonalToken[]>([]),
-  loading = ref(false),
-  name = ref(''),
-  days = ref<number | null>(90),
-  creating = ref(false),
-  /** The secret is returned once; it is only kept until the user dismisses it. */
-  issued = ref('');
-async function load() {
-  loading.value = true;
-  try {
-    rows.value = await listMyTokens();
-  } catch (e) {
-    notifyError(e, message.error);
-  } finally {
-    loading.value = false;
-  }
-}
-async function create() {
-  if (!name.value.trim()) return message.warning(t('token.nameRequired'));
-  creating.value = true;
-  try {
-    issued.value = (await createMyToken(name.value.trim(), days.value)).token;
-    name.value = '';
-    await load();
-  } catch (e) {
-    notifyError(e, message.error);
-  } finally {
-    creating.value = false;
-  }
-}
-function revoke(row: PersonalToken) {
-  dialog.warning({
-    title: t('token.revoke'),
-    content: t('token.revokeConfirmation', { name: row.name }),
-    positiveText: t('token.revoke'),
-    negativeText: t('common.cancel'),
-    onPositiveClick: async () => {
-      try {
-        await revokeMyToken(row.id);
-        await load();
-      } catch (e) {
-        notifyError(e, message.error);
-        return false;
-      }
-    },
-  });
-}
-async function copy() {
-  try {
-    await navigator.clipboard.writeText(issued.value);
-    message.success(t('user.copied'));
-  } catch {
-    message.error(t('user.copyFailed'));
-  }
-}
+import { NButton, type DataTableColumns } from 'naive-ui';
+import { dateTime } from '@/utils/format';
+import { useProfileTokens, type PersonalToken } from '@/viewmodels/rbac/useProfileTokens';
+const { rows, loading, name, days, creating, issued, load, create, revoke, copy } =
+  useProfileTokens();
 const columns = computed<DataTableColumns<PersonalToken>>(() => [
   { title: t('common.name'), key: 'name' },
   { title: t('token.expiresAt'), key: 'expires_at', render: (r) => dateTime(r.expires_at) },

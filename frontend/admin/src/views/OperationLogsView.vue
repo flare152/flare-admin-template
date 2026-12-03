@@ -1,35 +1,11 @@
 <script setup lang="ts">
-import { errorMessage } from '@/api/errors';
-import { computed } from 'vue';
-
+import { computed, h, onMounted } from 'vue';
 import { t } from '@/i18n';
-
 import ListPage from '@/components/ListPage/ListPage.vue';
-import { ref, h, onMounted } from 'vue';
 import { NTag, type DataTableColumns } from 'naive-ui';
-import { systemGet, dateTime, type OperationLog, type Page } from '@/api/system';
-const rows = ref<OperationLog[]>([]),
-  total = ref(0),
-  page = ref(1),
-  keyword = ref(''),
-  busy = ref(false),
-  error = ref('');
-async function load() {
-  busy.value = true;
-  error.value = '';
-  try {
-    const p = await systemGet<Page<OperationLog>>('/operation-logs', {
-      page: page.value,
-      keyword: keyword.value,
-    });
-    rows.value = p.items;
-    total.value = p.total;
-  } catch (e) {
-    error.value = errorMessage(e);
-  } finally {
-    busy.value = false;
-  }
-}
+import { dateTime } from '@/utils/format';
+import { useOperationLogs, type OperationLog } from '@/viewmodels/system/useOperationLogs';
+const { rows, total, page, keyword, busy, error, load } = useOperationLogs();
 const cols = computed<DataTableColumns<OperationLog>>(() => [
   { title: t('audit.time'), key: 'created_at', width: 185, render: (r) => dateTime(r.created_at) },
   { title: t('audit.actor'), key: 'actor_name', width: 120 },

@@ -1,136 +1,41 @@
 <script setup lang="ts">
-import { errorMessage, notifyError } from '@/api/errors';
-import { computed } from 'vue';
-
+import { computed, h, onMounted, onUnmounted } from 'vue';
 import { t, translateKey } from '@/i18n';
-
-import { ref, h, onMounted, onUnmounted } from 'vue';
-import {
-  NButton,
-  NTag,
-  NSpace,
-  NTooltip,
-  useMessage,
-  useDialog,
-  type DataTableColumns,
-} from 'naive-ui';
-import {
-  systemGet,
-  systemSave,
-  systemDelete,
-  triggerJob,
-  dateTime,
-  type Page,
-  type Job,
-  type JobRun,
-} from '@/api/system';
+import { NButton, NTag, NSpace, NTooltip, type DataTableColumns } from 'naive-ui';
+import { dateTime } from '@/utils/format';
 import ListPage from '@/components/ListPage/ListPage.vue';
-import { useAuthStore } from '@/stores/auth';
-const auth = useAuthStore(),
-  message = useMessage(),
-  dialog = useDialog();
-const rows = ref<Job[]>([]),
-  total = ref(0),
-  page = ref(1),
-  keyword = ref(''),
-  busy = ref(false),
-  saving = ref(false),
-  error = ref(''),
-  show = ref(false),
-  editing = ref(''),
-  runsShow = ref(false),
-  runs = ref<JobRun[]>([]),
-  runTotal = ref(0),
-  runPage = ref(1),
-  runJob = ref(''),
-  runLoading = ref(false),
-  params = ref('{}');
-const blank = () => ({
-  name: '',
-  handler: 'system.heartbeat',
-  cron: '0 */5 * * * *',
-  enabled: false,
-});
-const form = ref(blank()),
-  handlers = ref<{ label: string; value: string }[]>([]);
-async function load() {
-  busy.value = true;
-  error.value = '';
-  try {
-    const p = await systemGet<Page<Job>>('/jobs', { page: page.value, keyword: keyword.value });
-    rows.value = p.items;
-    total.value = p.total;
-  } catch (e) {
-    error.value = errorMessage(e);
-  } finally {
-    busy.value = false;
-  }
-}
-function edit(r?: Job) {
-  editing.value = r?.id || '';
-  form.value = r ? { ...r } : blank();
-  params.value = JSON.stringify(r?.params || {}, null, 2);
-  show.value = true;
-}
-async function save() {
-  saving.value = true;
-  try {
-    const body = { ...form.value, params: JSON.parse(params.value) };
-    await systemSave('/jobs', body, editing.value);
-    show.value = false;
-    message.success(t('job.saved'));
-    await load();
-  } catch (e) {
-    notifyError(e, message.error);
-  } finally {
-    saving.value = false;
-  }
-}
-async function execute(r: Job) {
-  try {
-    await triggerJob(r.id);
-    message.success(t('job.queued'));
-    await load();
-  } catch (e) {
-    notifyError(e, message.error);
-  }
-}
-async function history(id?: string) {
-  if (id) {
-    runJob.value = id;
-    runPage.value = 1;
-  }
-  runLoading.value = true;
-  runsShow.value = true;
-  try {
-    const p = await systemGet<Page<JobRun>>('/jobs/' + runJob.value + '/runs', {
-      page: runPage.value,
-    });
-    runs.value = p.items;
-    runTotal.value = p.total;
-  } catch (e) {
-    notifyError(e, message.error);
-  } finally {
-    runLoading.value = false;
-  }
-}
-function remove(r: Job) {
-  dialog.warning({
-    title: t('job.deleteTitle'),
-    content: t('job.deleteConfirmation', { name: r.name }),
-    positiveText: t('common.delete'),
-    negativeText: t('common.cancel'),
-    onPositiveClick: async () => {
-      try {
-        await systemDelete('/jobs', r.id);
-        await load();
-      } catch (e) {
-        notifyError(e, message.error);
-        return false;
-      }
-    },
-  });
-}
+import { useJobs, type Job, type JobRun } from '@/viewmodels/system/useJobs';
+const {
+  rows,
+  total,
+  page,
+  keyword,
+  busy,
+  saving,
+  error,
+  show,
+  editing,
+  runsShow,
+  runs,
+  runTotal,
+  runPage,
+  runLoading,
+  params,
+  form,
+  handlers,
+  canCreate,
+  canUpdate,
+  canRun,
+  canDelete,
+  load,
+  edit,
+  save,
+  execute,
+  history,
+  remove,
+  start,
+  stop,
+} = useJobs();
 const cols = computed<DataTableColumns<Job>>(() => [
   { title: t('job.name'), key: 'name', minWidth: 150 },
   {
@@ -179,16 +84,16 @@ const cols = computed<DataTableColumns<Job>>(() => [
     width: 250,
     render: (r) =>
       h(NSpace, {}, () => [
-        auth.hasButton('admin:jobs:update')
+        canUpdate.value
           ? h(NButton, { text: true, onClick: () => edit(r) }, () => t('common.edit'))
           : null,
-        auth.hasButton('admin:jobs:run')
+        canRun.value
           ? h(NButton, { text: true, type: 'primary', onClick: () => execute(r) }, () =>
               t('job.runNow'),
             )
           : null,
         h(NButton, { text: true, onClick: () => history(r.id) }, () => t('job.history')),
-        auth.hasButton('admin:jobs:delete')
+        canDelete.value
           ? h(NButton, { text: true, type: 'error', onClick: () => remove(r) }, () =>
               t('common.delete'),
             )
@@ -196,19 +101,8 @@ const cols = computed<DataTableColumns<Job>>(() => [
       ]),
   },
 ]);
-let timer: ReturnType<typeof setInterval>;
-onMounted(async () => {
-  await load();
-  try {
-    handlers.value = await systemGet('/job-handlers');
-  } catch (e) {
-    notifyError(e, message.error);
-  }
-  timer = setInterval(() => {
-    if (runsShow.value) void history();
-  }, 4000);
-});
-onUnmounted(() => clearInterval(timer));
+onMounted(start);
+onUnmounted(stop);
 const runCols = computed<DataTableColumns<JobRun>>(() => [
   {
     title: t('job.startedAt'),
@@ -295,7 +189,7 @@ const runCols = computed<DataTableColumns<JobRun>>(() => [
         }}</n-button></template
       >
       <template #actions
-        ><n-button v-if="auth.hasButton('admin:jobs:create')" type="primary" @click="edit()">{{
+        ><n-button v-if="canCreate" type="primary" @click="edit()">{{
           t('job.createWithIcon')
         }}</n-button></template
       >

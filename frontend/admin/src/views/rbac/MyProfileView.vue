@@ -76,10 +76,8 @@
 </template>
 
 <script setup lang="ts">
-import { notifyError } from '@/api/errors';
 import { t } from '@/i18n';
-
-import { computed, onMounted, ref } from 'vue';
+import { onMounted } from 'vue';
 import {
   NAlert,
   NButton,
@@ -92,109 +90,12 @@ import {
   NSpace,
   NSpin,
   NText,
-  useMessage,
 } from 'naive-ui';
-import type { AdminMe, ProfileUpdate } from '@/api/admin';
-import { fetchAdminMe, updateAdminMe } from '@/api/admin';
-import { useAuthStore } from '@/stores/auth';
-import ProfileMfaCard from './ProfileMfaCard.vue';
-import ProfileTokensCard from './ProfileTokensCard.vue';
-
-const message = useMessage();
-const auth = useAuthStore();
-const loading = ref(false);
-const saving = ref(false);
-const detail = ref<AdminMe | null>(null);
-
-const form = ref({
-  display_name: '',
-  password: '',
-  current_password: '',
-  avatar: '',
-  phone: '',
-  email: '',
-});
-
-const accountKindLabel = computed(() => {
-  const k = detail.value?.account_kind;
-  if (k === 'employee') return t('profile.administrator');
-
-  return '—';
-});
-
-function applyDetail(m: AdminMe) {
-  detail.value = m;
-  form.value = {
-    display_name: m.name?.trim() ?? '',
-    password: '',
-    current_password: '',
-    avatar: typeof m.avatar === 'string' ? m.avatar : '',
-    phone: typeof m.phone === 'string' ? m.phone : '',
-    email: typeof m.email === 'string' ? m.email : '',
-  };
-}
-
-async function reload() {
-  loading.value = true;
-  try {
-    const me = await fetchAdminMe();
-    applyDetail(me);
-  } catch (e: unknown) {
-    notifyError(e, message.error);
-  } finally {
-    loading.value = false;
-  }
-}
-
-async function submit() {
-  saving.value = true;
-  try {
-    const body: ProfileUpdate = { display_name: form.value.display_name.trim() };
-    const pw = form.value.password.trim();
-    const current = form.value.current_password;
-    const prevEm = detail.value?.email?.trim() ?? '';
-    const em = form.value.email.trim();
-    // A new password or recovery email must be confirmed with the current password.
-    if ((pw || em !== prevEm) && !current) {
-      message.warning(t('profile.currentPasswordRequired'));
-      return;
-    }
-    if (pw) body.password = pw;
-    if (current) body.current_password = current;
-    const prevAv = detail.value?.avatar?.trim() ?? '';
-    const av = form.value.avatar.trim();
-    if (av !== prevAv) body.avatar = av || null;
-    const prevPh = detail.value?.phone?.trim() ?? '';
-    const ph = form.value.phone.trim();
-    if (ph !== prevPh) body.phone = ph || null;
-    if (em !== prevEm) body.email = em || null;
-
-    if (!body.display_name) {
-      message.warning(t('profile.displayNameHelp'));
-      return;
-    }
-
-    const updated = await updateAdminMe(body);
-    applyDetail(updated);
-    form.value.password = '';
-    if (pw) {
-      auth.logout();
-      message.success(t('profile.passwordChanged'));
-      window.location.assign('/login');
-      return;
-    }
-    await auth.ensureMe(true);
-    message.success(t('common.saved'));
-  } catch (e: unknown) {
-    notifyError(e, message.error);
-  } finally {
-    saving.value = false;
-  }
-}
-
-onMounted(() => {
-  void reload();
-});
+import ProfileMfaCard from '@/components/rbac/ProfileMfaCard.vue';
+import ProfileTokensCard from '@/components/rbac/ProfileTokensCard.vue';
+import { useMyProfile } from '@/viewmodels/rbac/useMyProfile';
+const { auth, loading, saving, detail, form, accountKindLabel, reload, submit } = useMyProfile();
+onMounted(reload);
 </script>
 
 <style scoped>

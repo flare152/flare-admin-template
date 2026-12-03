@@ -8,6 +8,7 @@ import {
   type RouteRecordRaw,
 } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
+import type { PermissionCode } from '@/api/generated/permissions';
 import { menuLeaves } from './menu';
 
 const menuRoutes: RouteRecordRaw[] = menuLeaves().map((n) => ({
@@ -73,8 +74,8 @@ router.beforeEach(async (to) => {
   if (to.meta.public) return signedIn && to.name === 'login' ? { name: 'overview' } : true;
   if (!signedIn) return { name: 'login', query: { redirect: to.fullPath } };
   if (auth.mustChangePassword && to.name !== 'rbac-my-profile') return { name: 'rbac-my-profile' };
-  const code = to.meta.permissionCode as string | undefined;
-  if (code && !auth.hasButton(code)) return { name: 'overview' };
+  const code = to.meta.permissionCode as PermissionCode | undefined;
+  if (code && !auth.can(code)) return { name: 'overview' };
   if (to.meta.tenantOnly && !auth.tenantId) return { name: 'overview' };
   return true;
 });

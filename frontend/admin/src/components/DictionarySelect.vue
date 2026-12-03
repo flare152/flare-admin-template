@@ -2,7 +2,7 @@
 import { t } from '@/i18n';
 
 import { NSelect, NButton } from 'naive-ui';
-import { useDictionary } from '@/composables/useDictionary';
+import { useDictionary } from '@/viewmodels/system/useDictionary';
 defineOptions({ inheritAttrs: false });
 const props = withDefaults(
   defineProps<{

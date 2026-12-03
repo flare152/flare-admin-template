@@ -1,32 +1,8 @@
 <script setup lang="ts">
-import { errorMessage } from '@/api/errors';
-import { computed, ref, onMounted } from 'vue';
+import { onMounted } from 'vue';
 import { t, menuLabel, localizedDateTime } from '@/i18n';
-import { fetchMyNotices, type MyNotice } from '@/api/admin';
-import { useAuthStore } from '@/stores/auth';
-import { menuLeaves, visibleMenu } from '@/router/menu';
-const auth = useAuthStore(),
-  notices = ref<MyNotice[]>([]),
-  error = ref(''),
-  loading = ref(false);
-const links = computed(() =>
-  menuLeaves(visibleMenu(auth.permissionCodes, !!auth.tenantId)).filter(
-    (n) => n.route_name !== 'overview',
-  ),
-);
-const alertType = (level: MyNotice['level']) =>
-  level === 'critical' ? 'error' : level === 'warning' ? 'warning' : 'info';
-async function load() {
-  loading.value = true;
-  error.value = '';
-  try {
-    notices.value = await fetchMyNotices();
-  } catch (e) {
-    error.value = errorMessage(e);
-  } finally {
-    loading.value = false;
-  }
-}
+import { noticeAlertType as alertType, useOverview } from '@/viewmodels/home/useOverview';
+const { auth, notices, error, loading, links, load } = useOverview();
 onMounted(load);
 </script>
 <template>

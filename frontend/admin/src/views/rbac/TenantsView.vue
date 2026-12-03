@@ -1,105 +1,31 @@
 <script setup lang="ts">
-import { errorMessage, notifyError } from '@/api/errors';
 import { localizedDateTime, t } from '@/i18n';
-
 import ListPage from '@/components/ListPage/ListPage.vue';
-import { ref, h, onMounted, computed } from 'vue';
-import { NButton, NTag, useMessage, type DataTableColumns } from 'naive-ui';
-import { listTenants, createTenant, updateTenant, type IamTenant } from '@/modules/iam/api';
-import { useAuthStore } from '@/stores/auth';
-const PAGE_SIZE = 20;
-const message = useMessage(),
-  auth = useAuthStore(),
-  rows = ref<IamTenant[]>([]),
-  keyword = ref(''),
-  page = ref(1),
-  loading = ref(false),
-  saving = ref(false),
-  show = ref(false),
-  editing = ref<IamTenant | null>(null),
-  error = ref('');
-const blank = () => ({
-  code: '',
-  name: '',
-  is_active: true,
-  username: '',
-  password: '',
-  display_name: '',
-  email: '',
-});
-const form = ref(blank());
-/** One key per create form: a retried submission is deduplicated by the server. */
-let idempotencyKey = '';
-// The catalog list has no total; one extra page stays reachable while a page is full.
-const itemCount = computed(
-  () =>
-    (page.value - 1) * PAGE_SIZE + rows.value.length + (rows.value.length === PAGE_SIZE ? 1 : 0),
-);
-async function load() {
-  loading.value = true;
-  error.value = '';
-  try {
-    rows.value = await listTenants({
-      keyword: keyword.value.trim() || undefined,
-      limit: PAGE_SIZE,
-      offset: (page.value - 1) * PAGE_SIZE,
-    });
-  } catch (e) {
-    error.value = errorMessage(e);
-  } finally {
-    loading.value = false;
-  }
-}
-function search() {
-  page.value = 1;
-  void load();
-}
-function edit(row?: IamTenant) {
-  editing.value = row || null;
-  form.value = row
-    ? { ...blank(), code: row.code, name: row.name, is_active: row.is_active }
-    : blank();
-  idempotencyKey = row ? '' : crypto.randomUUID();
-  show.value = true;
-}
-async function save() {
-  const f = form.value;
-  saving.value = true;
-  try {
-    if (editing.value)
-      await updateTenant(editing.value.tenant_id, {
-        revision: editing.value.revision,
-        name: f.name.trim(),
-        is_active: f.is_active,
-      });
-    else {
-      if (!f.username.trim() || f.password.length < 12) {
-        message.warning(t('tenant.adminRequired'));
-        return;
-      }
-      await createTenant(
-        {
-          code: f.code.trim(),
-          name: f.name.trim(),
-          owner: {
-            username: f.username.trim(),
-            password: f.password,
-            display_name: f.display_name.trim() || t('tenant.administrator'),
-            email: f.email.trim() || null,
-          },
-        },
-        idempotencyKey,
-      );
-    }
-    show.value = false;
-    message.success(t('tenant.saved'));
-    await load();
-  } catch (e) {
-    notifyError(e, message.error);
-  } finally {
-    saving.value = false;
-  }
-}
+import { h, onMounted, computed } from 'vue';
+import { NButton, NTag, type DataTableColumns } from 'naive-ui';
+import {
+  TENANT_PAGE_SIZE as PAGE_SIZE,
+  useTenants,
+  type IamTenant,
+} from '@/viewmodels/rbac/useTenants';
+const {
+  rows,
+  keyword,
+  page,
+  loading,
+  saving,
+  show,
+  editing,
+  error,
+  form,
+  canCreate,
+  canUpdate,
+  itemCount,
+  load,
+  search,
+  edit,
+  save,
+} = useTenants();
 const cols = computed<DataTableColumns<IamTenant>>(() => [
   { title: t('tenant.name'), key: 'name', minWidth: 160 },
   { title: t('common.code'), key: 'code', minWidth: 120 },
@@ -124,7 +50,7 @@ const cols = computed<DataTableColumns<IamTenant>>(() => [
     key: 'actions',
     width: 100,
     render: (r) =>
-      auth.hasButton('catalog:tenants:update')
+      canUpdate.value
         ? h(NButton, { text: true, onClick: () => edit(r) }, () => t('common.edit'))
         : '—',
   },
@@ -150,7 +76,7 @@ onMounted(load);
           @keyup.enter="search"
       /></template>
       <template #actions
-        ><n-button v-if="auth.hasButton('catalog:tenants:create')" type="primary" @click="edit()">{{
+        ><n-button v-if="canCreate" type="primary" @click="edit()">{{
           t('tenant.createWithIcon')
         }}</n-button></template
       >

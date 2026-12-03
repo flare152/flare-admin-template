@@ -1,4 +1,3 @@
-import { localizedDateTime } from '@/i18n';
 import { http, unwrap, type ApiResponse } from './http';
 export interface Page<T> {
   items: T[];
@@ -77,4 +76,3 @@ export const systemDelete = (path: string, id: string) =>
   unwrap(http.delete<ApiResponse<string>>(base + path + '/' + id));
 export const triggerJob = (id: string) =>
   unwrap(http.post<ApiResponse<string>>(base + '/jobs/' + id + '/run'));
-export const dateTime = (value: number) => (value ? localizedDateTime(value) : '—');

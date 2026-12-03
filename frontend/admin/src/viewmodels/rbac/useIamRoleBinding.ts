@@ -3,16 +3,8 @@ import { computed, ref } from 'vue';
 import { useMessage } from 'naive-ui';
 import { useAuthStore } from '@/stores/auth';
 import { notifyError } from '@/api/errors';
-import {
-  assignEmployeeRole,
-  listEmployeeRoles,
-  listRoles,
-  removeEmployeeRole,
-} from '@/modules/iam/api';
-
-/** Viewing an employee's roles needs the read code; changing them needs `:manage`. */
-export const RBAC_EMPLOYEES_ASSIGN_ROLES = 'admin:rbac:employees:assign_roles';
-export const RBAC_EMPLOYEES_ASSIGN_ROLES_MANAGE = 'admin:rbac:employees:assign_roles:manage';
+import { assignEmployeeRole, listEmployeeRoles, listRoles, removeEmployeeRole } from '@/api/iam';
+import { PERMISSIONS } from '@/api/generated/permissions';
 
 export type IamRoleBindingSubject = { id: string; username: string; label: string };
 
@@ -21,12 +13,15 @@ export function useIamRoleBinding(resolveTenant: () => string) {
   const auth = useAuthStore();
   const message = useMessage();
 
+  // Viewing an employee's roles needs the read code; changing them needs `:manage`.
   const canOpenRolesModal = computed(
     () =>
-      auth.hasButton(RBAC_EMPLOYEES_ASSIGN_ROLES) ||
-      auth.hasButton(RBAC_EMPLOYEES_ASSIGN_ROLES_MANAGE),
+      auth.can(PERMISSIONS.ADMIN_RBAC_EMPLOYEES_ASSIGN_ROLES) ||
+      auth.can(PERMISSIONS.ADMIN_RBAC_EMPLOYEES_ASSIGN_ROLES_MANAGE),
   );
-  const canSaveRoleBinding = computed(() => auth.hasButton(RBAC_EMPLOYEES_ASSIGN_ROLES_MANAGE));
+  const canSaveRoleBinding = computed(() =>
+    auth.can(PERMISSIONS.ADMIN_RBAC_EMPLOYEES_ASSIGN_ROLES_MANAGE),
+  );
 
   const showRoles = ref(false);
   const roleBindingSubject = ref<IamRoleBindingSubject | null>(null);

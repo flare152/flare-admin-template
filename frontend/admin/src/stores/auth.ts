@@ -2,6 +2,7 @@ import { t, localizedText } from '@/i18n';
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { AdminMe, StaffSession } from '@/api/admin';
+import type { PermissionCode } from '@/api/generated/permissions';
 import { appConfig } from '@/config';
 
 /** Session state only; the credential itself lives in HttpOnly cookies the script never sees. */
@@ -77,8 +78,9 @@ export const useAuthStore = defineStore('auth', () => {
 
   const ensureMe = (force = false) => ensureSession(force);
 
-  function hasButton(code: string): boolean {
-    return !!code && permissionCodes.value.includes(code);
+  /** The one permission check; callers pass a generated `PERMISSIONS` constant. */
+  function can(code: PermissionCode): boolean {
+    return permissionCodes.value.includes(code);
   }
 
   return {
@@ -98,6 +100,6 @@ export const useAuthStore = defineStore('auth', () => {
     logout,
     ensureSession,
     ensureMe,
-    hasButton,
+    can,
   };
 });

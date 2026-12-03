@@ -1,123 +1,34 @@
 <script setup lang="ts">
-import { errorMessage, notifyError } from '@/api/errors';
-import { computed, h, onMounted, ref } from 'vue';
+import { computed, h, onMounted } from 'vue';
 import { t } from '@/i18n';
-import { NButton, NSpace, NTag, useMessage, type DataTableColumns } from 'naive-ui';
+import { NButton, NSpace, NTag, type DataTableColumns } from 'naive-ui';
 import ListPage from '@/components/ListPage/ListPage.vue';
-import { dateTime } from '@/api/system';
+import { dateTime } from '@/utils/format';
 import {
-  deleteNotice,
-  listNotices,
-  saveNotice,
+  NOTICE_PAGE_SIZE as PAGE_SIZE,
+  noticeLevelTag as levelTag,
+  useNotices,
   type Notice,
-  type NoticeInput,
-  type NoticeLevel,
-} from '@/api/notices';
-import { useAuditReason } from '@/composables/useAuditReason';
-import { useAuthStore } from '@/stores/auth';
-const PAGE_SIZE = 20;
-const auth = useAuthStore(),
-  message = useMessage(),
-  confirmWithReason = useAuditReason();
-const rows = ref<Notice[]>([]),
-  total = ref(0),
-  page = ref(1),
-  keyword = ref(''),
-  loading = ref(false),
-  error = ref(''),
-  show = ref(false),
-  saving = ref(false),
-  editing = ref<Notice>();
-const canWrite = computed(() => auth.hasButton('admin:notices:write'));
-const blank = () => ({
-  title: '',
-  body: '',
-  level: 'info' as NoticeLevel,
-  /** Comma or space separated employee IDs; empty means everyone. */
-  audience: '',
-  starts_at: null as number | null,
-  ends_at: null as number | null,
-  is_active: true,
-});
-const form = ref(blank());
-const levels = computed(() =>
-  (['info', 'warning', 'critical'] as const).map((value) => ({
-    value,
-    label: t(`notice.level.${value}`),
-  })),
-);
-const levelTag = (level: NoticeLevel) =>
-  level === 'critical' ? 'error' : level === 'warning' ? 'warning' : 'info';
-async function load() {
-  loading.value = true;
-  error.value = '';
-  try {
-    const result = await listNotices(page.value, PAGE_SIZE, keyword.value.trim() || undefined);
-    rows.value = result.items;
-    total.value = result.total;
-  } catch (e) {
-    error.value = errorMessage(e);
-  } finally {
-    loading.value = false;
-  }
-}
-function search() {
-  page.value = 1;
-  void load();
-}
-function edit(row?: Notice) {
-  editing.value = row;
-  form.value = row
-    ? {
-        title: row.title,
-        body: row.body,
-        level: row.level,
-        audience: row.audience === '*' ? '' : row.audience.join(', '),
-        starts_at: row.starts_at,
-        ends_at: row.ends_at,
-        is_active: row.is_active,
-      }
-    : blank();
-  show.value = true;
-}
-async function save() {
-  const f = form.value;
-  const ids = f.audience.split(/[\s,]+/).filter(Boolean);
-  if (!f.title.trim()) return message.warning(t('notice.titleRequired'));
-  if (ids.some((id) => !/^[0-9]{1,20}$/.test(id)))
-    return message.warning(t('notice.audienceInvalid'));
-  const input: NoticeInput = {
-    title: f.title.trim(),
-    body: f.body,
-    level: f.level,
-    audience: ids.length ? ids : '*',
-    starts_at: f.starts_at,
-    ends_at: f.ends_at,
-    is_active: f.is_active,
-  };
-  saving.value = true;
-  try {
-    await saveNotice(input, editing.value?.id);
-    show.value = false;
-    message.success(t('common.saved'));
-    await load();
-  } catch (e) {
-    notifyError(e, message.error);
-  } finally {
-    saving.value = false;
-  }
-}
-function remove(row: Notice) {
-  confirmWithReason(
-    t('common.delete'),
-    t('notice.deleteConfirmation', { name: row.title }),
-    async (reason) => {
-      await deleteNotice(row.id, reason);
-      message.success(t('common.deleted'));
-      await load();
-    },
-  );
-}
+} from '@/viewmodels/system/useNotices';
+const {
+  rows,
+  total,
+  page,
+  keyword,
+  loading,
+  error,
+  show,
+  saving,
+  editing,
+  form,
+  canWrite,
+  levels,
+  load,
+  search,
+  edit,
+  save,
+  remove,
+} = useNotices();
 const columns = computed<DataTableColumns<Notice>>(() => [
   { title: t('notice.titleField'), key: 'title', minWidth: 180, ellipsis: { tooltip: true } },
   {

@@ -1,10 +1,6 @@
 <script setup lang="ts">
-import { errorMessage, notifyError } from '@/api/errors';
-import { computed } from 'vue';
-
+import { computed, h, onMounted } from 'vue';
 import { t } from '@/i18n';
-
-import { ref, h, onMounted } from 'vue';
 import {
   NButton,
   NTag,
@@ -19,131 +15,39 @@ import {
   NDataTable,
   NPagination,
   NEmpty,
-  useMessage,
-  useDialog,
   type DataTableColumns,
 } from 'naive-ui';
-import { dateTime } from '@/api/system';
+import { dateTime } from '@/utils/format';
 import ListPage from '@/components/ListPage/ListPage.vue';
-import { useAuthStore } from '@/stores/auth';
-import { listAsset, saveAsset, deleteAsset, type AssetInput, type AssetRecord } from '@/api/asset';
-const title = computed(() => t('asset.title')),
-  auth = useAuthStore(),
-  message = useMessage(),
-  dialog = useDialog();
-const rows = ref<AssetRecord[]>([]),
-  total = ref(0),
-  page = ref(1),
-  keyword = ref(''),
-  loading = ref(false),
-  error = ref(''),
-  show = ref(false),
-  saving = ref(false),
-  editing = ref<AssetRecord>();
-const empty = (): AssetInput => ({
-  code: '',
-  name: '',
-  location: '',
-  custodian: '',
-  description: '',
-  quantity: 1,
-  is_active: true,
-});
-const form = ref<AssetInput>(empty());
-const status = ref<string | string[] | null>('enabled');
-const statusOptions = computed(() => [
-  { label: t('common.enabled'), value: 'enabled' },
-  { label: t('common.disabled'), value: 'disabled' },
-]);
-const statusLabel = (value: string) =>
-  statusOptions.value.find((option) => option.value === value)?.label ?? value;
-const statusCode = (active: boolean) => (active ? 'enabled' : 'disabled');
-async function refresh() {
-  await load();
-}
-let request = 0;
-async function load() {
-  const current = ++request;
-  loading.value = true;
-  error.value = '';
-  try {
-    const result = await listAsset(page.value, keyword.value);
-    if (current === request) {
-      rows.value = result.items;
-      total.value = result.total;
-    }
-  } catch (e) {
-    if (current === request) error.value = errorMessage(e);
-  } finally {
-    if (current === request) loading.value = false;
-  }
-}
-function search() {
-  page.value = 1;
-  void load();
-}
-function edit(row?: AssetRecord) {
-  editing.value = row;
-  form.value = row
-    ? {
-        code: row.code,
-        name: row.name,
-        location: row.location,
-        custodian: row.custodian,
-        description: row.description,
-        quantity: row.quantity,
-        is_active: row.is_active,
-      }
-    : empty();
-  status.value = statusCode(form.value.is_active);
-  show.value = true;
-}
-async function save() {
-  if (saving.value) return;
-  if (!form.value.code.trim() || !form.value.name.trim()) {
-    message.warning(t('asset.required'));
-    return;
-  }
-  if (form.value.quantity < 0) {
-    message.warning(t('asset.quantityInvalid'));
-    return;
-  }
-  if (status.value !== 'enabled' && status.value !== 'disabled') {
-    message.warning(t('asset.statusInvalid'));
-    return;
-  }
-  form.value.is_active = status.value === 'enabled';
-  saving.value = true;
-  try {
-    await saveAsset(form.value, editing.value);
-    show.value = false;
-    message.success(t('common.savedSuccess'));
-    await load();
-  } catch (e) {
-    notifyError(e, message.error);
-  } finally {
-    saving.value = false;
-  }
-}
-function remove(row: AssetRecord) {
-  dialog.warning({
-    title: t('asset.deleteTitle'),
-    content: t('common.deleteNamed', { name: row.name }),
-    positiveText: t('common.delete'),
-    negativeText: t('common.cancel'),
-    onPositiveClick: async () => {
-      try {
-        await deleteAsset(row);
-        if (rows.value.length === 1 && page.value > 1) page.value--;
-        await load();
-        message.success(t('common.deleted'));
-      } catch (e) {
-        notifyError(e, message.error);
-        return false;
-      }
-    },
-  });
-}
+import {
+  assetStatusCode as statusCode,
+  useAssets,
+  type AssetRecord,
+} from '@/viewmodels/examples/useAssets';
+const title = computed(() => t('asset.title'));
+const {
+  rows,
+  total,
+  page,
+  keyword,
+  loading,
+  error,
+  show,
+  saving,
+  editing,
+  form,
+  status,
+  statusOptions,
+  statusLabel,
+  canCreate,
+  canUpdate,
+  canDelete,
+  load,
+  search,
+  edit,
+  save,
+  remove,
+} = useAssets();
 const columns = computed<DataTableColumns<AssetRecord>>(() => [
   {
     title: t('asset.code'),
@@ -178,12 +82,12 @@ const columns = computed<DataTableColumns<AssetRecord>>(() => [
     width: 120,
     render: (row) =>
       h(NSpace, {}, () => [
-        auth.hasButton('admin:assets:update')
+        canUpdate.value
           ? h(NButton, { text: true, type: 'primary', onClick: () => edit(row) }, () =>
               t('common.edit'),
             )
           : null,
-        auth.hasButton('admin:assets:delete')
+        canDelete.value
           ? h(NButton, { text: true, type: 'error', onClick: () => remove(row) }, () =>
               t('common.delete'),
             )
@@ -222,12 +126,12 @@ onMounted(load);
           search();
         "
         >{{ t('common.reset') }}</n-button
-      ><n-button quaternary :disabled="loading" @click="refresh">{{
+      ><n-button quaternary :disabled="loading" @click="load">{{
         t('common.refresh')
       }}</n-button></template
     >
     <template #actions
-      ><n-button v-if="auth.hasButton('admin:assets:create')" type="primary" @click="edit()">{{
+      ><n-button v-if="canCreate" type="primary" @click="edit()">{{
         t('asset.create')
       }}</n-button></template
     >

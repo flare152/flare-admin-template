@@ -27,7 +27,7 @@ check:
 	python3 scripts/management_contract.py --check
 	cargo fmt --all --check
 	cargo clippy --locked --workspace --all-targets -- -D warnings
-	cd frontend/admin && npm run format:check && npm run test:i18n && npm run build
+	cd frontend/admin && npm run format:check && npm run test:i18n && npm test && npm run build
 
 test:
 	python3 -m unittest discover -s scripts -p 'test_*.py'

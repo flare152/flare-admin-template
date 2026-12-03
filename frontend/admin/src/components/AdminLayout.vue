@@ -4,7 +4,7 @@ import { t, menuLabel } from '@/i18n';
 import LanguageSelect from './LanguageSelect.vue';
 import { computed, h, ref, watch } from 'vue';
 import { useRoute, useRouter, RouterLink } from 'vue-router';
-import { NIcon, useMessage, type MenuOption } from 'naive-ui';
+import { NIcon, type MenuOption } from 'naive-ui';
 import {
   GridOutline,
   SearchOutline,
@@ -16,14 +16,14 @@ import {
 } from '@vicons/ionicons5';
 import { useAuthStore } from '@/stores/auth';
 import { useUiStore } from '@/stores/ui';
-import { revokeSession } from '@/api/admin';
+import { useSignOut } from '@/viewmodels/layout/useSignOut';
 import { visibleMenu, type AdminMenuNode } from '@/router/menu';
 import { appConfig } from '@/config';
 const auth = useAuthStore(),
   ui = useUiStore(),
   route = useRoute(),
   router = useRouter(),
-  message = useMessage();
+  signOut = useSignOut();
 const collapsed = ref(window.matchMedia('(max-width: 900px)').matches),
   search = ref(''),
   showSearch = ref(false);
@@ -37,7 +37,7 @@ function build(nodes: AdminMenuNode[]): MenuOption[] {
     children: n.children?.length ? build(n.children) : undefined,
   }));
 }
-const menuTree = computed(() => visibleMenu(auth.permissionCodes, !!auth.tenantId));
+const menuTree = computed(() => visibleMenu(auth.can, !!auth.tenantId));
 const menus = computed(() => build(menuTree.value));
 function flatten(nodes: AdminMenuNode[]): AdminMenuNode[] {
   return nodes.flatMap((n) => [n, ...flatten(n.children || [])]);
@@ -77,16 +77,6 @@ const hits = computed(() =>
     (n) => n.route_name && menuLabel(n).toLowerCase().includes(search.value.toLowerCase()),
   ),
 );
-async function signOut() {
-  try {
-    await revokeSession();
-  } catch {
-    message.warning(t('auth.localSignOut'));
-  } finally {
-    auth.logout();
-    await router.replace('/login');
-  }
-}
 </script>
 <template>
   <n-layout has-sider class="app-layout">
@@ -117,7 +107,7 @@ async function signOut() {
           }
         "
       />
-      <div v-if="!collapsed" class="sidebar-foot">Flare Admin <span>v0.2</span></div>
+      <div v-if="!collapsed" class="sidebar-foot">{{ appConfig.name }}</div>
     </n-layout-sider>
     <n-layout class="main-layout">
       <n-layout-header bordered class="topbar">
