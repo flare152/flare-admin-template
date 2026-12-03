@@ -1,6 +1,6 @@
 //! Real formal-PG UOW checks. The driver supplies an owned nonce DB/runtime login.
-//! Uses IAM's own outbox, never a receiver ACK; BRB010 swaps in a host outbox and BRB011-013
-//! host role grants (one host call per tenant).
+//! Uses IAM's own outbox, never a receiver ACK; BRB010 and BRB014 swap in host outboxes and
+//! BRB011-016 host role grants (one host call per tenant).
 use flare_admin_iam::api::{
     IamHost, IamKeys, ProjectionOutbox, RoleBundleTransaction, RoleGrants, StaffAuthority,
     role_bundle,
@@ -91,6 +91,36 @@ impl ProjectionOutbox for Fixed {
         _: &Value,
     ) -> flare_admin_kernel::api::Result<()> {
         self.1.lock().unwrap().push(version);
+        Ok(())
+    }
+}
+
+/// A host granting each role it is asked about `n` codes of its own.
+struct PerRole(usize);
+#[async_trait::async_trait]
+impl RoleGrants for PerRole {
+    async fn codes(
+        &self,
+        _: &mut InTx<'_>,
+        _: &str,
+        roles: &[String],
+    ) -> flare_admin_kernel::api::Result<BTreeMap<String, BTreeSet<String>>> {
+        Ok(roles
+            .iter()
+            .map(|role| {
+                let codes = (0..self.0)
+                    .map(|n| format!("ext:{role}:op{n:04}"))
+                    .collect();
+                (role.clone(), codes)
+            })
+            .collect())
+    }
+    async fn check_assignable(
+        &self,
+        _: &mut InTx<'_>,
+        _: &str,
+        _: &StaffAuthority,
+    ) -> flare_admin_kernel::api::Result<()> {
         Ok(())
     }
 }
@@ -748,6 +778,38 @@ async fn run() -> Checked<()> {
         "BRB015 an empty host answer changed the bundle",
     )?;
     pass("BRB015");
+
+    // The union of valid roles is not bounded: two roles with 600 host codes each still sign in.
+    let wide = IamHost {
+        grants: Arc::new(PerRole(600)),
+        ..host.clone()
+    };
+    let mut tx = checked(pool.begin().await, "BRB union transaction unavailable")?;
+    let authority = checked(
+        flare_admin_iam::api::role_bindings::extended_authority(
+            &mut tx,
+            &wide,
+            "18000002",
+            &checked(
+                flare_admin_iam::api::BindingScope::tenant("18000010"),
+                "BRB union scope",
+            )?,
+        )
+        .await,
+        "BRB016 two valid roles over the bound together lost their authority",
+    )?;
+    checked(tx.rollback().await, "BRB union rollback failed")?;
+    require(
+        authority.role_ids == ["18000011", "18000012"]
+            && authority
+                .permissions
+                .iter()
+                .filter(|code| code.starts_with("ext:"))
+                .count()
+                == 1200,
+        "BRB016 union of host codes incomplete",
+    )?;
+    pass("BRB016");
     pool.close().await;
     admin.close().await;
     Ok(())

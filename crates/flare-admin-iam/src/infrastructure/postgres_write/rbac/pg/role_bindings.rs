@@ -79,16 +79,10 @@ pub async fn extended_authority(
         let mut tx = InTx::of(tx);
         authority.resource_ids =
             resources::owned_by(host.resources.as_ref(), &mut tx, tenant).await?;
-        let extra: BTreeSet<String> = host_grants(host, &mut tx, tenant, &authority.role_ids)
-            .await?
-            .into_values()
-            .flatten()
-            .collect();
-        // The union is bounded and checked like a single role's grants.
-        host.catalog
-            .check_extra_grants(&extra)
-            .map_err(|_| Error::Unavailable)?;
-        authority.permissions.extend(extra);
+        // Each role's codes are checked on their own; the union is not bounded, since a
+        // session carries role ids, not codes.
+        let extra = host_grants(host, &mut tx, tenant, &authority.role_ids).await?;
+        authority.permissions.extend(extra.into_values().flatten());
     }
     Ok(authority)
 }
