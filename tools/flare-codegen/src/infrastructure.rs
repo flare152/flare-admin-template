@@ -1,7 +1,7 @@
 use crate::{
     Error, Result,
     application::{Plan, WorkspaceReadModel, WorkspaceRepository, WorkspaceSnapshot},
-    registration::{IAM_ROUTES, SHARED},
+    registration::{IAM_ROUTES, PERMISSION_CATALOG, SHARED},
 };
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -35,11 +35,12 @@ impl Workspace {
     }
 }
 /// Files whose text the plan depends on: the shared registration files, the route tables, the
-/// locale catalogs and every context's SQL resources.
+/// permission catalog, the locale catalogs and every context's SQL resources.
 fn read(relative: &str) -> bool {
     let parts: Vec<_> = relative.split('/').collect();
     SHARED.contains(&relative)
         || relative == IAM_ROUTES
+        || relative == PERMISSION_CATALOG
         || matches!(parts[..], ["frontend", "admin", "src", "i18n", "locales", file] if file.ends_with(".json"))
         || matches!(parts[..], ["crates", _, "resources", file] if file.ends_with(".sql"))
 }

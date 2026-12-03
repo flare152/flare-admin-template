@@ -20,6 +20,8 @@ pub const SHARED: [&str; 12] = [
 ];
 /// Read only, for conflict checks: the IAM route table.
 pub const IAM_ROUTES: &str = "crates/flare-admin-http/src/iam/mod.rs";
+/// The generated permission catalog; new codes must not collide with its frontend constants.
+pub const PERMISSION_CATALOG: &str = "contracts/admin/permissions.catalog.json";
 const LOCALES: &str = "frontend/admin/src/i18n/locales";
 
 fn anchor_error(path: &str, anchor: &str) -> Error {
@@ -191,9 +193,11 @@ pub fn edits(
     sources: &BTreeMap<String, String>,
 ) -> Result<BTreeMap<String, String>> {
     let source = |path: &str| {
-        sources
-            .get(path)
-            .ok_or_else(|| Error(format!("Missing {path}; not a project generated from this template")))
+        sources.get(path).ok_or_else(|| {
+            Error(format!(
+                "Missing {path}; not a project generated from this template"
+            ))
+        })
     };
     let (name, snake, schema, owner) = (&spec.name, spec.snake(), spec.schema(), spec.owner());
     let crate_name = spec.crate_name();

@@ -166,13 +166,30 @@ impl ModuleSpec {
     pub fn permission(&self) -> String {
         format!("admin:{}", self.resource)
     }
-    /// The generated frontend constant of [`Self::permission`] (scripts/permissions_catalog.py).
+    /// Every permission code the module registers: read, then its three commands.
+    pub fn permissions(&self) -> [String; 4] {
+        let read = self.permission();
+        [
+            format!("{read}:create"),
+            format!("{read}:update"),
+            format!("{read}:delete"),
+            read,
+        ]
+    }
+    /// The generated frontend constant of [`Self::permission`].
     pub fn constant(&self) -> String {
-        format!("ADMIN_{}", self.resource.replace('-', "_").to_uppercase())
+        constant(&self.permission())
     }
     pub fn path(&self) -> String {
         format!("/api/v1/admin/system/{}", self.resource)
     }
+}
+/// A permission code's frontend constant, named as scripts/permissions_catalog.py names it.
+pub fn constant(code: &str) -> String {
+    code.to_uppercase()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+        .collect()
 }
 impl Field {
     pub fn rust_type(&self) -> &str {

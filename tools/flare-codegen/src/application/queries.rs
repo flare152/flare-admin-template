@@ -1,8 +1,8 @@
 use super::{Plan, WorkspaceReadModel};
 use crate::{
     Error, Result,
-    domain::ModuleSpec,
-    registration::{self, IAM_ROUTES},
+    domain::{ModuleSpec, constant},
+    registration::{self, IAM_ROUTES, PERMISSION_CATALOG},
 };
 
 pub struct QueryHandler<R>(pub R);
@@ -68,6 +68,24 @@ impl<R: WorkspaceReadModel> QueryHandler<R> {
                 "Message namespace {} already exists",
                 spec.name
             )));
+        }
+        // Distinct codes can share a constant (`admin:a-b` and `admin:a:b`); the catalog would reject it.
+        let catalog: serde_json::Value = serde_json::from_str(text(PERMISSION_CATALOG))
+            .map_err(|e| Error(format!("{PERMISSION_CATALOG}: {e}")))?;
+        let existing = catalog["permissions"]
+            .as_array()
+            .ok_or_else(|| Error(format!("{PERMISSION_CATALOG}: no permissions")))?;
+        for code in spec.permissions() {
+            let name = constant(&code);
+            if let Some(other) = existing
+                .iter()
+                .filter_map(|p| p["code"].as_str())
+                .find(|other| constant(other) == name)
+            {
+                return Err(Error(format!(
+                    "Permission constant {name} of {code} collides with {other}"
+                )));
+            }
         }
         let mut files = crate::templates::files(spec)?;
         let created: Vec<_> = files.keys().cloned().collect();

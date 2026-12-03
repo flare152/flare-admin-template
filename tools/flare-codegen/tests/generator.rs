@@ -256,6 +256,20 @@ fn rejects_conflicts_with_existing_modules() {
     assert!(refused(&s).contains("Frontend route login"));
 }
 #[test]
+fn rejects_permission_constant_collisions() {
+    let mut m = memory();
+    let catalog = "contracts/admin/permissions.catalog.json";
+    let text = m.0.sources[catalog].replace("\"admin:assets:create\"", "\"admin:jobs:run\"");
+    m.0.sources.insert(catalog.into(), text);
+    let mut s = spec();
+    s.resource = "jobs-run".into();
+    let error = QueryHandler(m).preview(&s).unwrap_err().0;
+    assert!(
+        error.contains("ADMIN_JOBS_RUN") && error.contains("admin:jobs:run"),
+        "{error}"
+    );
+}
+#[test]
 fn missing_anchor_fails_the_whole_plan() {
     let mut m = memory();
     let routes = "server/src/interface/http/routes.rs";
