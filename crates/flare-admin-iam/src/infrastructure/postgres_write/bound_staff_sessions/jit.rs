@@ -224,8 +224,16 @@ impl BoundStaffSessions {
                 reason: row.get("reason"),
             };
             let deadline = intent.binding_deadline(now, authority.earliest_expiry_ms)?;
-            if !role_bindings::grant(&mut fence, actor, target, &subject, &role, Some(deadline))
-                .await?
+            if !role_bindings::grant(
+                &mut fence,
+                &self.host,
+                actor,
+                target,
+                &subject,
+                &role,
+                Some(deadline),
+            )
+            .await?
             {
                 return Err(Error::Conflict("JIT binding not created".into()));
             }

@@ -1,4 +1,4 @@
-use flare_admin_iam::api::{IamHost, IamKeys, PermissionCatalog, role_bundle};
+use flare_admin_iam::api::{IamHost, IamKeys, NoRoleGrants, PermissionCatalog, role_bundle};
 use flare_admin_kernel::api::resources::NoResources;
 use std::sync::Arc;
 
@@ -12,6 +12,7 @@ pub fn host() -> anyhow::Result<IamHost> {
     Ok(IamHost {
         catalog: Arc::new(PermissionCatalog::parse(PERMISSION_CATALOG)?),
         resources: Arc::new(NoResources),
+        grants: Arc::new(NoRoleGrants),
     })
 }
 

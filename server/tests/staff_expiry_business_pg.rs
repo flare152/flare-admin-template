@@ -951,6 +951,7 @@ async fn staff_crud(
         pool.clone(),
         keys.projection_keys.clone(),
         Arc::new(FailedOutbox),
+        flare_admin::bootstrap::wire::iam::host().unwrap(),
     );
     assert!(
         failing
@@ -983,6 +984,7 @@ async fn staff_crud(
         pool.clone(),
         keys.projection_keys.clone(),
         Arc::new(flare_admin_iam::api::RoleChangeOutbox),
+        flare_admin::bootstrap::wire::iam::host().unwrap(),
     );
     store
         .update_employee(

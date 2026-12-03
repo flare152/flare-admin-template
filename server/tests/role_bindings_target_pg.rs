@@ -4,10 +4,12 @@ use flare_admin_iam::api::BindingScope;
 use flare_admin_iam::api::RoleChangeOutbox as Outbox;
 use flare_admin_iam::api::role_bindings as store;
 use flare_admin_iam::api::{IamKeys, RoleBundleTransaction};
+use flare_admin_iam::api::{RoleGrants, StaffAuthority};
 use flare_admin_iam::api::{StaffResources, StaffSessionIdentity};
 use flare_admin_kernel::api::Error;
 use flare_admin_kernel::api::{InTx, resources::TenantResources};
-use sqlx::{Connection, PgConnection, PgPool};
+use sqlx::PgPool;
+use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -259,7 +261,46 @@ async fn run() -> Check<()> {
         .is_err(),
         "BIND unsorted resources accepted",
     )?;
+    // Host grants extend a tenant authority (never a platform one) and can veto assignment.
+    let granting = flare_admin_iam::api::IamHost {
+        grants: Arc::new(ExtraGrants),
+        ..base.clone()
+    };
+    require(
+        store::extended_authority(&mut tx, &granting, "2203", &tenant)
+            .await
+            .is_ok_and(|a| a.permissions.contains("ext:op@2101") && a.resource_ids.is_empty()),
+        "BIND host grants missing from the tenant authority",
+    )?;
+    require(
+        store::staff_authority(&mut tx, "2203", &tenant)
+            .await
+            .is_ok_and(|a| !a.permissions.contains("ext:op@2101")),
+        "BIND catalog authority read host grants",
+    )?;
     check(tx.rollback().await, "BIND authority rollback failed")?;
+    let mut tx = check(pool.begin().await, "BIND veto transaction failed")?;
+    let mut fenced = check(
+        RoleBundleTransaction::lock(&mut tx).await,
+        "BIND veto fence failed",
+    )?;
+    require(
+        matches!(
+            store::grant(
+                &mut fenced,
+                &granting,
+                &actor("2202", Some("2101")),
+                &tenant,
+                "2204",
+                &viewer,
+                None
+            )
+            .await,
+            Err(Error::Conflict(_))
+        ),
+        "BIND host veto ignored",
+    )?;
+    check(tx.rollback().await, "BIND veto rollback failed")?;
     pass("BIND003");
 
     let crypto = check(
@@ -332,6 +373,7 @@ async fn run() -> Check<()> {
             matches!(
                 store::grant(
                     &mut fenced,
+                    &flare_admin::bootstrap::wire::iam::host().unwrap(),
                     &actor(actor_id, Some("2101")),
                     &scope,
                     subject,
@@ -362,6 +404,7 @@ async fn run() -> Check<()> {
         check(
             store::grant(
                 &mut fenced,
+                &flare_admin::bootstrap::wire::iam::host().unwrap(),
                 &actor("2202", Some("2101")),
                 &tenant,
                 "2204",
@@ -400,6 +443,7 @@ async fn run() -> Check<()> {
         !check(
             store::grant(
                 &mut fenced,
+                &flare_admin::bootstrap::wire::iam::host().unwrap(),
                 &actor("2202", Some("2101")),
                 &tenant,
                 "2204",
@@ -476,6 +520,7 @@ async fn run() -> Check<()> {
     check(
         store::grant(
             &mut fenced,
+            &flare_admin::bootstrap::wire::iam::host().unwrap(),
             &actor("2202", Some("2101")),
             &tenant,
             "2204",
@@ -577,6 +622,7 @@ async fn run() -> Check<()> {
     check(
         store::grant(
             &mut fenced,
+            &flare_admin::bootstrap::wire::iam::host().unwrap(),
             &actor("2202", Some("2101")),
             &tenant,
             "2204",
@@ -618,9 +664,11 @@ async fn run() -> Check<()> {
     let cancel_keys = keys.clone();
     let cancel_viewer = viewer.clone();
     let task = tokio::spawn(async move {
-        let mut conn = PgConnection::connect(&runtime_url).await?;
-        sqlx::query("SET application_name='bind-cancel'")
-            .execute(&mut conn)
+        // A pooled connection: a port-calling grant needs an owned ('static) transaction.
+        let options: sqlx::postgres::PgConnectOptions = runtime_url.parse()?;
+        let conn = sqlx::postgres::PgPoolOptions::new()
+            .max_connections(1)
+            .connect_with(options.application_name("bind-cancel"))
             .await?;
         let mut tx = conn.begin().await?;
         let mut fenced = RoleBundleTransaction::lock(&mut tx)
@@ -628,6 +676,7 @@ async fn run() -> Check<()> {
             .map_err(|_| sqlx::Error::Protocol("BIND fence".into()))?;
         store::grant(
             &mut fenced,
+            &flare_admin::bootstrap::wire::iam::host().unwrap(),
             &cancel_actor,
             &scope,
             "2204",
@@ -690,6 +739,7 @@ async fn run() -> Check<()> {
     check(
         store::grant(
             &mut fenced,
+            &flare_admin::bootstrap::wire::iam::host().unwrap(),
             &actor("2202", Some("2101")),
             &tenant,
             "2203",
@@ -718,6 +768,7 @@ async fn run() -> Check<()> {
         check(
             store::grant(
                 &mut fenced,
+                &flare_admin::bootstrap::wire::iam::host().unwrap(),
                 &actor("2202", Some("2101")),
                 &tenant,
                 "2204",
@@ -755,6 +806,7 @@ async fn run() -> Check<()> {
     check(
         store::grant(
             &mut fenced,
+            &flare_admin::bootstrap::wire::iam::host().unwrap(),
             &actor("2202", Some("2101")),
             &tenant,
             "2204",
@@ -1057,6 +1109,7 @@ async fn run() -> Check<()> {
     check(
         store::grant(
             &mut fence,
+            &flare_admin::bootstrap::wire::iam::host().unwrap(),
             &actor("2202", Some("2101")),
             &tenant,
             "2204",
@@ -1128,6 +1181,7 @@ async fn run() -> Check<()> {
     check(
         store::grant(
             &mut fence,
+            &flare_admin::bootstrap::wire::iam::host().unwrap(),
             &actor("2202", Some("2101")),
             &tenant,
             "2204",
@@ -1180,6 +1234,7 @@ async fn run() -> Check<()> {
     check(
         store::grant(
             &mut fence,
+            &flare_admin::bootstrap::wire::iam::host().unwrap(),
             &actor("2202", Some("2101")),
             &tenant,
             "2204",
@@ -1254,7 +1309,7 @@ async fn run() -> Check<()> {
         "BIND token-cap fence failed",
     )?;
     require(
-        matches!(store::grant(&mut fence,&actor("2202",Some("2101")),&tenant,"2204","250129",None).await,
+        matches!(store::grant(&mut fence, &flare_admin::bootstrap::wire::iam::host().unwrap(),&actor("2202",Some("2101")),&tenant,"2204","250129",None).await,
         Err(Error::Validation(message)) if message=="staff role count exceeds token contract"),
         "BIND 129th active role accepted",
     )?;
@@ -1315,5 +1370,41 @@ impl TenantResources for Owned {
         _resource: &str,
     ) -> flare_admin_kernel::api::Result<Option<String>> {
         Ok(None)
+    }
+}
+
+/// Grants one extra code per tenant to any bound role and refuses to let anyone assign a role.
+struct ExtraGrants;
+#[async_trait::async_trait]
+impl RoleGrants for ExtraGrants {
+    async fn codes(
+        &self,
+        _tx: &mut InTx<'_>,
+        tenant: &str,
+        roles: &[String],
+    ) -> flare_admin_kernel::api::Result<BTreeSet<String>> {
+        Ok(if roles.is_empty() {
+            BTreeSet::new()
+        } else {
+            BTreeSet::from([format!("ext:op@{tenant}")])
+        })
+    }
+    async fn check_assignable(
+        &self,
+        tx: &mut InTx<'_>,
+        role: &str,
+        assigner: &StaffAuthority,
+    ) -> flare_admin_kernel::api::Result<()> {
+        let exists: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM platform_iam.flare_iam_roles WHERE id=$1)",
+        )
+        .bind(role)
+        .fetch_one(&mut **tx.transaction())
+        .await
+        .map_err(|_| Error::Unavailable)?;
+        if exists && !assigner.role_ids.is_empty() {
+            return Err(Error::Conflict("extra grants are not delegable".into()));
+        }
+        Ok(())
     }
 }

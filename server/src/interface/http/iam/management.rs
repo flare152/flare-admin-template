@@ -43,6 +43,7 @@ fn context_for_actor(
             s.pool.clone(),
             s.staff_keys.projection_keys.clone(),
             Arc::new(flare_admin_iam::api::RoleChangeOutbox),
+            s.iam.clone(),
         ),
         actor,
         scope,

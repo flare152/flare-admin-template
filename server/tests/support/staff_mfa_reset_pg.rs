@@ -47,6 +47,7 @@ pub async fn run(pool: &PgPool, keys: &StaffKeys, owner_id: &str) -> Check<()> {
         pool.clone(),
         keys.projection_keys.clone(),
         outbox.clone(),
+        flare_admin::bootstrap::wire::iam::host().unwrap(),
     );
     let sessions = BoundStaffSessions::new(
         pool.clone(),

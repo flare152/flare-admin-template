@@ -49,6 +49,7 @@ pub use crate::domain::ports::CaptchaProvider;
 pub use crate::domain::ports::IamHost;
 pub use crate::domain::ports::RetentionPort;
 pub use crate::domain::ports::RoleBundlePublisher;
+pub use crate::domain::ports::{NoRoleGrants, RoleGrants};
 pub use crate::domain::read_repo::IdentityReadModel;
 pub use crate::domain::write_repo::StaffSessionStore;
 pub use crate::infrastructure::Postgres;

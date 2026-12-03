@@ -65,9 +65,9 @@ pub async fn staff_authority(
 }
 
 /// [`staff_authority`] completed by the host in the same transaction: a tenant scope also
-/// carries the resource ids the tenant owns (`IamHost::resources`). Sessions, delegations and
-/// HTTP authentication read this; permission checks for IAM's own writes read
-/// [`staff_authority`].
+/// carries the resource ids the tenant owns (`IamHost::resources`) and the extra codes the
+/// host grants its roles (`IamHost::grants`). Sessions, delegations and HTTP authentication
+/// read this; IAM's own permission checks read [`staff_authority`], catalog codes only.
 pub async fn extended_authority(
     tx: &mut Transaction<'static, Postgres>,
     host: &IamHost,
@@ -76,8 +76,14 @@ pub async fn extended_authority(
 ) -> Result<StaffAuthority> {
     let mut authority = staff_authority(tx, subject, scope).await?;
     if let BindingScope::Tenant(tenant) = scope {
+        let mut tx = InTx::new(tx);
         authority.resource_ids =
-            resources::owned_by(host.resources.as_ref(), &mut InTx::new(tx), tenant).await?;
+            resources::owned_by(host.resources.as_ref(), &mut tx, tenant).await?;
+        let extra = host
+            .grants
+            .codes(&mut tx, tenant, &authority.role_ids)
+            .await?;
+        authority.permissions.extend(extra);
     }
     Ok(authority)
 }
@@ -245,10 +251,14 @@ async fn authorize_target(
 /// recipient's authority without another delegation check. Compare potential
 /// explicit resources AND builtin defaults to the current projection first.
 async fn require_delegable_role(
-    fenced: &mut RoleBundleTransaction<'_, '_>,
+    fenced: &mut RoleBundleTransaction<'_, 'static>,
+    host: &IamHost,
     role: &str,
     authority: &StaffAuthority,
 ) -> Result<()> {
+    host.grants
+        .check_assignable(&mut InTx::new(fenced.transaction()), role, authority)
+        .await?;
     // No delegated expansion through custom roles. Explicit platform-admin
     // governance is preserved; other managers cannot mint a stronger role.
     let codes: Vec<String> = sqlx::query_scalar(
@@ -266,7 +276,8 @@ async fn require_delegable_role(
 }
 
 pub async fn grant(
-    fenced: &mut RoleBundleTransaction<'_, '_>,
+    fenced: &mut RoleBundleTransaction<'_, 'static>,
+    host: &IamHost,
     actor: &Actor,
     scope: &BindingScope,
     subject: &str,
@@ -320,7 +331,7 @@ pub async fn grant(
         Some((Some(old),)) => expires_at.is_none_or(|new| new > old),
     };
     if expands && let Some(authority) = &target.delegator {
-        require_delegable_role(fenced, role, authority).await?;
+        require_delegable_role(fenced, host, role, authority).await?;
     }
     if existing.is_none_or(|(expiry,)| expiry.is_some_and(|at| at <= now)) {
         let live: i64 = sqlx::query_scalar(

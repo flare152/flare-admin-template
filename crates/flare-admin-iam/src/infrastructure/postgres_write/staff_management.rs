@@ -21,10 +21,21 @@ pub struct StaffManagementCommandHandler {
     pool: PgPool,
     keys: IamKeys,
     outbox: Arc<dyn ProjectionOutbox>,
+    host: crate::domain::ports::IamHost,
 }
 impl StaffManagementCommandHandler {
-    pub fn new(pool: PgPool, keys: IamKeys, outbox: Arc<dyn ProjectionOutbox>) -> Self {
-        Self { pool, keys, outbox }
+    pub fn new(
+        pool: PgPool,
+        keys: IamKeys,
+        outbox: Arc<dyn ProjectionOutbox>,
+        host: crate::domain::ports::IamHost,
+    ) -> Self {
+        Self {
+            pool,
+            keys,
+            outbox,
+            host,
+        }
     }
     async fn transaction(&self) -> Result<Transaction<'static, Postgres>> {
         let mut tx = self.pool.begin().await.map_err(map_error)?;
@@ -441,6 +452,7 @@ impl StaffManagementCommandHandler {
         } else {
             role_bindings::grant(
                 &mut fence,
+                &self.host,
                 actor,
                 scope,
                 subject,

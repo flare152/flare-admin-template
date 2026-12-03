@@ -157,8 +157,12 @@ pub async fn run(
         MfaCipher::from_base64(&STANDARD.encode([73; 32])),
         "mail MFA config",
     )?)));
-    let manager =
-        StaffManagementCommandHandler::new(pool.clone(), keys.projection_keys.clone(), outbox);
+    let manager = StaffManagementCommandHandler::new(
+        pool.clone(),
+        keys.projection_keys.clone(),
+        outbox,
+        flare_admin::bootstrap::wire::iam::host().unwrap(),
+    );
     let admin = actor(pool, id).await?;
     let session = checked(
         sessions
@@ -613,6 +617,7 @@ async fn http(pool: &PgPool) -> Check<()> {
         )?
         .projection_keys,
         Arc::new(flare_admin_iam::api::RoleChangeOutbox),
+        flare_admin::bootstrap::wire::iam::host().unwrap(),
     );
     let id:String=checked(sqlx::query_scalar("SELECT id FROM platform_iam.flare_iam_employees WHERE username='mfa_owner' AND tenant_id IS NULL").fetch_one(pool).await,"mail HTTP manager id")?;
     let target = checked(

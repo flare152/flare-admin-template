@@ -79,8 +79,12 @@ pub async fn run(
         MfaCipher::from_base64(&STANDARD.encode([73; 32])),
         "JTP cipher",
     )?)));
-    let manager =
-        StaffManagementCommandHandler::new(pool.clone(), keys.projection_keys.clone(), outbox);
+    let manager = StaffManagementCommandHandler::new(
+        pool.clone(),
+        keys.projection_keys.clone(),
+        outbox,
+        flare_admin::bootstrap::wire::iam::host().unwrap(),
+    );
     let identity = Postgres {
         pool: pool.clone(),
         host: flare_admin::bootstrap::wire::iam::host().unwrap(),
