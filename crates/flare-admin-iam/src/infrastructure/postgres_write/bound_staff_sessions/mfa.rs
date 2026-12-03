@@ -436,7 +436,7 @@ impl BoundStaffSessions {
             return Err(Error::Unauthorized);
         }
         fence
-            .prepare_persisted(&self.keys, self.outbox.as_ref(), false)
+            .prepare_persisted(&self.host, &self.keys, false)
             .await?;
         let authority = current(&mut tx, &self.host, &subject, tenant.as_deref()).await?;
         let issued = self
@@ -588,7 +588,7 @@ impl BoundStaffSessions {
         }
         revoke_others(fence.transaction(), subject, sid).await?;
         fence
-            .prepare_persisted(&self.keys, self.outbox.as_ref(), false)
+            .prepare_persisted(&self.host, &self.keys, false)
             .await?;
         still_valid(&mut tx, c.expires.ok_or(Error::Unauthorized)?).await?;
         tx.commit().await.map_err(|_| Error::Unavailable)?;
@@ -693,7 +693,7 @@ impl BoundStaffSessions {
             .bind(subject).execute(&mut **fence.transaction()).await.map_err(|_|Error::Unavailable)?;
         revoke_others(fence.transaction(), subject, sid).await?;
         fence
-            .prepare_persisted(&self.keys, self.outbox.as_ref(), false)
+            .prepare_persisted(&self.host, &self.keys, false)
             .await?;
         tx.commit().await.map_err(|_| Error::Unavailable)
     }

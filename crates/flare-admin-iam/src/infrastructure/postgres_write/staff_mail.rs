@@ -1,7 +1,8 @@
 //! Staff mail is an IAM-owned effect, not IM Server's end-user verification code path.
 mod delivery;
 mod owner;
-use super::role_bundle::{IamKeys, ProjectionOutbox};
+use super::role_bundle::IamKeys;
+use crate::domain::ports::IamHost;
 pub use delivery::{MailDelivery, SmtpConfig, SmtpDelivery};
 use flare_admin_kernel::{Error, Result, crypto::SealingKey};
 use sqlx::PgPool;
@@ -72,20 +73,15 @@ impl MailConfig {
 pub struct StaffMail {
     pool: PgPool,
     keys: IamKeys,
-    outbox: Arc<dyn ProjectionOutbox>,
+    host: IamHost,
     config: Arc<MailConfig>,
 }
 impl StaffMail {
-    pub fn new(
-        pool: PgPool,
-        keys: IamKeys,
-        outbox: Arc<dyn ProjectionOutbox>,
-        config: Arc<MailConfig>,
-    ) -> Self {
+    pub fn new(pool: PgPool, keys: IamKeys, host: IamHost, config: Arc<MailConfig>) -> Self {
         Self {
             pool,
             keys,
-            outbox,
+            host,
             config,
         }
     }

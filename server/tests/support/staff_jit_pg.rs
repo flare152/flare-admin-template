@@ -63,12 +63,10 @@ fn decision() -> JitDecision {
     }
 }
 pub async fn run(pool: &PgPool, keys: &flare_admin_http::StaffKeys, owner_id: &str) -> Check<()> {
-    let outbox = Arc::new(flare_admin_iam::api::RoleChangeOutbox);
     let sessions = BoundStaffSessions::new(
         pool.clone(),
         keys.signer.clone(),
         keys.projection_keys.clone(),
-        outbox.clone(),
         flare_admin::bootstrap::wire::iam::host().unwrap(),
     )
     .with_mfa_cipher(Some(Arc::new(checked(
@@ -78,7 +76,6 @@ pub async fn run(pool: &PgPool, keys: &flare_admin_http::StaffKeys, owner_id: &s
     let manager = StaffManagementCommandHandler::new(
         pool.clone(),
         keys.projection_keys.clone(),
-        outbox,
         flare_admin::bootstrap::wire::iam::host().unwrap(),
     );
     let identity = Postgres {

@@ -6,26 +6,26 @@ use std::sync::Arc;
 pub const PERMISSION_CATALOG: &str =
     include_str!("../../../../contracts/admin/permissions.catalog.json");
 
-/// IAM's host: the template's own catalog and the no-op extension ports (the template owns no
-/// tenant resources). Built once per process.
+/// IAM's host: the template's own catalog, the no-op extension ports (the template owns no
+/// tenant resources) and IAM's own role-change outbox. Built once per process.
 pub fn host() -> anyhow::Result<IamHost> {
-    Ok(IamHost {
-        catalog: Arc::new(PermissionCatalog::parse(PERMISSION_CATALOG)?),
-        resources: Arc::new(NoResources),
-        grants: Arc::new(NoRoleGrants),
-    })
+    Ok(IamHost::new(
+        Arc::new(PermissionCatalog::parse(PERMISSION_CATALOG)?),
+        Arc::new(NoResources),
+        Arc::new(NoRoleGrants),
+    ))
 }
 
 pub struct RoleBundlePublisher {
     pub pool: sqlx::PgPool,
+    pub host: IamHost,
     pub keys: Arc<IamKeys>,
 }
 
 #[async_trait::async_trait]
 impl flare_admin_iam::api::RoleBundlePublisher for RoleBundlePublisher {
     async fn publish(&self, force: bool) -> flare_admin_kernel::api::Result<serde_json::Value> {
-        let outbox = flare_admin_iam::api::RoleChangeOutbox;
-        role_bundle::publish(&self.pool, &self.keys, &outbox, force).await
+        role_bundle::publish(&self.pool, &self.host, &self.keys, force).await
     }
 }
 

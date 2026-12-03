@@ -131,7 +131,6 @@ pub async fn run(pool: &PgPool, keys: &flare_admin_http::StaffKeys, id: &str) ->
     // HTTP JWT verification uses the process clock: run before advancing the
     // disposable DB's deterministic clock for quota and expiry scenarios.
     http(pool).await?;
-    let outbox = Arc::new(flare_admin_iam::api::RoleChangeOutbox);
     let config = Arc::new(checked(
         MailConfig::new(&STANDARD.encode([84; 32]), "https://console.localhost"),
         "mail config",
@@ -139,14 +138,13 @@ pub async fn run(pool: &PgPool, keys: &flare_admin_http::StaffKeys, id: &str) ->
     let mail = StaffMail::new(
         pool.clone(),
         keys.projection_keys.clone(),
-        outbox.clone(),
+        flare_admin::bootstrap::wire::iam::host().unwrap(),
         config,
     );
     let sessions = BoundStaffSessions::new(
         pool.clone(),
         keys.signer.clone(),
         keys.projection_keys.clone(),
-        outbox.clone(),
         flare_admin::bootstrap::wire::iam::host().unwrap(),
     )
     .with_mfa_cipher(Some(Arc::new(checked(
@@ -156,7 +154,6 @@ pub async fn run(pool: &PgPool, keys: &flare_admin_http::StaffKeys, id: &str) ->
     let manager = StaffManagementCommandHandler::new(
         pool.clone(),
         keys.projection_keys.clone(),
-        outbox,
         flare_admin::bootstrap::wire::iam::host().unwrap(),
     );
     let admin = actor(pool, id).await?;
@@ -612,7 +609,6 @@ async fn http(pool: &PgPool) -> Check<()> {
             "mail HTTP keys",
         )?
         .projection_keys,
-        Arc::new(flare_admin_iam::api::RoleChangeOutbox),
         flare_admin::bootstrap::wire::iam::host().unwrap(),
     );
     let id:String=checked(sqlx::query_scalar("SELECT id FROM platform_iam.flare_iam_employees WHERE username='mfa_owner' AND tenant_id IS NULL").fetch_one(pool).await,"mail HTTP manager id")?;
@@ -663,7 +659,7 @@ async fn http(pool: &PgPool) -> Check<()> {
     let mail = StaffMail::new(
         pool.clone(),
         keys.projection_keys,
-        Arc::new(flare_admin_iam::api::RoleChangeOutbox),
+        flare_admin::bootstrap::wire::iam::host().unwrap(),
         Arc::new(checked(
             MailConfig::new(&STANDARD.encode([84; 32]), "https://console.localhost"),
             "mail HTTP delivery config",

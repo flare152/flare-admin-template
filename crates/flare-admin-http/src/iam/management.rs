@@ -15,7 +15,6 @@ use flare_admin_iam::api::{Actor, StaffManagementCommandHandler, StaffManagement
 use flare_admin_iam::api::{ChangePasswordCommand, SavePermissionCommand};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::sync::Arc;
 
 #[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -42,7 +41,6 @@ fn context_for_actor<S: AdminHost>(
         StaffManagementCommandHandler::new(
             s.pool().clone(),
             s.staff_keys().projection_keys.clone(),
-            Arc::new(flare_admin_iam::api::RoleChangeOutbox),
             s.iam_host().clone(),
         ),
         actor,

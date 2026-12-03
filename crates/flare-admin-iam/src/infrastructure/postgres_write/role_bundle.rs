@@ -1,30 +1,11 @@
 //! IAM-owned staff RoleBundle compilation, state and transactional publication.
 //! Catalog owns allocation/outbox persistence through the consumer-owned infrastructure
 //! seam below; IAM never imports Catalog. The derived bundle does not grant by itself.
+use crate::domain::ports::{IamHost, ProjectionOutbox};
 use flare_admin_kernel::persistence::map_error;
 use flare_admin_kernel::{Error, InTx, Result};
 use serde_json::{Value, json};
 use sqlx::{PgPool, Row};
-
-/// IAM-defined infrastructure port for the Catalog-owned version clock and outbox.
-///
-/// The caller owns this exact SQLx transaction. Implementations may not acquire another pool
-/// connection, begin/commit/rollback, dispatch network effects or reorder the Catalog lock.
-/// The two operations preserve allocation -> wire serialization -> outbox/watermark sequencing.
-/// This storage seam belongs to infrastructure; pure domain/application APIs do not expose SQLx.
-#[async_trait::async_trait]
-pub trait ProjectionOutbox: Send + Sync {
-    async fn next_version(&self, tx: &mut InTx<'_>) -> Result<i64>;
-
-    /// Persist a platform-wide IM Server RoleBundle intent and its desired-version watermark.
-    /// Routing is fixed by the Catalog adapter, never provided by IAM or an HTTP caller.
-    async fn insert_role_bundle(
-        &self,
-        tx: &mut InTx<'_>,
-        version: i64,
-        payload: &Value,
-    ) -> Result<()>;
-}
 
 /// Live access-token revocations the bundle may carry; mirrors the IM Server receiver's bound.
 pub const MAX_REVOKED_SESSION_JTI: i64 = 4096;
@@ -141,9 +122,11 @@ impl Bundle {
 /// The single normal compiler: real, active role bindings and bounded revocations.
 pub async fn compile(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    host: &IamHost,
     keys: &IamKeys,
 ) -> Result<Bundle> {
-    crate::infrastructure::postgres_write::rbac::pg::role_bindings::compile_bundle(tx, keys).await
+    crate::infrastructure::postgres_write::rbac::pg::role_bindings::compile_bundle(tx, host, keys)
+        .await
 }
 
 /// Borrowed mutation fence. Acquire BEFORE IAM writes and before Catalog's
@@ -206,28 +189,40 @@ impl<'borrow, 'connection> RoleBundleTransaction<'borrow, 'connection> {
     /// An unchanged bundle leaves caller business writes intact (no rollback).
     pub async fn prepare(
         self,
+        host: &IamHost,
         keys: &IamKeys,
-        outbox: &dyn ProjectionOutbox,
         force: bool,
     ) -> Result<PreparedPublication> {
-        let bundle = compile(self.tx, keys).await?;
-        prepare_locked(self.tx, bundle, outbox, force || self.bindings_changed).await
+        let bundle = compile(self.tx, host, keys).await?;
+        prepare_locked(
+            self.tx,
+            bundle,
+            host.outbox.as_ref(),
+            force || self.bindings_changed,
+        )
+        .await
     }
 
     /// Target-model path, activated only with the coordinated R4-3c schema and
     /// writer/session cutover. No absent-table fallback to synthetic identities.
     pub async fn prepare_persisted(
         self,
+        host: &IamHost,
         keys: &IamKeys,
-        outbox: &dyn ProjectionOutbox,
         force: bool,
     ) -> Result<PreparedPublication> {
         let bundle =
             crate::infrastructure::postgres_write::rbac::pg::role_bindings::compile_bundle(
-                self.tx, keys,
+                self.tx, host, keys,
             )
             .await?;
-        prepare_locked(self.tx, bundle, outbox, force || self.bindings_changed).await
+        prepare_locked(
+            self.tx,
+            bundle,
+            host.outbox.as_ref(),
+            force || self.bindings_changed,
+        )
+        .await
     }
 }
 
@@ -284,16 +279,11 @@ async fn prepare_locked(
 }
 
 /// Standalone reconciliation wrapper. Business UOWs use RoleBundleTransaction.
-pub async fn publish(
-    pool: &PgPool,
-    keys: &IamKeys,
-    outbox: &dyn ProjectionOutbox,
-    force: bool,
-) -> Result<Value> {
+pub async fn publish(pool: &PgPool, host: &IamHost, keys: &IamKeys, force: bool) -> Result<Value> {
     let mut tx = pool.begin().await.map_err(map_error)?;
     let prepared = RoleBundleTransaction::lock(&mut tx)
         .await?
-        .prepare_persisted(keys, outbox, force)
+        .prepare_persisted(host, keys, force)
         .await?;
     if !prepared.changed {
         tx.rollback().await.map_err(map_error)?;

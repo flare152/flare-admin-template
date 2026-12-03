@@ -87,7 +87,7 @@ async fn main() -> anyhow::Result<()> {
         trusted_proxies: config.trusted_proxies,
         deployment: config.deployment,
         captcha: config.captcha.clone(),
-        tasks: scheduler::registry(pool.clone(), config.iam_keys.clone())?,
+        tasks: scheduler::registry(pool.clone(), iam.clone(), config.iam_keys.clone())?,
         pool,
         staff_keys: config.staff_keys.clone(),
         iam,
@@ -103,7 +103,11 @@ async fn main() -> anyhow::Result<()> {
     let mut background = state.clone();
     if let Some(worker_pool) = &pools.worker {
         background.pool = worker_pool.clone();
-        background.tasks = scheduler::registry(worker_pool.clone(), config.iam_keys.clone())?;
+        background.tasks = scheduler::registry(
+            worker_pool.clone(),
+            state.iam.clone(),
+            config.iam_keys.clone(),
+        )?;
     }
     let (stop_tx, stop_rx) = tokio::sync::watch::channel(false);
     let listener = tokio::net::TcpListener::bind(config.bind).await?;

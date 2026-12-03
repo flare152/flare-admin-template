@@ -398,6 +398,7 @@ mod tests {
         // The template's own registry matches what its contexts seeded.
         let registry = crate::bootstrap::wire::scheduler::registry(
             migrator.clone(),
+            crate::bootstrap::wire::iam::host().unwrap(),
             std::sync::Arc::new(IamKeys::ed25519("iam-1", &[7; 32])),
         )
         .unwrap();
@@ -417,11 +418,10 @@ mod tests {
         assert!(
             initialization::initialize(
                 &migrator,
-                catalog,
+                &host,
                 "initial_owner",
                 "owned-initial-password",
                 &keys,
-                &flare_admin_iam::api::RoleChangeOutbox
             )
             .await
             .is_err()
@@ -444,22 +444,20 @@ mod tests {
             .execute(&migrator).await.unwrap();
         let owner = initialization::initialize(
             &migrator,
-            catalog,
+            &host,
             "initial_owner",
             "owned-initial-password",
             &keys,
-            &flare_admin_iam::api::RoleChangeOutbox,
         )
         .await
         .unwrap();
         assert!(owner.created && owner.must_change_password);
         let replay = initialization::initialize(
             &migrator,
-            catalog,
+            &host,
             "initial_owner",
             "owned-initial-password",
             &keys,
-            &flare_admin_iam::api::RoleChangeOutbox,
         )
         .await
         .unwrap();

@@ -53,15 +53,8 @@ pub async fn provision(
         Err(_) => anyhow::bail!("invalid FLARE_IAM_PUBLIC_KEYS_JWKS"),
     };
     let keys = flare_admin_http::StaffKeys::from_keyset(&kid, &key, public_jwks.as_deref())?;
-    let administrator = initialization::initialize(
-        pool,
-        &iam.catalog,
-        &username,
-        &password,
-        &keys.projection_keys,
-        &flare_admin_iam::api::RoleChangeOutbox,
-    )
-    .await?;
+    let administrator =
+        initialization::initialize(pool, iam, &username, &password, &keys.projection_keys).await?;
     Ok(BootstrapReport::created(administrator, password, generated))
 }
 

@@ -476,12 +476,13 @@ struct Snapshot {
 /// Single statement-consistent compiled snapshot; at least one active subject
 /// and unexpired binding. The shared wire contract keeps REAL role row IDs.
 ///
-/// A role's permissions are its directory codes followed by its plugin staff grants (see
-/// [`staff_authority`]), each within its own share of the receiver's per-role bound: a role over
-/// either share fails the compilation, nothing is cut off. Enabling an installation that would
-/// push a role past its plugin share is refused before it gets here.
+/// A tenant role's permissions are its directory codes merged with the codes the host grants it
+/// (`IamHost::grants`), so the content hash, and the version, follow a host grant change. Platform
+/// roles hold directory codes only. A role over the receiver's per-role bound fails the
+/// compilation, nothing is cut off; a host code that is not an extension code fails it too.
 pub(crate) async fn compile_bundle(
     tx: &mut Transaction<'_, Postgres>,
+    host: &IamHost,
     keys: &IamKeys,
 ) -> Result<Bundle> {
     let value:serde_json::Value=sqlx::query_scalar("WITH clock AS MATERIALIZED(SELECT public.ms_now() AS now_ms),
@@ -507,7 +508,24 @@ pub(crate) async fn compile_bundle(
         return Err(Error::bad("RoleBundle snapshot exceeds limits"));
     }
     let mut roles = Vec::with_capacity(snapshot.roles.len());
-    for r in snapshot.roles {
+    for mut r in snapshot.roles {
+        if r.scope_type == "tenant" {
+            let extra = host
+                .grants
+                .codes(&mut InTx::of(tx), &r.scope_id, std::slice::from_ref(&r.id))
+                .await?;
+            // A host cannot mint catalog or platform authority through its grants.
+            host.catalog
+                .check_extra_grants(&extra)
+                .map_err(|_| Error::Unavailable)?;
+            r.permissions = r
+                .permissions
+                .into_iter()
+                .chain(extra)
+                .collect::<BTreeSet<_>>()
+                .into_iter()
+                .collect();
+        }
         roles.push(role_grant(r)?);
     }
     Ok(Bundle {
@@ -517,7 +535,7 @@ pub(crate) async fn compile_bundle(
     })
 }
 
-/// One compiled role: its directory codes within the receiver's per-role bound.
+/// One compiled role: its codes within the receiver's per-role bound.
 fn role_grant(r: Grant) -> Result<crate::infrastructure::postgres_write::role_bundle::RoleGrant> {
     if r.permissions.len() > MAX_PERMISSIONS_PER_ROLE {
         return Err(Error::bad(format!(

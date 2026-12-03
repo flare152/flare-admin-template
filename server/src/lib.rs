@@ -25,7 +25,6 @@ impl AppState {
         flare_admin_tenancy::api::Postgres::new(
             self.pool.clone(),
             self.staff_keys.projection_keys.clone(),
-            Arc::new(flare_admin_iam::api::RoleChangeOutbox),
             self.iam.clone(),
             Arc::new(flare_admin_tenancy::api::NoTenantHook),
         )

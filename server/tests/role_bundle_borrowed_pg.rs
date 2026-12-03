@@ -1,10 +1,82 @@
 //! Real formal-PG UOW checks. The driver supplies an owned nonce DB/runtime login.
-//! Uses the production Catalog adapter, never a fake outbox or a receiver ACK.
-use flare_admin_iam::api::RoleChangeOutbox as Outbox;
-use flare_admin_iam::api::{IamKeys, RoleBundleTransaction, role_bundle};
+//! Uses IAM's own outbox, never a receiver ACK; BRB010 swaps in a host outbox and BRB011-013
+//! host role grants.
+use flare_admin_iam::api::{
+    IamHost, IamKeys, ProjectionOutbox, RoleBundleTransaction, RoleGrants, StaffAuthority,
+    role_bundle,
+};
+use flare_admin_kernel::api::InTx;
+use serde_json::Value;
 use sqlx::{Connection, PgConnection, PgPool};
 use std::collections::BTreeSet;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
+
+/// A host outbox that keeps the events it receives in memory.
+#[derive(Default)]
+struct Recorded(Mutex<Vec<(i64, Value)>>);
+#[async_trait::async_trait]
+impl ProjectionOutbox for Recorded {
+    async fn next_version(&self, _: &mut InTx<'_>) -> flare_admin_kernel::api::Result<i64> {
+        Ok(9_000_000 + self.0.lock().unwrap().len() as i64)
+    }
+    async fn insert_role_bundle(
+        &self,
+        _: &mut InTx<'_>,
+        version: i64,
+        payload: &Value,
+    ) -> flare_admin_kernel::api::Result<()> {
+        self.0.lock().unwrap().push((version, payload.clone()));
+        Ok(())
+    }
+}
+
+/// Host grants a test sets: every tenant role it is asked about holds these codes.
+#[derive(Clone, Default)]
+struct HostGrants(Arc<Mutex<BTreeSet<String>>>);
+impl HostGrants {
+    fn set(&self, codes: &[&str]) {
+        *self.0.lock().unwrap() = codes.iter().map(|code| code.to_string()).collect();
+    }
+}
+#[async_trait::async_trait]
+impl RoleGrants for HostGrants {
+    async fn codes(
+        &self,
+        _: &mut InTx<'_>,
+        _: &str,
+        _: &[String],
+    ) -> flare_admin_kernel::api::Result<BTreeSet<String>> {
+        Ok(self.0.lock().unwrap().clone())
+    }
+    async fn check_assignable(
+        &self,
+        _: &mut InTx<'_>,
+        _: &str,
+        _: &StaffAuthority,
+    ) -> flare_admin_kernel::api::Result<()> {
+        Ok(())
+    }
+}
+
+/// The permissions the role-change event at `version` carries for `role`.
+async fn event_codes(pool: &PgPool, version: i64, role: &str) -> Checked<Vec<String>> {
+    let codes: Option<Value> = checked(
+        sqlx::query_scalar(
+            "SELECT r->'permissions' FROM platform_iam.role_change_events o,
+            jsonb_array_elements(o.payload->'roles') r WHERE o.version=$1 AND r->>'role_id'=$2",
+        )
+        .bind(version)
+        .bind(role)
+        .fetch_optional(pool)
+        .await,
+        "BRB event unavailable",
+    )?;
+    checked(
+        serde_json::from_value(codes.ok_or("BRB role absent from event")?),
+        "BRB event permissions",
+    )
+}
 
 type Checked<T> = Result<T, &'static str>;
 fn checked<T, E>(value: Result<T, E>, id: &'static str) -> Checked<T> {
@@ -93,7 +165,7 @@ async fn run() -> Checked<()> {
         .execute(&pool).await,"BRB active staff fixture failed")?;
     let keys = IamKeys::ed25519("brb-test", &[7; 32]);
     let initial = checked(
-        role_bundle::publish(&pool, &keys, &Outbox, false).await,
+        role_bundle::publish(&pool, &host, &keys, false).await,
         "BRB initial publication failed",
     )?;
     require(
@@ -121,7 +193,7 @@ async fn run() -> Checked<()> {
     checked(sqlx::query("UPDATE platform_iam.flare_iam_permissions SET name='BRB caller metadata' WHERE code='admin:dictionaries'")
         .execute(&mut **fenced.transaction()).await, "BRB caller write failed")?;
     let prepared = checked(
-        fenced.prepare(&keys, &Outbox, false).await,
+        fenced.prepare(&host, &keys, false).await,
         "BRB unchanged preparation failed",
     )?;
     require(
@@ -152,7 +224,7 @@ async fn run() -> Checked<()> {
     checked(sqlx::query("WITH permission AS (INSERT INTO platform_iam.flare_iam_permissions(code,name,resource_type,visible) VALUES('admin:brb:rollback','fixture','api',false) RETURNING id) INSERT INTO platform_iam.flare_iam_role_permissions(role_id,permission_id) SELECT r.id,p.id FROM platform_iam.flare_iam_roles r CROSS JOIN permission p WHERE r.builtin_key='platform_admin'")
         .execute(&mut **fenced.transaction()).await, "BRB rollback write failed")?;
     let prepared = checked(
-        fenced.prepare(&keys, &Outbox, false).await,
+        fenced.prepare(&host, &keys, false).await,
         "BRB rollback prepare failed",
     )?;
     require(
@@ -179,7 +251,7 @@ async fn run() -> Checked<()> {
     checked(sqlx::query("WITH permission AS (INSERT INTO platform_iam.flare_iam_permissions(code,name,resource_type,visible) VALUES('admin:brb:commit','fixture','api',false) RETURNING id) INSERT INTO platform_iam.flare_iam_role_permissions(role_id,permission_id) SELECT r.id,p.id FROM platform_iam.flare_iam_roles r CROSS JOIN permission p WHERE r.builtin_key='platform_admin'")
         .execute(&mut **fenced.transaction()).await, "BRB commit write failed")?;
     let prepared = checked(
-        fenced.prepare(&keys, &Outbox, false).await,
+        fenced.prepare(&host, &keys, false).await,
         "BRB commit prepare failed",
     )?;
     require(prepared.changed(), "BRB changed intent absent")?;
@@ -211,7 +283,7 @@ async fn run() -> Checked<()> {
     checked(sqlx::query("WITH permission AS (INSERT INTO platform_iam.flare_iam_permissions(code,name,resource_type,visible) VALUES('admin:brb:fail','fixture','api',false) RETURNING id) INSERT INTO platform_iam.flare_iam_role_permissions(role_id,permission_id) SELECT r.id,p.id FROM platform_iam.flare_iam_roles r CROSS JOIN permission p WHERE r.builtin_key='platform_admin'")
         .execute(&mut **fenced.transaction()).await, "BRB failure caller write failed")?;
     require(
-        fenced.prepare(&keys, &Outbox, false).await.is_err(),
+        fenced.prepare(&host, &keys, false).await.is_err(),
         "BRB outbox failure hidden",
     )?;
     checked(tx.rollback().await, "BRB failure rollback failed")?;
@@ -234,6 +306,7 @@ async fn run() -> Checked<()> {
     )?;
     let cancel_url = runtime_url.clone();
     let cancel_keys = keys.clone();
+    let cancel_host = host.clone();
     let task = tokio::spawn(async move {
         // Owned physical connection: abort retires it, not an unread response into a pool.
         let mut connection = PgConnection::connect(&cancel_url).await?;
@@ -247,7 +320,7 @@ async fn run() -> Checked<()> {
         sqlx::query("WITH permission AS (INSERT INTO platform_iam.flare_iam_permissions(code,name,resource_type,visible) VALUES('admin:brb:cancel','fixture','api',false) RETURNING id) INSERT INTO platform_iam.flare_iam_role_permissions(role_id,permission_id) SELECT r.id,p.id FROM platform_iam.flare_iam_roles r CROSS JOIN permission p WHERE r.builtin_key='platform_admin'")
             .execute(&mut **fenced.transaction()).await?;
         fenced
-            .prepare(&cancel_keys, &Outbox, false)
+            .prepare(&cancel_host, &cancel_keys, false)
             .await
             .map_err(|_| sqlx::Error::Protocol("BRB prepare".into()))?;
         tx.commit().await
@@ -304,7 +377,7 @@ async fn run() -> Checked<()> {
     pass("BRB007");
 
     let report = checked(
-        role_bundle::publish(&pool, &keys, &Outbox, false).await,
+        role_bundle::publish(&pool, &host, &keys, false).await,
         "BRB recovery publication failed",
     )?;
     require(
@@ -345,7 +418,7 @@ async fn run() -> Checked<()> {
     checked(sqlx::query("INSERT INTO platform_iam.role_bindings(subject_id,role_id,scope_type,scope_id) SELECT '18000002',id,'tenant','18000001' FROM platform_iam.flare_iam_roles WHERE tenant_id='18000001'")
         .execute(&mut **fenced.transaction()).await,"BRB cap active bindings failed")?;
     require(
-        matches!(fenced.prepare(&keys, &Outbox, false).await,
+        matches!(fenced.prepare(&host, &keys, false).await,
             Err(flare_admin_kernel::api::Error::Validation(message)) if message=="RoleBundle exceeds receiver limits"),
         "BRB overflow silently truncated or published",
     )?;
@@ -361,6 +434,157 @@ async fn run() -> Checked<()> {
         "BRB overflow allocated a version or left role/outbox effects",
     )?;
     pass("BRB009");
+
+    // A host outbox replaces IAM's: the role change reaches it and IAM's table stays untouched.
+    let recorded = Arc::new(Recorded::default());
+    let hosted = IamHost {
+        outbox: recorded.clone(),
+        ..host.clone()
+    };
+    let events: i64 = checked(
+        sqlx::query_scalar("SELECT count(*) FROM platform_iam.role_change_events")
+            .fetch_one(&pool)
+            .await,
+        "BRB events unavailable",
+    )?;
+    let mut tx = checked(
+        pool.begin().await,
+        "BRB host outbox transaction unavailable",
+    )?;
+    let mut fenced = checked(
+        RoleBundleTransaction::lock(&mut tx).await,
+        "BRB host outbox lock failed",
+    )?;
+    checked(sqlx::query("WITH permission AS (INSERT INTO platform_iam.flare_iam_permissions(code,name,resource_type,visible) VALUES('admin:brb:hosted','fixture','api',false) RETURNING id) INSERT INTO platform_iam.flare_iam_role_permissions(role_id,permission_id) SELECT r.id,p.id FROM platform_iam.flare_iam_roles r CROSS JOIN permission p WHERE r.builtin_key='platform_admin'")
+        .execute(&mut **fenced.transaction()).await, "BRB host outbox write failed")?;
+    let prepared = checked(
+        fenced.prepare_persisted(&hosted, &keys, false).await,
+        "BRB host outbox prepare failed",
+    )?;
+    let in_tx: i64 = checked(
+        sqlx::query_scalar("SELECT count(*) FROM platform_iam.role_change_events")
+            .fetch_one(&mut *tx)
+            .await,
+        "BRB events in transaction unavailable",
+    )?;
+    checked(tx.rollback().await, "BRB host outbox rollback failed")?;
+    let received = recorded.0.lock().unwrap().clone();
+    require(
+        prepared.changed()
+            && in_tx == events
+            && received.len() == 1
+            && received[0].0 == prepared.version()
+            && received[0].1["version"] == prepared.version()
+            && received[0].1["roles"].as_array().is_some_and(|roles| {
+                roles.iter().any(|r| {
+                    r["permissions"]
+                        .as_array()
+                        .is_some_and(|p| p.iter().any(|c| c == "admin:brb:hosted"))
+                })
+            }),
+        "BRB010 host outbox did not own the role change",
+    )?;
+    pass("BRB010");
+
+    // Host grants join each tenant role's bundle entry and its hash; platform roles get none.
+    checked(sqlx::raw_sql("INSERT INTO platform_catalog.tenants(id,code,name) VALUES('18000010','brb-host-fixture','fixture');
+        INSERT INTO platform_iam.flare_iam_roles(id,scope_type,tenant_id,code,name) VALUES('18000011','tenant','18000010','brb-host','Fixture');
+        INSERT INTO platform_iam.role_bindings(subject_id,role_id,scope_type,scope_id) VALUES('18000002','18000011','tenant','18000010');
+        INSERT INTO platform_iam.tenant_permissions(tenant_id,permission_id) SELECT '18000010',id FROM platform_iam.flare_iam_permissions WHERE code='admin:dictionaries';
+        INSERT INTO platform_iam.flare_iam_role_permissions(role_id,permission_id) SELECT '18000011',id FROM platform_iam.flare_iam_permissions WHERE code='admin:dictionaries'")
+        .execute(&pool).await, "BRB host grant fixture failed")?;
+    let grants = HostGrants::default();
+    let granting = IamHost {
+        grants: Arc::new(grants.clone()),
+        ..host.clone()
+    };
+    grants.set(&["ext:brb:send"]);
+    let first = checked(
+        role_bundle::publish(&pool, &granting, &keys, false).await,
+        "BRB host grant publication failed",
+    )?;
+    let first_version = first["version"].as_i64().ok_or("BRB host grant version")?;
+    require(
+        first["status"] == "published"
+            && event_codes(&pool, first_version, "18000011").await?
+                == ["admin:dictionaries", "ext:brb:send"]
+            && !event_codes(&pool, first_version, "18000003")
+                .await?
+                .iter()
+                .any(|code| code.starts_with("ext:")),
+        "BRB011 host grants missing from a tenant role or present on a platform role",
+    )?;
+    pass("BRB011");
+
+    let state = |pool: PgPool| async move {
+        checked(
+            sqlx::query_as::<_, (String, i64)>(
+                "SELECT content_hash,version FROM platform_iam.flare_role_bundle_state",
+            )
+            .fetch_one(&pool)
+            .await,
+            "BRB state unavailable",
+        )
+    };
+    let published = state(pool.clone()).await?;
+    let unchanged = checked(
+        role_bundle::publish(&pool, &granting, &keys, false).await,
+        "BRB unchanged host grant publication failed",
+    )?;
+    require(
+        unchanged["status"] == "unchanged" && state(pool.clone()).await? == published,
+        "BRB012 unchanged host grants republished",
+    )?;
+    grants.set(&["ext:brb:recall", "ext:brb:send"]);
+    let second = checked(
+        role_bundle::publish(&pool, &granting, &keys, false).await,
+        "BRB changed host grant publication failed",
+    )?;
+    let republished = state(pool.clone()).await?;
+    require(
+        second["status"] == "published"
+            && republished.1 > published.1
+            && republished.0 != published.0
+            && event_codes(&pool, republished.1, "18000011").await?
+                == ["admin:dictionaries", "ext:brb:recall", "ext:brb:send"],
+        "BRB012 a host grant change alone did not publish a new version",
+    )?;
+    pass("BRB012");
+
+    // A host code that is not an extension code, or a merged role over the per-role bound,
+    // refuses the publication before a version is allocated or anything is written.
+    let before = snapshot(&pool).await?;
+    let sequence_before: i64 = checked(
+        sqlx::query_scalar("SELECT last_value FROM platform_iam.role_change_version")
+            .fetch_one(&admin)
+            .await,
+        "BRB host grant clock unavailable",
+    )?;
+    let overflow: Vec<String> = (0..1024).map(|n| format!("ext:brb:op{n:04}")).collect();
+    for codes in [
+        vec!["admin:dictionaries".to_string()],
+        vec!["platform:x".to_string()],
+        overflow,
+    ] {
+        grants.set(&codes.iter().map(String::as_str).collect::<Vec<_>>());
+        require(
+            role_bundle::publish(&pool, &granting, &keys, true)
+                .await
+                .is_err(),
+            "BRB013 invalid host grants published",
+        )?;
+    }
+    let sequence_after: i64 = checked(
+        sqlx::query_scalar("SELECT last_value FROM platform_iam.role_change_version")
+            .fetch_one(&admin)
+            .await,
+        "BRB host grant clock recovery unavailable",
+    )?;
+    require(
+        sequence_before == sequence_after && snapshot(&pool).await? == before,
+        "BRB013 refused host grants left a version or effects",
+    )?;
+    pass("BRB013");
     pool.close().await;
     admin.close().await;
     Ok(())

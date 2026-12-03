@@ -134,15 +134,13 @@ async fn business(pool: &PgPool, mode: u8) -> Check<()> {
         flare_admin_http::StaffKeys::from_signing_key("iam-1", &signing),
         "MFA signing fixture",
     )?;
-    let outbox = Arc::new(flare_admin_iam::api::RoleChangeOutbox);
     let initialized = checked(
         initialization::initialize(
             pool,
-            &flare_admin::bootstrap::wire::iam::host().unwrap().catalog,
+            &flare_admin::bootstrap::wire::iam::host().unwrap(),
             "mfa_owner",
             "owned-bootstrap-password",
             &keys.projection_keys,
-            outbox.as_ref(),
         )
         .await,
         "MFA owner fixture",
@@ -171,7 +169,6 @@ async fn business(pool: &PgPool, mode: u8) -> Check<()> {
         pool.clone(),
         keys.signer.clone(),
         keys.projection_keys.clone(),
-        outbox.clone(),
         flare_admin::bootstrap::wire::iam::host().unwrap(),
     );
     let cipher = Arc::new(checked(
@@ -182,7 +179,6 @@ async fn business(pool: &PgPool, mode: u8) -> Check<()> {
         pool.clone(),
         keys.signer,
         keys.projection_keys,
-        outbox,
         flare_admin::bootstrap::wire::iam::host().unwrap(),
     )
     .with_mfa_cipher(Some(cipher));

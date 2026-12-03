@@ -12,9 +12,8 @@ use crate::domain::read_repo::TenantReadModel;
 use crate::domain::write_repo::TenantRepository;
 use async_trait::async_trait;
 use flare_admin_iam::api::{
-    Actor, BindingScope, IamHost, IamKeys, PreparedTenantInitialAdmin, ProjectionOutbox,
-    RoleBundleTransaction, TenantInitialAdminPayload, TenantProvisioner, prepare_initial_admin,
-    staff_authority,
+    Actor, BindingScope, IamHost, IamKeys, PreparedTenantInitialAdmin, RoleBundleTransaction,
+    TenantInitialAdminPayload, TenantProvisioner, prepare_initial_admin, staff_authority,
 };
 use flare_admin_kernel::{Error, InTx, Result};
 use serde_json::{Value, json};
@@ -27,22 +26,14 @@ const TENANT_JSON: &str = "jsonb_build_object('tenant_id',o.id,'code',o.code,'na
 pub struct Postgres {
     pool: PgPool,
     keys: IamKeys,
-    outbox: Arc<dyn ProjectionOutbox>,
     iam: IamHost,
     hook: Arc<dyn TenantHook>,
 }
 impl Postgres {
-    pub fn new(
-        pool: PgPool,
-        keys: IamKeys,
-        outbox: Arc<dyn ProjectionOutbox>,
-        iam: IamHost,
-        hook: Arc<dyn TenantHook>,
-    ) -> Self {
+    pub fn new(pool: PgPool, keys: IamKeys, iam: IamHost, hook: Arc<dyn TenantHook>) -> Self {
         Self {
             pool,
             keys,
-            outbox,
             iam,
             hook,
         }
@@ -123,9 +114,7 @@ impl Postgres {
             )
             .await?;
         }
-        fence
-            .prepare_persisted(&self.keys, self.outbox.as_ref(), true)
-            .await?;
+        fence.prepare_persisted(&self.iam, &self.keys, true).await?;
         Ok((tenant_id, owner_id))
     }
     async fn tx(&self) -> Result<Transaction<'static, Pg>> {
@@ -238,9 +227,7 @@ impl TenantRepository for Postgres {
         }
         if let Some(next) = input.is_active.filter(|next| *next != active) {
             flare_admin_iam::api::revoke_tenant_access(fence.transaction(), tenant_id).await?;
-            fence
-                .prepare_persisted(&self.keys, self.outbox.as_ref(), true)
-                .await?;
+            fence.prepare_persisted(&self.iam, &self.keys, true).await?;
             self.hook
                 .activity_changed(&mut InTx::of(&mut tx), tenant_id, next)
                 .await?;

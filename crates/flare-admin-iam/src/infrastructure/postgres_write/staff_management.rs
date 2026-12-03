@@ -3,7 +3,7 @@
 mod query;
 pub use query::StaffManagementQueryHandler;
 
-use super::role_bundle::{IamKeys, ProjectionOutbox, RoleBundleTransaction};
+use super::role_bundle::{IamKeys, RoleBundleTransaction};
 use crate::domain::aggregate::rbac::role_binding::BindingScope;
 use crate::domain::aggregate::staff_authority::StaffAuthority;
 use crate::domain::{Actor, aggregate::staff_management::*};
@@ -14,28 +14,17 @@ use flare_admin_kernel::{
 };
 use serde_json::Value;
 use sqlx::{PgPool, Postgres, Transaction};
-use std::{collections::BTreeSet, sync::Arc};
+use std::collections::BTreeSet;
 
 #[derive(Clone)]
 pub struct StaffManagementCommandHandler {
     pool: PgPool,
     keys: IamKeys,
-    outbox: Arc<dyn ProjectionOutbox>,
     host: crate::domain::ports::IamHost,
 }
 impl StaffManagementCommandHandler {
-    pub fn new(
-        pool: PgPool,
-        keys: IamKeys,
-        outbox: Arc<dyn ProjectionOutbox>,
-        host: crate::domain::ports::IamHost,
-    ) -> Self {
-        Self {
-            pool,
-            keys,
-            outbox,
-            host,
-        }
+    pub fn new(pool: PgPool, keys: IamKeys, host: crate::domain::ports::IamHost) -> Self {
+        Self { pool, keys, host }
     }
     async fn transaction(&self) -> Result<Transaction<'static, Postgres>> {
         let mut tx = self.pool.begin().await.map_err(map_error)?;
@@ -44,7 +33,7 @@ impl StaffManagementCommandHandler {
     }
     async fn finish(&self, fence: RoleBundleTransaction<'_, '_>, force: bool) -> Result<()> {
         fence
-            .prepare_persisted(&self.keys, self.outbox.as_ref(), force)
+            .prepare_persisted(&self.host, &self.keys, force)
             .await?;
         Ok(())
     }

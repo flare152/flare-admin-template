@@ -10,7 +10,6 @@ pub async fn run(pool: &PgPool, keys: &flare_admin_http::StaffKeys, id: &str) ->
         pool.clone(),
         keys.signer.clone(),
         keys.projection_keys.clone(),
-        Arc::new(flare_admin_iam::api::RoleChangeOutbox),
         flare_admin::bootstrap::wire::iam::host().unwrap(),
     )
     .with_break_glass(policy.clone());

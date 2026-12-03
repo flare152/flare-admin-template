@@ -48,16 +48,16 @@ impl FakeHost {
                 entry_hosts: vec![ENTRY.into()],
             },
             captcha: Captcha::default(),
-            iam: IamHost {
-                catalog: Arc::new(
+            iam: IamHost::new(
+                Arc::new(
                     PermissionCatalog::parse(include_str!(
                         "../../../contracts/admin/permissions.catalog.json"
                     ))
                     .unwrap(),
                 ),
-                resources: Arc::new(NoResources),
-                grants: Arc::new(NoRoleGrants),
-            },
+                Arc::new(NoResources),
+                Arc::new(NoRoleGrants),
+            ),
             sources,
             correlation: None,
             replay: None,

@@ -31,7 +31,7 @@ pub fn owner<S: AdminHost>(s: &S) -> Result<StaffMail, ApiError> {
     Ok(StaffMail::new(
         s.pool().clone(),
         s.staff_keys().projection_keys.clone(),
-        std::sync::Arc::new(flare_admin_iam::api::RoleChangeOutbox),
+        s.iam_host().clone(),
         s.staff_keys().mail.clone().ok_or_else(|| {
             ApiError::new(
                 axum::http::StatusCode::SERVICE_UNAVAILABLE,

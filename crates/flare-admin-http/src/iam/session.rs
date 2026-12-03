@@ -128,7 +128,6 @@ pub fn bound_store<S: AdminHost>(s: &S) -> BoundStaffSessions {
         s.pool().clone(),
         s.staff_keys().signer.clone(),
         s.staff_keys().projection_keys.clone(),
-        Arc::new(flare_admin_iam::api::RoleChangeOutbox),
         s.iam_host().clone(),
     )
     .with_mfa_cipher(s.staff_keys().mfa_cipher.clone())

@@ -1,6 +1,6 @@
 //! Owned initial model: a tenant created inside a caller's transaction, and the host's
 //! TenantHook following suspension and resumption in the same transaction.
-use flare_admin_iam::api::{Actor, IamKeys, RoleChangeOutbox, initialization};
+use flare_admin_iam::api::{Actor, IamKeys, initialization};
 use flare_admin_kernel::api::{Error, InTx, Result};
 use flare_admin_tenancy::api::{
     CreateTenant, InitialOwner, Postgres, TenantHook, TenantRepository, UpdateTenant, tenant_parent,
@@ -89,11 +89,10 @@ async fn tenant_provisioning_and_hook_follow_the_callers_transaction() {
     let keys = IamKeys::ed25519("iam-1", key.verifying_key().as_bytes());
     let admin = initialization::initialize(
         &pool,
-        &host.catalog,
+        &host,
         "tenancy_admin",
         "owned-initial-password",
         &keys,
-        &RoleChangeOutbox,
     )
     .await
     .unwrap();
@@ -111,13 +110,7 @@ async fn tenant_provisioning_and_hook_follow_the_callers_transaction() {
         must_change_password: false,
     };
     let recorder = Arc::new(Recorder::default());
-    let tenants = Postgres::new(
-        pool.clone(),
-        keys.clone(),
-        Arc::new(RoleChangeOutbox),
-        host.clone(),
-        recorder.clone(),
-    );
+    let tenants = Postgres::new(pool.clone(), keys.clone(), host.clone(), recorder.clone());
 
     // The caller's transaction owns the outcome: a rollback leaves nothing behind.
     let mut tx = pool.begin().await.unwrap();
@@ -218,7 +211,6 @@ async fn tenant_provisioning_and_hook_follow_the_callers_transaction() {
     let refusing = Postgres::new(
         pool.clone(),
         keys,
-        Arc::new(RoleChangeOutbox),
         host,
         Arc::new(Recorder {
             refuse: true,

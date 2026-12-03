@@ -220,7 +220,6 @@ async fn business(pool: &PgPool) -> anyhow::Result<()> {
         pool.clone(),
         keys.signer.clone(),
         keys.projection_keys.clone(),
-        Arc::new(flare_admin_iam::api::RoleChangeOutbox),
         flare_admin::bootstrap::wire::iam::host().unwrap(),
     );
     let identity = Identity {
@@ -650,7 +649,6 @@ async fn staff_crud(pool: &PgPool, keys: Arc<flare_admin_http::StaffKeys>) -> an
         pool.clone(),
         keys.signer.clone(),
         keys.projection_keys.clone(),
-        Arc::new(flare_admin_iam::api::RoleChangeOutbox),
         flare_admin::bootstrap::wire::iam::host().unwrap(),
     );
     let first = sessions
@@ -978,8 +976,10 @@ async fn staff_crud(pool: &PgPool, keys: Arc<flare_admin_http::StaffKeys>) -> an
     let failing = StaffManagementCommandHandler::new(
         pool.clone(),
         keys.projection_keys.clone(),
-        Arc::new(FailedOutbox),
-        flare_admin::bootstrap::wire::iam::host().unwrap(),
+        flare_admin_iam::api::IamHost {
+            outbox: Arc::new(FailedOutbox),
+            ..flare_admin::bootstrap::wire::iam::host().unwrap()
+        },
     );
     assert!(
         failing
@@ -1011,7 +1011,6 @@ async fn staff_crud(pool: &PgPool, keys: Arc<flare_admin_http::StaffKeys>) -> an
     let store = StaffManagementCommandHandler::new(
         pool.clone(),
         keys.projection_keys.clone(),
-        Arc::new(flare_admin_iam::api::RoleChangeOutbox),
         flare_admin::bootstrap::wire::iam::host().unwrap(),
     );
     store

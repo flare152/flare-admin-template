@@ -239,7 +239,7 @@ impl BoundStaffSessions {
             }
             expiry = Some(deadline);
             fence
-                .prepare_persisted(&self.keys, self.outbox.as_ref(), false)
+                .prepare_persisted(&self.host, &self.keys, false)
                 .await?;
         }
         sqlx::query("UPDATE platform_iam.staff_jit_requests SET status=$2,decided_by=$3,decided_at=$4,decision_reason=$5,binding_expires_at=$6 WHERE id=$1")

@@ -34,11 +34,13 @@ fn register(
 /// Composition root of every scheduled job; each dependency is passed explicitly on purpose.
 pub fn registry(
     pool: sqlx::PgPool,
+    iam: flare_admin_iam::api::IamHost,
     iam_keys: Arc<flare_admin_iam::api::IamKeys>,
 ) -> Result<Registry> {
     let mut r = Registry::default();
     let publisher = Arc::new(crate::bootstrap::wire::iam::RoleBundlePublisher {
         pool: pool.clone(),
+        host: iam,
         keys: iam_keys,
     });
     register(

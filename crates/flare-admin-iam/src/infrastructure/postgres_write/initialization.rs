@@ -1,6 +1,7 @@
 //! Explicit initial-platform owner creation. No default tenant, username
 //! privilege shortcut, old superuser relation, or silent repair of an existing DB.
-use super::role_bundle::{IamKeys, ProjectionOutbox, RoleBundleTransaction};
+use super::role_bundle::{IamKeys, RoleBundleTransaction};
+use crate::domain::ports::IamHost;
 use crate::infrastructure::postgres_write::rbac::pg::role_bindings;
 use flare_admin_kernel::{Error, Result};
 use serde::Serialize;
@@ -37,11 +38,10 @@ pub async fn require_initialized(pool: &PgPool) -> Result<InitializedAdministrat
 }
 pub async fn initialize(
     pool: &PgPool,
-    catalog: &crate::domain::aggregate::rbac::permission_catalog::PermissionCatalog,
+    host: &IamHost,
     username: &str,
     password: &str,
     keys: &IamKeys,
-    outbox: &dyn ProjectionOutbox,
 ) -> Result<InitializedAdministrator> {
     flare_admin_kernel::required(username, "bootstrap username", 128)?;
     if username.trim() != username || username.chars().any(char::is_control) {
@@ -88,7 +88,7 @@ pub async fn initialize(
     if occupied {
         return Err(Error::Conflict("existing staff without an active platform owner require explicit development data resolution".into()));
     }
-    role_bindings::seed_new_defaults(&mut fence, catalog).await?;
+    role_bindings::seed_new_defaults(&mut fence, &host.catalog).await?;
     let id = flare_admin_kernel::snowflake::global_next_id_string()?;
     sqlx::query("INSERT INTO platform_iam.flare_iam_employees(id,username,display_name,password_hash,attrs) VALUES($1,$2,'Platform administrator',$3,'{\"must_change_password\":true}')")
         .bind(&id).bind(username).bind(hash).execute(fence.transaction().as_mut()).await.map_err(|_|Error::Unavailable)?;
@@ -99,7 +99,7 @@ pub async fn initialize(
             "initial administrator requires exactly one real platform role".into(),
         ));
     }
-    fence.prepare_persisted(keys, outbox, true).await?;
+    fence.prepare_persisted(host, keys, true).await?;
     tx.commit().await.map_err(|_| Error::Unavailable)?;
     Ok(InitializedAdministrator {
         admin_id: id,

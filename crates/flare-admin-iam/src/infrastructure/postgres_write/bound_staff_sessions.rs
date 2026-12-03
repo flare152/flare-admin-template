@@ -1,7 +1,7 @@
 //! Normal staff-session UOW using persistent role bindings.
 //! Sign AFTER the publisher/employee locks and fresh authoritative SQL snapshot.
 //! Only a successful COMMIT releases access/refresh secrets to the caller.
-use super::role_bundle::{IamKeys, ProjectionOutbox, RoleBundleTransaction};
+use super::role_bundle::{IamKeys, RoleBundleTransaction};
 use crate::application::handlers::command::crypto;
 use crate::domain::aggregate::rbac::role_binding::BindingScope;
 use crate::domain::aggregate::staff_authority::StaffAuthority;
@@ -59,7 +59,6 @@ pub struct BoundStaffSessions {
     pool: PgPool,
     signer: Arc<StaffSessionSigner>,
     keys: IamKeys,
-    outbox: Arc<dyn ProjectionOutbox>,
     mfa_cipher: Option<Arc<super::super::adapters::mfa_cipher_aes::MfaCipher>>,
     break_glass: break_glass::Policy,
     host: IamHost,
@@ -69,7 +68,6 @@ impl BoundStaffSessions {
         pool: PgPool,
         signer: Arc<StaffSessionSigner>,
         keys: IamKeys,
-        outbox: Arc<dyn ProjectionOutbox>,
         host: IamHost,
     ) -> Self {
         Self {
@@ -77,7 +75,6 @@ impl BoundStaffSessions {
             pool,
             signer,
             keys,
-            outbox,
             mfa_cipher: None,
             break_glass: Default::default(),
         }
@@ -134,7 +131,7 @@ impl BoundStaffSessions {
             return Err(Error::Unauthorized);
         }
         fence
-            .prepare_persisted(&self.keys, self.outbox.as_ref(), false)
+            .prepare_persisted(&self.host, &self.keys, false)
             .await?;
         let authority = current(&mut tx, &self.host, subject, home.as_deref()).await?;
         let issued = self
@@ -268,7 +265,7 @@ impl BoundStaffSessions {
         .await
         .map_err(|_| Error::Unavailable)?;
         fence
-            .prepare_persisted(&self.keys, self.outbox.as_ref(), false)
+            .prepare_persisted(&self.host, &self.keys, false)
             .await?;
         let authority = current(&mut tx, &self.host, &subject, home.as_deref()).await?;
         let issued = self.sign(
@@ -332,7 +329,7 @@ impl BoundStaffSessions {
             ON CONFLICT DO NOTHING RETURNING jti) SELECT count(*) FROM ended")
             .bind(sid).bind(subject).fetch_one(&mut **fence.transaction()).await.map_err(|_| Error::Unavailable)?;
         fence
-            .prepare_persisted(&self.keys, self.outbox.as_ref(), false)
+            .prepare_persisted(&self.host, &self.keys, false)
             .await?;
         if changed > 0 {
             let tenant: Option<String> = sqlx::query_scalar(
@@ -461,7 +458,7 @@ impl BoundStaffSessions {
             sqlx::query("UPDATE platform_iam.flare_auth_personal_tokens SET revoked_at=COALESCE(revoked_at,public.ms_now()) WHERE user_id=$1")
                 .bind(&actor.id).execute(&mut **fence.transaction()).await.map_err(|_| Error::Unavailable)?;
             fence
-                .prepare_persisted(&self.keys, self.outbox.as_ref(), false)
+                .prepare_persisted(&self.host, &self.keys, false)
                 .await?;
         }
         flare_admin_audit::api::transaction::record(
