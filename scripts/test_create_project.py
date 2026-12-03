@@ -89,6 +89,35 @@ class CreateProject(unittest.TestCase):
             project = (target / "server/src/bootstrap/project.rs").read_text()
             self.assertIn("pub const SITE_NAME_EN: Option<&str> = None;", project)
 
+    def test_quotes_in_title_survive_chained_generation(self):
+        with tempfile.TemporaryDirectory() as temp:
+            first = pathlib.Path(temp) / "bob-desk"
+            result = run(first, "--title", "Bob's Desk")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            config = (first / "frontend/admin/src/config.ts").read_text()
+            self.assertRegex(config, r"""  name: (\"Bob's Desk\"|'Bob\\'s Desk'),""")
+            # The generated project's own copy must still find every spot, whatever prettier did.
+            second = pathlib.Path(temp) / "next-desk"
+            result = subprocess.run([sys.executable, str(first / "scripts/create-project.py"), str(second),
+                                     "--title", 'Say "hi"'], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            config = (second / "frontend/admin/src/config.ts").read_text()
+            self.assertIn("""  name: 'Say "hi"',""", config)
+            self.assertIn("  subtitle: 'NEXT-DESK',", config)
+            self.assertIn('SITE_NAME: &str = "Say \\"hi\\"";', (second / "server/src/bootstrap/project.rs").read_text())
+
+    def test_failure_leaves_no_destination(self):
+        with tempfile.TemporaryDirectory() as temp:
+            target = pathlib.Path(temp) / "broken-app"
+            original = create_project.spots
+            create_project.spots = lambda *a: [("compose.yaml", r"no such line", "x")]
+            try:
+                with self.assertRaises(SystemExit):
+                    create_project.main([str(target), "--title", "x"])
+            finally:
+                create_project.spots = original
+            self.assertEqual(list(pathlib.Path(temp).iterdir()), [])
+
     def test_rejects_bad_input(self):
         with tempfile.TemporaryDirectory() as temp:
             for args in ([pathlib.Path(temp) / "Bad_Name", "--title", "x"],

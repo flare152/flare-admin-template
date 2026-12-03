@@ -12,6 +12,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 
 EXCLUDED = {".git", ".idea", "target", "node_modules", "dist", ".local", ".env", ".DS_Store", "__pycache__"}
 
@@ -39,9 +40,10 @@ def spots(name, title_zh, title_en):
         ("server/src/bootstrap/project.rs", r"pub const SITE_NAME_EN: Option<&str> = .*;",
          "pub const SITE_NAME_EN: Option<&str> = "
          + (f"Some({rust_string(title_en)})" if title_en is not None else "None") + ";"),
-        ("frontend/admin/src/config.ts", r"  name: '.*',", f"  name: {ts_string(title_zh)},"),
-        ("frontend/admin/src/config.ts", r"  subtitle: '.*',", f"  subtitle: {ts_string(name.upper())},"),
-        ("frontend/admin/src/config.ts", r"  storagePrefix: '.*',", f"  storagePrefix: '{prefix}',"),
+        # Any quoting: prettier swaps to double quotes when that needs fewer escapes.
+        ("frontend/admin/src/config.ts", r"  name: .*,", f"  name: {ts_string(title_zh)},"),
+        ("frontend/admin/src/config.ts", r"  subtitle: .*,", f"  subtitle: {ts_string(name.upper())},"),
+        ("frontend/admin/src/config.ts", r"  storagePrefix: .*,", f"  storagePrefix: '{prefix}',"),
         ("compose.yaml", r"name: .*", f"name: {name}"),
         ("scripts/setup.py", r'DATABASE = ".*"', f'DATABASE = "{prefix}"'),
     ]
@@ -76,14 +78,27 @@ def main(argv=None):
     if template_database is None:
         raise SystemExit("scripts/setup.py: DATABASE line not found")
 
-    shutil.copytree(source, target, ignore=lambda _, names: [
+    # Build beside the destination and rename only on full success, so a failure leaves nothing behind.
+    target.parent.mkdir(parents=True, exist_ok=True)
+    staging = pathlib.Path(tempfile.mkdtemp(prefix=f".{name}-", dir=target.parent))
+    try:
+        build(source, staging, name, args, template_database.group(1))
+        staging.rename(target)
+    except BaseException:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise
+    print("Created", target)
+    print("Next: cd", target, "&& make setup")
+
+
+def build(source, target, name, args, old):
+    shutil.copytree(source, target, dirs_exist_ok=True, ignore=lambda _, names: [
         n for n in names if n in EXCLUDED or (n.startswith(".env.") and n != ".env.example")])
     for spot in spots(name, args.title, args.title_en):
         rewrite(target, *spot)
     # .env.example mirrors what setup writes: four login URLs on the project database.
     env_example = target / ".env.example"
     text = env_example.read_text()
-    old = template_database.group(1)
     if len(re.findall(rf"\b{old}\b", text)) != 4 or len(re.findall(rf"\b{old}_", text)) != 4:
         raise SystemExit(f".env.example: expected four {old} URLs")
     env_example.write_text(re.sub(rf"\b{old}(?=\b|_)", name.replace("-", "_"), text))
@@ -93,8 +108,6 @@ def main(argv=None):
         subprocess.run([str(formatter), "--config", str(source / "frontend/admin/.prettierrc.json"), "--write",
                         str(target / "frontend/admin/src/config.ts")], check=True, stdout=subprocess.DEVNULL)
     subprocess.run(["git", "init", "-b", "main", str(target)], check=True, stdout=subprocess.DEVNULL)
-    print("Created", target)
-    print("Next: cd", target, "&& make setup")
 
 
 if __name__ == "__main__":
