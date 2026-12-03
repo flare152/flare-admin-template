@@ -135,7 +135,9 @@ mod tests {
     /// `GET /auth/options` publishes the settings unchanged and `/me` reads the typed fields.
     #[test]
     fn sign_in_settings_keep_every_effective_field() {
-        let effective = flare_admin_settings::api::Effective::default();
+        let effective = flare_admin_settings::api::Effective::from(
+            crate::bootstrap::wire::kernel::settings_defaults(),
+        );
         let expected = serde_json::json!(effective);
         let settings = super::sign_in_settings(effective).unwrap();
         assert_eq!(serde_json::json!(settings), expected);

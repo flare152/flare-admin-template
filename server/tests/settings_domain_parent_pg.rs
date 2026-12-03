@@ -678,7 +678,18 @@ async fn basic_cases(
     mark("SADPG002");
 
     let g = Arc::new(RealGuard::default());
-    let q = SettingsQueries(SettingsRead { pool: work.clone() });
+    let q = SettingsQueries::new(
+        SettingsRead { pool: work.clone() },
+        flare_admin_settings::api::SettingsDefaults {
+            site_name: "SAD host".into(),
+            site_name_i18n: Default::default(),
+            login_title: "SAD sign-in".into(),
+            login_title_i18n: Default::default(),
+            login_description: "SAD".into(),
+            login_description_i18n: Default::default(),
+            captcha_enabled: false,
+        },
+    );
     let global = q.get(None).await.map_err(|_| "SAD_GLOBAL_BEFORE")?;
     checked(
         settings(work, g.clone())

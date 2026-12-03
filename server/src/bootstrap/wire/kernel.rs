@@ -5,9 +5,32 @@ use std::sync::Arc;
 pub fn settings(
     s: &AppState,
 ) -> flare_admin_settings::api::QueryHandler<flare_admin_settings::api::Postgres> {
-    flare_admin_settings::api::QueryHandler(flare_admin_settings::api::Postgres {
-        pool: s.pool.clone(),
-    })
+    flare_admin_settings::api::QueryHandler::new(
+        flare_admin_settings::api::Postgres {
+            pool: s.pool.clone(),
+        },
+        settings_defaults(),
+    )
+}
+
+/// The template's product name and sign-in text, before any stored setting.
+pub fn settings_defaults() -> flare_admin_settings::api::SettingsDefaults {
+    use flare_admin_kernel::api::localization::Translations;
+    flare_admin_settings::api::SettingsDefaults {
+        site_name: "Flare 管理后台".into(),
+        site_name_i18n: Translations::from([("en-US".into(), "Flare Admin".into())]),
+        login_title: "登录工作台".into(),
+        login_title_i18n: Translations::from([(
+            "en-US".into(),
+            "Sign in to your workspace".into(),
+        )]),
+        login_description: "使用你的管理账号，进入专属空间。".into(),
+        login_description_i18n: Translations::from([(
+            "en-US".into(),
+            "Use your administrator account to enter your workspace.".into(),
+        )]),
+        captcha_enabled: false,
+    }
 }
 
 pub fn settings_commands(
