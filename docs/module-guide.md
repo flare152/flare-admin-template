@@ -16,7 +16,7 @@
 ## 新建业务项目
 
 ```sh
-python3 scripts/create-project.py ../my-admin --title 我的管理后台
+python3 scripts/create-project.py ../my-admin --title 我的管理后台 --title-en "My Admin"
 cd ../my-admin
 make setup
 make dev
@@ -24,7 +24,18 @@ make dev
 make web
 ```
 
-脚本创建新的本地 Git 仓库，拒绝覆盖目录；排除 .git、.env、构建产物和依赖目录。应用包名、存储命名空间、Compose 名称和默认开发库随项目名变化；可复用 flare-* crate 与数据表保留 Flare 命名。登录页视觉品牌可在 LoginView.vue 进一步定制。
+脚本创建新的本地 Git 仓库，拒绝覆盖已有目录或模板内部的目录；排除 .git、.env*（保留 .env.example）、target、node_modules、dist 与 .local。`--title` 必填（1–64 个可见字符），`--title-en` 可选（不给则没有英文名），目录名即项目名（小写 kebab-case，3–55 字符）。
+
+项目专属值只放在宿主自有的固定位置，脚本逐处改写，任何一处找不到或不唯一就报错退出：
+
+| 值 | 唯一位置 | 读取方 |
+| --- | --- | --- |
+| 中文 / 英文应用名 | `server/src/bootstrap/project.rs` 的 `SITE_NAME` / `SITE_NAME_EN` | `wire::kernel::settings_defaults()`；库 crate 不带应用名，该文件也不是管理契约的源文件，改名后 `make check` 无需重写契约 |
+| 前端名称、副标题、存储前缀 | `frontend/admin/src/config.ts` 的 `name` / `subtitle` / `storagePrefix` | 前端；`index.html` 的标题由 `vite.config.ts` 从 `appConfig.name` 注入 |
+| Compose 项目名 | `compose.yaml` 的 `name:` | Compose（库与登录在 Compose 自己的 Postgres 里，不随项目改名） |
+| 本地开发库名与登录前缀 | `scripts/setup.py` 的 `DATABASE` | `setup.py`（登录名为 `<DATABASE>_api` 等）；`.env.example` 的四个连接串同步改写 |
+
+可复用 flare-* crate、二进制与数据表保留 Flare 命名。登录页视觉品牌可在 LoginView.vue 进一步定制。`make test` 里的 `scripts/test_create_project.py` 会实际生成一个项目，核对上述每一处都已改写、没有残留模板默认值。
 
 ## 前端
 

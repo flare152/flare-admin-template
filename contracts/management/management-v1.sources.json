@@ -86,7 +86,7 @@
     "crates/flare-admin-settings/src/infrastructure/mod.rs": "ba60b399b6f1594afc8a8f1ad2e08d05c681125028989318ca814d4daf72f1e9",
     "server/src/bootstrap/initial/provisioning.rs": "d79fba2de7bd18a45a9fa817f20a5004031027ef07f9235947f9b8aba74c1c39",
     "server/src/bootstrap/wire/audit.rs": "224becf9e32d8d122817fd11fb38a39371192c2621750c001deb337e3da0a024",
-    "server/src/bootstrap/wire/kernel.rs": "8fcb06efb6205c13e18830fba5848f5386e527560d4a85a960be5e09f0b3af1b",
+    "server/src/bootstrap/wire/kernel.rs": "7e958f26876e9c08a69389e893d9602fb765b4779b7028f74045966ae1b8f5e1",
     "server/src/bootstrap/wire/scheduler.rs": "0bc77b19baf60cf2ac23dd77482f42f48be6591b1a00566fb9a0896b0f586e39",
     "server/src/interface/http/asset/mod.rs": "6b7389a63a2713ce6a205df3320e49c04602c87b7d306ab3eded73c17604dbcd",
     "server/src/interface/http/audit/mod.rs": "e0e31883f624a7027fe02e3850334db33e97f87b528f122fb9e04c629314e108",

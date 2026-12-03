@@ -13,12 +13,15 @@ pub fn settings(
     )
 }
 
-/// The template's product name and sign-in text, before any stored setting.
+/// The product name and sign-in text, before any stored setting.
 pub fn settings_defaults() -> flare_admin_settings::api::SettingsDefaults {
+    use crate::bootstrap::project::{SITE_NAME, SITE_NAME_EN};
     use flare_admin_kernel::api::localization::Translations;
     flare_admin_settings::api::SettingsDefaults {
-        site_name: "Flare 管理后台".into(),
-        site_name_i18n: Translations::from([("en-US".into(), "Flare Admin".into())]),
+        site_name: SITE_NAME.into(),
+        site_name_i18n: SITE_NAME_EN
+            .map(|en| Translations::from([("en-US".into(), en.into())]))
+            .unwrap_or_default(),
         login_title: "登录工作台".into(),
         login_title_i18n: Translations::from([(
             "en-US".into(),

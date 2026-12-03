@@ -30,6 +30,7 @@ check:
 	cd frontend/admin && npm run format:check && npm run test:i18n && npm run build
 
 test:
+	python3 -m unittest discover -s scripts -p 'test_*.py'
 	cargo test --locked --workspace
 test-pg:
 	python3 scripts/test-pg.py

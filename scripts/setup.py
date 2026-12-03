@@ -19,9 +19,10 @@ import urllib.parse
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 ENV_FILE = ROOT / ".env"
+# Database name and login prefix; scripts/create-project.py rewrites this line.
 DATABASE = "flare_admin"
-LOGINS = {"api": "flare_admin_api", "worker": "flare_admin_worker",
-          "reader": "flare_admin_reader", "migrator": "flare_admin_migrate"}
+LOGINS = {"api": f"{DATABASE}_api", "worker": f"{DATABASE}_worker",
+          "reader": f"{DATABASE}_reader", "migrator": f"{DATABASE}_migrate"}
 
 
 def signing_key():

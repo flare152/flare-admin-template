@@ -1,5 +1,9 @@
 # 变更记录
 
+## 未发布
+
+- `scripts/create-project.py` 只改写宿主自有的固定位置（server `bootstrap/project.rs` 的 `SITE_NAME` / `SITE_NAME_EN`、前端 `config.ts`、`compose.yaml` 的 `name:`、`setup.py` 的 `DATABASE` 与 `.env.example`），任何一处找不到或不唯一即报错退出；此前它改写 settings crate 里已不存在的标题，新项目静默保留模板名。`--title` 改为必填，`--title-en` 不给时没有英文名。`index.html` 标题改由 `vite.config.ts` 从 `appConfig.name` 注入，`setup.py` 的四个登录名由 `DATABASE` 派生。`make test` 新增 `scripts/test_create_project.py`：实际生成项目并核对每一处与无残留模板默认值。
+
 ## v0.2.6（2026-12-03）
 
 - `tenancy::api::Postgres::provision_tenant_in(tx, actor, input, authorized_by)` 多一个参数：授权这次开通的目录权限码。宿主从自己的命令开通租户（例如 IM 控制台按 `im:applications:review` 审批入驻申请）时传自己的码，不再额外要求 `catalog:tenants:create`。执行者仍须是平台员工（租户员工 `Forbidden`），并在调用方事务里实时持有这个码；目录里没有的码以 `Validation` 拒绝。`create_tenant` 的调用方式不变，内部仍用 `catalog:tenants:create`。`tenancy_pg` 覆盖：只持有该码的平台员工能开通，不持有、租户员工与目录外的码都被拒绝。

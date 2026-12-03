@@ -1,40 +1,101 @@
 #!/usr/bin/env python3
-"""Copy this template into a clean, independently initialized Git repository."""
-import argparse, os, pathlib, re, shutil, subprocess
-parser=argparse.ArgumentParser()
-parser.add_argument("destination",type=pathlib.Path)
-parser.add_argument("--title",default="Flare 管理后台",help="User-facing application title")
-parser.add_argument("--title-en",default=None,help="Optional English application title")
-args=parser.parse_args()
-if not args.title.strip() or len(args.title)>64 or any(ord(c)<32 for c in args.title):raise SystemExit("Title must contain 1–64 visible characters.")
-if args.title_en is not None and (not args.title_en.strip() or len(args.title_en)>64 or any(ord(c)<32 for c in args.title_en)):raise SystemExit("English title must contain 1–64 visible characters.")
-source=pathlib.Path(__file__).resolve().parents[1]
-target=args.destination.expanduser().resolve()
-name=target.name
-if target.exists():raise SystemExit("Destination already exists; refusing to overwrite.")
-if source in target.parents:raise SystemExit("Destination must be outside the template.")
-if not re.fullmatch(r"[a-z][a-z0-9-]{2,62}",name):raise SystemExit("Use a lowercase kebab-case project directory name.")
-excluded={".git",".idea","target","node_modules","dist",".local",".env",".DS_Store","__pycache__"}
-shutil.copytree(source,target,ignore=lambda directory,names:[n for n in names if n in excluded or (n.startswith(".env.") and n!=".env.example")])
-# Crates, the server binary and table namespaces stay flare-admin / flare_*; only the
-# application's display names, database and logins are renamed.
+"""Copy this template into a clean, independently initialized Git repository.
+
+Every project-specific value lives in one host-owned spot, and this script rewrites exactly those
+spots (SPOTS below); a spot that is missing or ambiguous aborts the run instead of being skipped.
+Crates, the server binary and table namespaces stay flare-admin / flare_*.
+"""
+import argparse
 import json
-p=target/"frontend/admin/src/config.ts"
-p.write_text("export const appConfig = "+json.dumps({"name":args.title,"subtitle":name.upper(),"storagePrefix":name.replace("-","_"),"homeRoute":"overview"},ensure_ascii=False,indent=2)+";\n")
-p=target/"crates/flare-admin-settings/src/domain/mod.rs"
-settings_source=p.read_text().replace('site_name: "Flare 管理后台".into()', 'site_name: '+json.dumps(args.title,ensure_ascii=False)+'.into()')
-if args.title_en is not None:
-    settings_source=settings_source.replace('"Flare Admin".into()', json.dumps(args.title_en,ensure_ascii=False)+".into()")
-elif args.title != "Flare 管理后台":
-    settings_source=settings_source.replace('Translations::from([("en-US".into(), "Flare Admin".into())])', "Translations::new()")
-p.write_text(settings_source)
-p=target/"frontend/admin/index.html";p.write_text(p.read_text().replace("Flare 管理后台",args.title.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;")))
-p=target/"compose.yaml";p.write_text(p.read_text().replace("name: flare-admin","name: "+name))
-# setup generates a project-specific database and logins, avoiding reuse of the template's.
-p=target/"scripts/setup.py";p.write_text(p.read_text().replace('"flare_admin','"'+name.replace("-","_")))
-formatter=source/"frontend/admin/node_modules/.bin/prettier"
-if formatter.exists():
-    subprocess.run([str(formatter),"--config",str(source/"frontend/admin/.prettierrc.json"),"--write",str(target/"frontend/admin/src/config.ts")],check=True,stdout=subprocess.DEVNULL)
-subprocess.run(["git","init","-b","main",str(target)],check=True,stdout=subprocess.DEVNULL)
-print("Created",target)
-print("Next: cd",target,"&& make setup")
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+
+EXCLUDED = {".git", ".idea", "target", "node_modules", "dist", ".local", ".env", ".DS_Store", "__pycache__"}
+
+
+def title(value):
+    if not value.strip() or len(value) > 64 or not value.isprintable():
+        raise argparse.ArgumentTypeError("must contain 1–64 visible characters")
+    return value
+
+
+def rust_string(value):
+    return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def ts_string(value):
+    return "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'"
+
+
+def spots(name, title_zh, title_en):
+    """(file, line pattern, replacement line) for every project-specific value."""
+    prefix = name.replace("-", "_")
+    return [
+        ("server/src/bootstrap/project.rs", r'pub const SITE_NAME: &str = ".*";',
+         f"pub const SITE_NAME: &str = {rust_string(title_zh)};"),
+        ("server/src/bootstrap/project.rs", r"pub const SITE_NAME_EN: Option<&str> = .*;",
+         "pub const SITE_NAME_EN: Option<&str> = "
+         + (f"Some({rust_string(title_en)})" if title_en is not None else "None") + ";"),
+        ("frontend/admin/src/config.ts", r"  name: '.*',", f"  name: {ts_string(title_zh)},"),
+        ("frontend/admin/src/config.ts", r"  subtitle: '.*',", f"  subtitle: {ts_string(name.upper())},"),
+        ("frontend/admin/src/config.ts", r"  storagePrefix: '.*',", f"  storagePrefix: '{prefix}',"),
+        ("compose.yaml", r"name: .*", f"name: {name}"),
+        ("scripts/setup.py", r'DATABASE = ".*"', f'DATABASE = "{prefix}"'),
+    ]
+
+
+def rewrite(target, relative, pattern, replacement):
+    path = target / relative
+    text = path.read_text()
+    found = re.findall(rf"^{pattern}$", text, flags=re.M)
+    if len(found) != 1:
+        raise SystemExit(f"{relative}: expected one line matching {pattern!r}, found {len(found)}")
+    path.write_text(re.sub(rf"^{pattern}$", lambda _: replacement, text, flags=re.M))
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("destination", type=pathlib.Path)
+    parser.add_argument("--title", type=title, required=True, help="User-facing application title")
+    parser.add_argument("--title-en", type=title, default=None, help="Optional English application title")
+    args = parser.parse_args(argv)
+    source = pathlib.Path(__file__).resolve().parents[1]
+    target = args.destination.expanduser().resolve()
+    name = target.name
+    if target.exists():
+        raise SystemExit("Destination already exists; refusing to overwrite.")
+    if target == source or source in target.parents:
+        raise SystemExit("Destination must be outside the template.")
+    # ≤55 keeps the longest login (<name>_migrate) within PostgreSQL's 63-byte identifiers.
+    if not (3 <= len(name) <= 55 and re.fullmatch(r"[a-z][a-z0-9]*(-[a-z0-9]+)*", name)):
+        raise SystemExit("Use a lowercase kebab-case project directory name of 3–55 characters.")
+    template_database = re.search(r'^DATABASE = "(.*)"$', (source / "scripts/setup.py").read_text(), re.M)
+    if template_database is None:
+        raise SystemExit("scripts/setup.py: DATABASE line not found")
+
+    shutil.copytree(source, target, ignore=lambda _, names: [
+        n for n in names if n in EXCLUDED or (n.startswith(".env.") and n != ".env.example")])
+    for spot in spots(name, args.title, args.title_en):
+        rewrite(target, *spot)
+    # .env.example mirrors what setup writes: four login URLs on the project database.
+    env_example = target / ".env.example"
+    text = env_example.read_text()
+    old = template_database.group(1)
+    if len(re.findall(rf"\b{old}\b", text)) != 4 or len(re.findall(rf"\b{old}_", text)) != 4:
+        raise SystemExit(f".env.example: expected four {old} URLs")
+    env_example.write_text(re.sub(rf"\b{old}(?=\b|_)", name.replace("-", "_"), text))
+
+    formatter = source / "frontend/admin/node_modules/.bin/prettier"
+    if formatter.exists():
+        subprocess.run([str(formatter), "--config", str(source / "frontend/admin/.prettierrc.json"), "--write",
+                        str(target / "frontend/admin/src/config.ts")], check=True, stdout=subprocess.DEVNULL)
+    subprocess.run(["git", "init", "-b", "main", str(target)], check=True, stdout=subprocess.DEVNULL)
+    print("Created", target)
+    print("Next: cd", target, "&& make setup")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

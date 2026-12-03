@@ -2,6 +2,7 @@
 //! scheduler's job table, and the wiring of contexts and outbound adapters.
 pub mod config;
 pub mod initial;
+pub mod project;
 pub mod wire;
 
 // Process roles are deployment concerns, not domain authorization roles.
