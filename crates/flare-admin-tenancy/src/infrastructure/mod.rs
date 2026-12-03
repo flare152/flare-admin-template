@@ -47,12 +47,28 @@ impl Postgres {
     /// It takes IAM's global role-bundle lock, held until the caller commits, and caps the
     /// rest of the caller's transaction at a 2 s lock wait and a 5 s statement (or the
     /// stricter limits already set). Call it early in the unit of work, before slow work.
+    ///
+    /// `authorized_by` is the catalog permission code that authorizes this provisioning (the
+    /// host's own command, say); the actor must hold it, live in this transaction, and be
+    /// platform staff. A code outside the injected catalog is refused.
     pub async fn provision_tenant_in(
         &self,
         tx: &mut InTx<'_>,
         actor: &Actor,
         input: CreateTenant,
+        authorized_by: &str,
     ) -> Result<Value> {
+        if self
+            .iam
+            .catalog
+            .codes()
+            .binary_search_by(|code| code.as_str().cmp(authorized_by))
+            .is_err()
+        {
+            return Err(Error::bad(
+                "tenant provisioning names a permission outside the catalog",
+            ));
+        }
         input.validate()?;
         let (code, name) = (code(&input.code)?, name(&input.name)?);
         let owner = prepare_owner(input.owner).await?;
@@ -63,7 +79,7 @@ impl Postgres {
             .map_err(storage)?;
         limit(&mut tx).await?;
         let mut fence = RoleBundleTransaction::lock(&mut tx).await?;
-        authorize_creation(&mut fence, actor).await?;
+        authorize_creation(&mut fence, actor, authorized_by).await?;
         let (tenant_id, _) = self.provision(fence, actor, code, name, owner).await?;
         let value = tenant(&mut tx, &tenant_id).await?;
         tx.commit().await.map_err(storage)?;
@@ -165,7 +181,7 @@ impl TenantRepository for Postgres {
         let owner = prepare_owner(input.owner).await?;
         let mut tx = self.tx().await?;
         let mut fence = RoleBundleTransaction::lock(&mut tx).await?;
-        authorize_creation(&mut fence, actor).await?;
+        authorize_creation(&mut fence, actor, TENANTS_CREATE).await?;
         if let Some(row) = sqlx::query("SELECT tenant_id,owner_id,input,created_by FROM platform_catalog.tenant_creations WHERE request_key=$1")
             .bind(key).fetch_optional(&mut **fence.transaction()).await.map_err(storage)?
         {
@@ -263,11 +279,13 @@ async fn limit(tx: &mut Transaction<'_, Pg>) -> Result<()> {
 }
 
 /// Platform staff holding the creation permission, under the IAM publisher fence.
+/// Platform staff holding `permission` (`TENANTS_CREATE` for the template's own command).
 async fn authorize_creation(
     fence: &mut RoleBundleTransaction<'_, '_>,
     actor: &Actor,
+    permission: &str,
 ) -> Result<()> {
-    authorize(fence.transaction(), actor, None, TENANTS_CREATE).await?;
+    authorize(fence.transaction(), actor, None, permission).await?;
     if actor.tenant_id.is_some() {
         return Err(Error::Forbidden);
     }

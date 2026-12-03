@@ -3,7 +3,8 @@
 use flare_admin_iam::api::{Actor, IamKeys, initialization};
 use flare_admin_kernel::api::{Error, InTx, Result};
 use flare_admin_tenancy::api::{
-    CreateTenant, InitialOwner, Postgres, TenantHook, TenantRepository, UpdateTenant, tenant_parent,
+    CreateTenant, InitialOwner, Postgres, TENANTS_CREATE, TenantHook, TenantRepository,
+    UpdateTenant, tenant_parent,
 };
 use serde_json::Value;
 use sqlx::PgPool;
@@ -115,7 +116,12 @@ async fn tenant_provisioning_and_hook_follow_the_callers_transaction() {
     // The caller's transaction owns the outcome: a rollback leaves nothing behind.
     let mut tx = pool.begin().await.unwrap();
     tenants
-        .provision_tenant_in(&mut InTx::of(&mut tx), &actor, input("tn-rolled"))
+        .provision_tenant_in(
+            &mut InTx::of(&mut tx),
+            &actor,
+            input("tn-rolled"),
+            TENANTS_CREATE,
+        )
         .await
         .unwrap();
     // The caller's transaction now runs under the tenancy limits.
@@ -130,7 +136,12 @@ async fn tenant_provisioning_and_hook_follow_the_callers_transaction() {
     assert!(!exists(&pool, "tn-rolled").await);
     let mut tx = pool.begin().await.unwrap();
     let created: Value = tenants
-        .provision_tenant_in(&mut InTx::of(&mut tx), &actor, input("tn-kept"))
+        .provision_tenant_in(
+            &mut InTx::of(&mut tx),
+            &actor,
+            input("tn-kept"),
+            TENANTS_CREATE,
+        )
         .await
         .unwrap();
     tx.commit().await.unwrap();
@@ -148,7 +159,12 @@ async fn tenant_provisioning_and_hook_follow_the_callers_transaction() {
     let mut tx = pool.begin().await.unwrap();
     assert!(
         tenants
-            .provision_tenant_in(&mut InTx::of(&mut tx), &actor, input("tn-kept"))
+            .provision_tenant_in(
+                &mut InTx::of(&mut tx),
+                &actor,
+                input("tn-kept"),
+                TENANTS_CREATE
+            )
             .await
             .is_err()
     );
@@ -165,11 +181,69 @@ async fn tenant_provisioning_and_hook_follow_the_callers_transaction() {
     let mut tx = pool.begin().await.unwrap();
     assert!(matches!(
         tenants
-            .provision_tenant_in(&mut InTx::of(&mut tx), &tenant_staff, input("tn-denied"))
+            .provision_tenant_in(
+                &mut InTx::of(&mut tx),
+                &tenant_staff,
+                input("tn-denied"),
+                TENANTS_CREATE
+            )
             .await,
         Err(Error::Forbidden)
     ));
     tx.rollback().await.unwrap();
+
+    // A host provisions under its own command's code: a platform staff member holding only
+    // that code may, one without it, tenant staff and a code outside the catalog may not.
+    sqlx::raw_sql("INSERT INTO platform_iam.flare_iam_employees(id,tenant_id,username,password_hash,attrs) VALUES('19100001',NULL,'tn-reviewer','not-a-login','{}');
+        INSERT INTO platform_iam.flare_iam_roles(id,scope_type,code,name) VALUES('19100002','platform','tn-review','Reviewer');
+        INSERT INTO platform_iam.flare_iam_role_permissions(role_id,permission_id) SELECT '19100002',id FROM platform_iam.flare_iam_permissions WHERE code='catalog:tenants:read';
+        INSERT INTO platform_iam.role_bindings(subject_id,role_id,scope_type,scope_id) VALUES('19100001','19100002','platform','')")
+        .execute(&owner)
+        .await
+        .unwrap();
+    let reviewer = Actor {
+        id: "19100001".into(),
+        name: "tn-reviewer".into(),
+        ..actor.clone()
+    };
+    let provision = |who: Actor, code: &'static str, by: &'static str| {
+        let (pool, tenants) = (pool.clone(), &tenants);
+        async move {
+            let mut tx = pool.begin().await.unwrap();
+            let result = tenants
+                .provision_tenant_in(&mut InTx::of(&mut tx), &who, input(code), by)
+                .await;
+            tx.rollback().await.unwrap();
+            result
+        }
+    };
+    assert!(
+        provision(reviewer.clone(), "tn-reviewed", "catalog:tenants:read")
+            .await
+            .is_ok(),
+        "the named code alone authorizes provisioning"
+    );
+    assert!(matches!(
+        provision(reviewer.clone(), "tn-unnamed", TENANTS_CREATE).await,
+        Err(Error::Forbidden)
+    ));
+    assert!(matches!(
+        provision(
+            Actor {
+                tenant_id: Some(tenant.clone()),
+                ..reviewer.clone()
+            },
+            "tn-staff",
+            "catalog:tenants:read"
+        )
+        .await,
+        Err(Error::Forbidden)
+    ));
+    assert!(matches!(
+        provision(actor.clone(), "tn-unknown", "im:applications:review").await,
+        Err(Error::Validation(_))
+    ));
+    assert!(!exists(&pool, "tn-reviewed").await);
 
     // The hook follows suspension and resumption, never a rename.
     let patch = |name: Option<&str>, is_active: Option<bool>, revision: i64| UpdateTenant {
