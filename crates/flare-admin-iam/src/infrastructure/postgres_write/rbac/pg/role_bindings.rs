@@ -83,6 +83,10 @@ pub async fn extended_authority(
             .grants
             .codes(&mut tx, tenant, &authority.role_ids)
             .await?;
+        // A host cannot mint catalog or platform authority through its grants.
+        host.catalog
+            .check_extra_grants(&extra)
+            .map_err(|_| Error::Unavailable)?;
         authority.permissions.extend(extra);
     }
     Ok(authority)

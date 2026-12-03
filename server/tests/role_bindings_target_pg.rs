@@ -263,7 +263,7 @@ async fn run() -> Check<()> {
     )?;
     // Host grants extend a tenant authority (never a platform one) and can veto assignment.
     let granting = flare_admin_iam::api::IamHost {
-        grants: Arc::new(ExtraGrants),
+        grants: Arc::new(ExtraGrants(None)),
         ..base.clone()
     };
     require(
@@ -278,6 +278,29 @@ async fn run() -> Check<()> {
             .is_ok_and(|a| !a.permissions.contains("ext:op@2101")),
         "BIND catalog authority read host grants",
     )?;
+    require(
+        store::extended_authority(&mut tx, &granting, "2201", &BindingScope::Platform)
+            .await
+            .is_ok_and(|a| !a.permissions.iter().any(|code| code.starts_with("ext:op"))),
+        "BIND host grants extended a platform authority",
+    )?;
+    // A host cannot mint catalog or platform-only authority: the whole read is refused.
+    for minted in [
+        "admin:rbac:employees:assign_roles:manage",
+        "platform",
+        "platform:x",
+    ] {
+        let minting = flare_admin_iam::api::IamHost {
+            grants: Arc::new(ExtraGrants(Some(minted))),
+            ..base.clone()
+        };
+        require(
+            store::extended_authority(&mut tx, &minting, "2203", &tenant)
+                .await
+                .is_err(),
+            "BIND host grant minted a catalog or platform code",
+        )?;
+    }
     check(tx.rollback().await, "BIND authority rollback failed")?;
     let mut tx = check(pool.begin().await, "BIND veto transaction failed")?;
     let mut fenced = check(
@@ -1374,7 +1397,8 @@ impl TenantResources for Owned {
 }
 
 /// Grants one extra code per tenant to any bound role and refuses to let anyone assign a role.
-struct ExtraGrants;
+/// `None`: one extension code per tenant; `Some(code)`: exactly that code.
+struct ExtraGrants(Option<&'static str>);
 #[async_trait::async_trait]
 impl RoleGrants for ExtraGrants {
     async fn codes(
@@ -1386,7 +1410,9 @@ impl RoleGrants for ExtraGrants {
         Ok(if roles.is_empty() {
             BTreeSet::new()
         } else {
-            BTreeSet::from([format!("ext:op@{tenant}")])
+            BTreeSet::from([self
+                .0
+                .map_or_else(|| format!("ext:op@{tenant}"), str::to_owned)])
         })
     }
     async fn check_assignable(

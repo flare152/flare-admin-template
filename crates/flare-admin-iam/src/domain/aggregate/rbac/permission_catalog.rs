@@ -145,16 +145,47 @@ impl PermissionCatalog {
             .into_iter()
             .map(|code| {
                 let mut facts = known.get(code.as_str()).copied().unwrap_or_default();
-                let lower = code.to_lowercase();
-                facts.platform_only |= self.platform_only_roots.iter().any(|root| {
-                    lower == *root
-                        || lower
-                            .strip_prefix(root.as_str())
-                            .is_some_and(|tail| tail.starts_with(':'))
-                });
+                facts.platform_only |= self.under_platform_only_root(&code);
                 (code, facts)
             })
             .collect()
+    }
+
+    fn under_platform_only_root(&self, code: &str) -> bool {
+        let lower = code.to_lowercase();
+        self.platform_only_roots.iter().any(|root| {
+            lower == *root
+                || lower
+                    .strip_prefix(root.as_str())
+                    .is_some_and(|tail| tail.starts_with(':'))
+        })
+    }
+
+    /// Codes a host grants tenant roles beyond the catalog (`RoleGrants::codes`), checked
+    /// before they reach an authority: at most [`MAX_PERMISSIONS_PER_ROLE`], each well formed
+    /// (1-200 bytes of `[A-Za-z0-9:_@.-]`, starting alphanumeric), none a catalog code, none
+    /// under a platform-only root and none an IAM platform RBAC code. A host cannot mint
+    /// catalog or platform authority through its grants.
+    pub fn check_extra_grants(&self, codes: &BTreeSet<String>) -> Result<(), IamCoreError> {
+        if codes.len() > MAX_PERMISSIONS_PER_ROLE {
+            return Err(invalid("host grants exceed the per-role bound"));
+        }
+        for code in codes {
+            let shaped = !code.is_empty()
+                && code.len() <= 200
+                && code.as_bytes()[0].is_ascii_alphanumeric()
+                && code
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b":_@.-".contains(&b));
+            if !shaped
+                || self.codes.binary_search(code).is_ok()
+                || self.under_platform_only_root(code)
+                || super::tenant_permission_pool_forbidden_code(code)
+            {
+                return Err(invalid("host grant is not an extension code"));
+            }
+        }
+        Ok(())
     }
 }
 
@@ -190,6 +221,39 @@ mod tests {
         assert!(PermissionCatalog::parse(document(&all, &["c0000"], &[])).is_err());
         let fits = &all[..MAX_PERMISSIONS_PER_ROLE];
         assert!(PermissionCatalog::parse(document(fits, &["c0000"], &[])).is_ok());
+    }
+
+    #[test]
+    fn host_grants_cannot_mint_catalog_or_platform_codes() {
+        let catalog =
+            PermissionCatalog::parse(document(&["a:read"], &["a:read"], &["platform"])).unwrap();
+        let set = |codes: &[&str]| codes.iter().map(|c| c.to_string()).collect::<BTreeSet<_>>();
+        assert!(catalog.check_extra_grants(&set(&[])).is_ok());
+        assert!(
+            catalog
+                .check_extra_grants(&set(&["ext:op@201", "plugin:x:y"]))
+                .is_ok()
+        );
+        for bad in [
+            "a:read",
+            "platform",
+            "platform:anything",
+            "admin:rbac:tenants:create",
+            "",
+            ":x",
+            "ext op",
+            "ext\nop",
+        ] {
+            assert!(catalog.check_extra_grants(&set(&[bad])).is_err(), "{bad:?}");
+        }
+        let many: Vec<String> = (0..=MAX_PERMISSIONS_PER_ROLE)
+            .map(|i| format!("e{i}"))
+            .collect();
+        assert!(
+            catalog
+                .check_extra_grants(&many.into_iter().collect())
+                .is_err()
+        );
     }
 
     #[test]
