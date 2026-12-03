@@ -1,4 +1,5 @@
 pub mod overview;
+mod registered;
 pub mod run_evidence;
 pub mod tenant_parent;
 
@@ -9,6 +10,7 @@ use crate::scheduler::{
 use async_trait::async_trait;
 use flare_admin_kernel::Error;
 use flare_admin_kernel::{Page, Result};
+pub use registered::verify_registered;
 use serde_json::Value;
 use serde_json::json;
 use sqlx::{Postgres as Pg, Row, Transaction};

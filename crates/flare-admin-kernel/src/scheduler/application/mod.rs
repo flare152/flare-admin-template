@@ -41,6 +41,10 @@ impl Registry {
         self.0.insert(h.code(), std::sync::Arc::new(h));
         Ok(())
     }
+    /// Every registered handler's code and scope.
+    pub fn handlers(&self) -> impl Iterator<Item = (&'static str, JobScope)> + '_ {
+        self.0.iter().map(|(code, h)| (*code, h.scope()))
+    }
     pub fn get(&self, code: &str) -> Option<&std::sync::Arc<dyn TaskHandler>> {
         self.0.get(code)
     }

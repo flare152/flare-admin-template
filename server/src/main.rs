@@ -93,6 +93,13 @@ async fn main() -> anyhow::Result<()> {
         iam,
         credential_sources: Vec::new(),
     };
+    // A registered handler without its seed row (or a row without a handler) stops startup.
+    flare_admin_kernel::api::scheduler::infrastructure::verify_registered(
+        &mut *state.pool.acquire().await?,
+        &state.tasks,
+    )
+    .await
+    .map_err(|error| anyhow::anyhow!("{error}"))?;
     let mut background = state.clone();
     if let Some(worker_pool) = &pools.worker {
         background.pool = worker_pool.clone();

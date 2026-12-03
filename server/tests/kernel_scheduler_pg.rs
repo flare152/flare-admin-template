@@ -6,9 +6,11 @@ use flare_admin_kernel::api::{
     Error, TenantId,
     persistence::purge::purge_tenant,
     scheduler::{
-        application::{ExecutionRepository, JobRepository},
-        domain::{Claim, Input, Job, JobOwner, Outcome},
-        infrastructure::{Postgres as Repository, tenant_parent::TenantParentFence},
+        application::{ExecutionRepository, JobRepository, Registry, TaskHandler},
+        domain::{Claim, Input, Job, JobOwner, JobScope, Outcome},
+        infrastructure::{
+            Postgres as Repository, tenant_parent::TenantParentFence, verify_registered,
+        },
     },
 };
 use flare_admin_tenancy::api::{job_parent, job_parent::JobParentError};
@@ -64,6 +66,67 @@ fn job(name: &str, global: bool) -> Job {
         params: json!({"fixture":"KJPG"}),
     }))
 }
+struct Stub(&'static str, JobScope);
+#[async_trait]
+impl TaskHandler for Stub {
+    fn code(&self) -> &'static str {
+        self.0
+    }
+    fn label(&self) -> &'static str {
+        self.0
+    }
+    fn scope(&self) -> JobScope {
+        self.1
+    }
+    async fn execute(&self, _claim: &Claim) -> flare_admin_kernel::api::Result<Value> {
+        Ok(json!({}))
+    }
+}
+
+/// The startup check: the registry and the handler rows must agree in both directions, with the
+/// matching scope, and a mismatch names the handler.
+async fn registry_verified(pool: &PgPool) {
+    let verify = |extra: Option<Stub>, tenant_scope: JobScope| {
+        let pool = pool.clone();
+        async move {
+            let mut registry = Registry::default();
+            for code in ["system.heartbeat", "role_bundle_publish", "iam_retention"] {
+                ok(registry.register(Stub(code, JobScope::Platform)));
+            }
+            ok(registry.register(Stub("dictionary.statistics", tenant_scope)));
+            if let Some(stub) = extra {
+                ok(registry.register(stub));
+            }
+            let mut conn = db(pool.acquire().await);
+            verify_registered(&mut conn, &registry).await
+        }
+    };
+    assert!(
+        verify(None, JobScope::Tenant).await.is_ok(),
+        "KJPG matching registry"
+    );
+    match verify(
+        Some(Stub("kjpg.unseeded", JobScope::Platform)),
+        JobScope::Tenant,
+    )
+    .await
+    {
+        Err(Error::Validation(message)) => assert!(
+            message.contains("without a row: [kjpg.unseeded (platform)]"),
+            "{message}"
+        ),
+        _ => panic!("KJPG a handler without its row must fail"),
+    }
+    match verify(None, JobScope::Platform).await {
+        Err(Error::Validation(message)) => assert!(
+            message.contains("without a row: [dictionary.statistics (platform)]")
+                && message.contains("registered handler: [dictionary.statistics (tenant)]"),
+            "{message}"
+        ),
+        _ => panic!("KJPG a handler of the wrong scope must fail"),
+    }
+}
+
 /// A job names a handler registered for its own scope: an unregistered handler, a platform-only
 /// handler on a tenant job and a tenant-only handler on a platform job are refused by the
 /// database. `dictionary.statistics` is the fixture's tenant handler.
@@ -424,6 +487,7 @@ async fn run() {
     assert!(constraints == 2, "KJPG initial constraints must remain");
     assert!(foreign == 0, "KJPG no cross-context foreign key");
     handlers_registered(&pool).await;
+    registry_verified(&pool).await;
     let mut denied_ddl = db(pool.begin().await);
     let denied = sqlx::query("CREATE TABLE platform_kernel.kjpg_denied_probe(value integer)")
         .execute(&mut *denied_ddl)

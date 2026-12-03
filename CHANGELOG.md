@@ -5,7 +5,7 @@
 补上 IM 控制台接入审计、设置与公告时遇到的三处缺口。接入方式见 README「宿主如何接入」。
 
 - `InTx<'t>` 改为包住 `&'t mut PgConnection`，只能经 `InTx::of(&mut Transaction<'_, Postgres>)` 从任意层级的事务构造（含 `tx.begin()` 开出的保存点）；`InTx::new` / `transaction()` 删除，适配器用 `connection()`。审计写入 `record`、`record_current`、`record_change` 与 `jobs::effect` 改收 `&mut InTx<'_>`；`extended_authority` 及审计、IAM 内部为它加的 `'static` 要求全部去掉。`provision_tenant_in` 与 `recheck_command_assurance_in` 在调用方事务里开保存点工作；`tenant_parent::lock_existing_tenant` 改收 `&mut PgConnection`。新增 PostgreSQL 测试：保存点里的 `record_change` 随保存点释放提交、随保存点回滚消失。
-- 定时任务处理器改为声明式登记：kernel 新表 `platform_kernel.job_handlers(handler, platform)`（运行角色只读），`flare_jobs` 加生成列 `is_platform` 与复合外键 `flare_jobs_handler_registered`，删除写死模板三个处理器的 `flare_jobs_handler_scope` 约束。各上下文在自己的 `api::SEEDS` 里登记处理器与默认任务：kernel 只留自己的 `system.heartbeat`，iam 登记 `role_bundle_publish` 与 `iam_retention`。初始化与调度的 PostgreSQL 测试覆盖：未登记的处理器、租户任务用平台处理器、平台任务用租户处理器都被外键拒绝。
+- 定时任务处理器改为声明式登记：kernel 新表 `platform_kernel.job_handlers(handler, platform)`（运行角色只读），`flare_jobs` 加生成列 `is_platform` 与复合外键 `flare_jobs_handler_registered`，删除写死模板三个处理器的 `flare_jobs_handler_scope` 约束。各上下文在自己的 `api::SEEDS` 里登记处理器与默认任务：kernel 只留自己的 `system.heartbeat`，iam 登记 `role_bundle_publish` 与 `iam_retention`。启动时 `scheduler::infrastructure::verify_registered(conn, &registry)` 双向核对注册表与登记行（含范围），不一致即拒绝启动并列出处理器，模板 server 在 `main` 里调用。初始化与调度的 PostgreSQL 测试覆盖：未登记的处理器、租户任务用平台处理器、平台任务用租户处理器都被外键拒绝。
 - 设置默认值由宿主提供：新增 `settings::api::SettingsDefaults`（应用名、登录标题与说明及各自的翻译、人机验证开关），`QueryHandler::new(reads, defaults)` 构造；删除 `Effective::default()` 里写死的「Flare 管理后台」，模板 server 在 `wire::kernel::settings_defaults()` 传原值。
 
 无存量迁移：旧开发库重建。

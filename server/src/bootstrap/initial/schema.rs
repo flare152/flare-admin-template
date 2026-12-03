@@ -395,6 +395,18 @@ mod tests {
                 .unwrap(),
             0
         );
+        // The template's own registry matches what its contexts seeded.
+        let registry = crate::bootstrap::wire::scheduler::registry(
+            migrator.clone(),
+            std::sync::Arc::new(IamKeys::ed25519("iam-1", &[7; 32])),
+        )
+        .unwrap();
+        flare_admin_kernel::api::scheduler::infrastructure::verify_registered(
+            &mut migrator.acquire().await.unwrap(),
+            &registry,
+        )
+        .await
+        .unwrap();
         let _lease = flare_admin_iam::api::initialize(migrator.clone())
             .await
             .unwrap();
