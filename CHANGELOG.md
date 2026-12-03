@@ -1,6 +1,6 @@
 # 变更记录
 
-## v0.2.5（未发布）
+## v0.2.5（2026-12-03）
 
 内置角色改由宿主目录声明，IM 控制台的 11 个内置角色（多出 sre、support_operator、billing_ops、im_admin、im_operator）可以直接初始化。接入方式见 README「宿主如何接入」。
 
