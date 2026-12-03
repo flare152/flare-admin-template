@@ -37,7 +37,16 @@ export function permissionLiterals(text, codes) {
     .filter((c) => codes.has(c));
 }
 
+/** Codes assembled at runtime: a literal under a catalog root that a template or `+` continues. */
+// shortcut: misses codes built only from variables or joined arrays; extend if such code appears.
+export function permissionFragments(text, roots) {
+  return [...text.matchAll(/(['"`])([a-z][\w-]*:[\w:-]*)(?:\$\{|\1\s*\+)/g)]
+    .map((m) => m[2])
+    .filter((c) => roots.has(c.split(':')[0]));
+}
+
 const codes = new Set(JSON.parse(readFileSync(CATALOG, 'utf8')).permissions.map((p) => p.code));
+const roots = new Set([...codes].map((c) => c.split(':')[0]));
 
 test('the gate recognises its own samples', () => {
   assert.deepEqual(apiImports("import { a } from '@/api/admin';"), ['@/api/admin']);
@@ -47,6 +56,13 @@ test('the gate recognises its own samples', () => {
   const sample = new Set(['admin:jobs:run']);
   assert.deepEqual(permissionLiterals("auth.can('admin:jobs:run')", sample), ['admin:jobs:run']);
   assert.deepEqual(permissionLiterals("key: 'admin:system'", sample), []);
+  const sampleRoots = new Set(['admin']);
+  assert.deepEqual(permissionFragments('can(`admin:jobs:${action}`)', sampleRoots), [
+    'admin:jobs:',
+  ]);
+  assert.deepEqual(permissionFragments("can('admin:' + area)", sampleRoots), ['admin:']);
+  assert.deepEqual(permissionFragments("key: 'admin:system'", sampleRoots), []);
+  assert.deepEqual(permissionFragments('`other:${x}`', sampleRoots), []);
   assert.ok(TRANSPORT.test('new XMLHttpRequest()') && TRANSPORT.test("import a from 'axios'"));
   assert.ok(!TRANSPORT.test('fetchAdminMe()'));
 });
@@ -77,7 +93,11 @@ test('W2: src/views holds only *View.vue pages', () => {
 test('W3: permission codes come from generated constants and are checked through can()', () => {
   const literals = code
     .filter((f) => !f.startsWith('api/generated/'))
-    .flatMap((f) => permissionLiterals(read(f), codes).map((c) => `${f}: ${c}`));
+    .flatMap((f) =>
+      [...permissionLiterals(read(f), codes), ...permissionFragments(read(f), roots)].map(
+        (c) => `${f}: ${c}`,
+      ),
+    );
   assert.deepEqual(literals, [], 'permission code literals; use PERMISSIONS from api/generated');
   const constants = code.filter(
     (f) =>
