@@ -101,6 +101,7 @@ pub(super) fn state(
         iam: flare_admin::bootstrap::wire::iam::host().unwrap(),
         tasks: Default::default(),
         staff_keys: Arc::new(keys),
+        credential_sources: Vec::new(),
     })
 }
 pub async fn run(pool: &PgPool) -> Check<()> {

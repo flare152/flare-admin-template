@@ -40,6 +40,7 @@ async fn http_sessions(
         tasks: Default::default(),
         iam: flare_admin::bootstrap::wire::iam::host().unwrap(),
         staff_keys: keys.clone(),
+        credential_sources: Vec::new(),
     };
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
     let url = format!("http://{}", listener.local_addr()?);
@@ -424,6 +425,7 @@ async fn staff_crud(pool: &PgPool, keys: Arc<flare_admin_http::StaffKeys>) -> an
         tasks: Default::default(),
         iam: flare_admin::bootstrap::wire::iam::host().unwrap(),
         staff_keys: keys.clone(),
+        credential_sources: Vec::new(),
     };
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
     let url = format!("http://{}", listener.local_addr()?);

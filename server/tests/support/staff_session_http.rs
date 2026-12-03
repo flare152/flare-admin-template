@@ -1,14 +1,19 @@
 //! The cookie-session path through `flare-admin-http`'s router over the template's real route
 //! table and state, on the caller's disposable PG: sign-in, a cookie read, the CSRF double
 //! submit, idempotent replays (the tenancy context's own and the crate's `Idempotent`
-//! middleware) and sign-out. HTTPS Origin is handcrafted over loopback.
+//! middleware), a host credential source on permission and command rows (permission, audit
+//! reason, audit record, cookie CSRF, session binding, sign-out) and sign-out. HTTPS Origin is
+//! handcrafted over loopback.
 use super::{Check, checked, http_cases::cookies, http_cases::state, require};
 use axum::extract::State;
 use flare_admin::AppState;
-use flare_admin_http::{ApiResult, Route, ok};
+use flare_admin_http::{
+    ApiError, ApiResult, Authenticated, Credential, CredentialSource, Route, ok,
+};
 use flare_admin_kernel::api::persistence::unit_of_work::{begin, stage_response};
 use serde_json::{Value, json};
 use sqlx::PgPool;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 static PROBE_RUNS: AtomicUsize = AtomicUsize::new(0);
@@ -29,6 +34,45 @@ fn probe_rows() -> Vec<Route<AppState>> {
     }
 }
 
+/// A host credential for tests: `x-fixture-staff: <employee id>|<tenant id or empty>|<sid or
+/// empty>` names the staff member as a gateway would after verifying them.
+struct FixtureSource;
+#[async_trait::async_trait]
+impl CredentialSource<AppState> for FixtureSource {
+    async fn authenticate(
+        &self,
+        _host: &AppState,
+        headers: &axum::http::HeaderMap,
+    ) -> Option<Result<Authenticated, ApiError>> {
+        let value = headers.get("x-fixture-staff")?.to_str().ok()?.to_owned();
+        let mut parts = value.split('|').map(str::to_owned);
+        let (id, tenant, sid) = (parts.next()?, parts.next()?, parts.next()?);
+        Some(Ok(Authenticated {
+            actor: flare_admin_http::Actor {
+                name: format!("fixture {id}"),
+                id,
+                tenant_id: (!tenant.is_empty()).then_some(tenant),
+                role: "staff".into(),
+                must_change_password: false,
+            },
+            credential: Credential::Host {
+                credential_id: (!sid.is_empty()).then(|| format!("session:{sid}")),
+                request_id: None,
+            },
+        }))
+    }
+}
+
+async fn scalar(pool: &PgPool, sql: &str, bind: &str, id: &'static str) -> Check<String> {
+    checked(
+        sqlx::query_scalar::<_, String>(sql)
+            .bind(bind)
+            .fetch_one(pool)
+            .await,
+        id,
+    )
+}
+
 pub async fn run(pool: &PgPool) -> Check<()> {
     let keys = checked(
         flare_admin_http::StaffKeys::from_signing_key(
@@ -37,7 +81,8 @@ pub async fn run(pool: &PgPool) -> Check<()> {
         ),
         "SES signing",
     )?;
-    let state = state(pool, keys)?;
+    let mut state = state(pool, keys)?;
+    state.credential_sources = vec![Arc::new(FixtureSource)];
     // The template's own router, plus one probe row mounted by the same crate router.
     let app = flare_admin::router(state.clone(), pool.clone()).merge(flare_admin_http::router(
         &probe_rows(),
@@ -52,12 +97,12 @@ pub async fn run(pool: &PgPool) -> Check<()> {
     let server = tokio::spawn(async move {
         let _ = axum::serve(listener, app).await;
     });
-    let outcome = scenario(&url).await;
+    let outcome = scenario(&url, pool).await;
     server.abort();
     outcome
 }
 
-async fn scenario(url: &str) -> Check<()> {
+async fn scenario(url: &str, pool: &PgPool) -> Check<()> {
     let client = checked(
         reqwest::Client::builder()
             .no_proxy()
@@ -194,6 +239,150 @@ async fn scenario(url: &str) -> Check<()> {
         reused.status() == 409 && PROBE_RUNS.load(Ordering::SeqCst) == 1,
         "SES013 the key with another body conflicts",
     )?;
+
+    // A host credential meets the same guard: permission, audit reason, audit record, CSRF of a
+    // staff cookie riding along, and a session id bound to its own staff member.
+    const EMPLOYEE: &str =
+        "SELECT id::text FROM platform_iam.flare_iam_employees WHERE username=$1";
+    let owner = scalar(pool, EMPLOYEE, "mfa_owner", "SES owner id").await?;
+    let sid = scalar(
+        pool,
+        "SELECT sid FROM platform_iam.flare_auth_refresh_sessions WHERE user_id=$1 AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1",
+        &owner,
+        "SES owner sid",
+    )
+    .await?;
+    let other = scalar(pool, EMPLOYEE, "session_http_owner", "SES tenant owner id").await?;
+    let other_tenant = scalar(
+        pool,
+        "SELECT tenant_id::text FROM platform_iam.flare_iam_employees WHERE id=$1",
+        &other,
+        "SES tenant owner tenant",
+    )
+    .await?;
+    // An established tenant owner, so only the session binding can refuse it below.
+    checked(
+        sqlx::query("UPDATE platform_iam.flare_iam_employees SET attrs=attrs-'must_change_password' WHERE id=$1")
+            .bind(&other)
+            .execute(pool)
+            .await,
+        "SES established tenant owner",
+    )?;
+    let as_host = |method: Method, path: &str, staff: String| {
+        request(method, path).header("x-fixture-staff", staff)
+    };
+    let owner_host = format!("{owner}||");
+    let owner_session = format!("{owner}||{sid}");
+    let other_host = format!("{other}|{other_tenant}|");
+    let other_with_owner_session = format!("{other}|{other_tenant}|{sid}");
+
+    let denied = send(
+        as_host(Method::GET, "/system/domains", other_host.clone()),
+        "SES host permission transport",
+    )
+    .await?;
+    require(
+        denied.status() == 403,
+        "SES017 a host credential without the permission is refused",
+    )?;
+    json(
+        send(
+            as_host(Method::GET, "/system/domains", owner_host.clone()),
+            "SES host permitted transport",
+        )
+        .await?,
+        "SES018 a host credential holding the permission passes",
+    )
+    .await?;
+    let unreasoned = send(
+        as_host(Method::DELETE, "/rbac/roles/999999", owner_host.clone()),
+        "SES host reason transport",
+    )
+    .await?;
+    require(
+        unreasoned.status() == 400,
+        "SES019 a host command without its audit reason is refused",
+    )?;
+    let request_id = unreasoned
+        .headers()
+        .get("x-request-id")
+        .and_then(|v| v.to_str().ok())
+        .ok_or("SES request id")?
+        .to_owned();
+    let (actor, status): (Option<String>, i32) = checked(
+        sqlx::query_as("SELECT l.actor_id, c.status FROM platform_audit.flare_operation_logs l JOIN platform_audit.flare_operation_completions c USING(request_id) WHERE l.request_id=$1")
+            .bind(&request_id)
+            .fetch_one(pool)
+            .await,
+        "SES020 the host command left its audit record",
+    )?;
+    require(
+        actor.as_deref() == Some(&*owner) && status == 400,
+        "SES021 the audit names the host actor and refusal",
+    )?;
+
+    let token = json!({"name":"host-session","expires_in_days":1});
+    let ambient = send(
+        as_host(Method::POST, "/me/tokens", owner_session.clone())
+            .header("cookie", &cookie)
+            .json(&token),
+        "SES host cookie no-csrf transport",
+    )
+    .await?;
+    require(
+        ambient.status() == 403,
+        "SES022 a host command carrying the staff cookie needs its CSRF nonce",
+    )?;
+    json(
+        send(
+            as_host(Method::POST, "/me/tokens", owner_session.clone())
+                .header("cookie", &cookie)
+                .header("x-csrf-token", &csrf)
+                .json(&token),
+            "SES host cookie csrf transport",
+        )
+        .await?,
+        "SES023 with the nonce the host command runs on its own session",
+    )
+    .await?;
+    let borrowed = send(
+        as_host(Method::POST, "/me/tokens", other_with_owner_session.clone()).json(&token),
+        "SES borrowed session transport",
+    )
+    .await?;
+    require(
+        matches!(borrowed.status().as_u16(), 401 | 403),
+        "SES024 a host cannot mint a token on another staff member's session",
+    )?;
+    let borrowed = send(
+        as_host(Method::GET, "/me/mfa", other_with_owner_session.clone()),
+        "SES borrowed mfa transport",
+    )
+    .await?;
+    require(
+        matches!(borrowed.status().as_u16(), 401 | 403),
+        "SES025 a host cannot read MFA state through another staff member's session",
+    )?;
+    let foreign_logout = send(
+        as_host(Method::POST, "/auth/logout", other_host.clone())
+            .header("cookie", &cookie)
+            .header("x-csrf-token", &csrf),
+        "SES host logout transport",
+    )
+    .await?;
+    require(
+        foreign_logout.status() == 403,
+        "SES026 a host credential ends no cookie family",
+    )?;
+    json(
+        send(
+            request(Method::GET, "/me/permissions").header("cookie", &cookie),
+            "SES cookie after host logout transport",
+        )
+        .await?,
+        "SES027 the cookie session survives a host sign-out attempt",
+    )
+    .await?;
 
     // Sign-out ends the session; the old cookie is refused.
     let logout = send(

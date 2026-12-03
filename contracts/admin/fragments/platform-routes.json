@@ -1009,10 +1009,10 @@
   ],
   "schema": "flare.admin.routes/v1",
   "source_files": {
-    "crates/flare-admin-http/src/iam/mod.rs": "41d4ede92e0440ec0385e1f5f0075fdc7d57e5da1f9f2f58002454330c21c1d5",
-    "crates/flare-admin-http/src/route.rs": "38f918e40979d79f09c8efb578080b4a35f761cc3b0d74ac5851766da3c86a54",
+    "crates/flare-admin-http/src/iam/mod.rs": "689d1ab520e28cdca997e99083ffd5316e73fa8b63a117ca9fa97af716e68afd",
+    "crates/flare-admin-http/src/route.rs": "fd6e4151e3e68ac90cbb5c1f7a1bc2cd50c71b483560295550f7b057187d46c9",
     "server/src/interface/http/routes.rs": "16dda19448e8a714932a589a530559b764efc42234a13d2d803f0f6d1a28e0c4",
-    "server/src/lib.rs": "76dcdd70242b82f2737952c82ff60f05752af741f1fe0abe1316e18634ca22f8"
+    "server/src/lib.rs": "225738dbce7736042188e59d3e36e0bb8d667d21d2520663f7d98a1225aa88fd"
   },
   "surface": "platform"
 }

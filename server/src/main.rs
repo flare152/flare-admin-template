@@ -91,6 +91,7 @@ async fn main() -> anyhow::Result<()> {
         pool,
         staff_keys: config.staff_keys.clone(),
         iam,
+        credential_sources: Vec::new(),
     };
     let mut background = state.clone();
     if let Some(worker_pool) = &pools.worker {

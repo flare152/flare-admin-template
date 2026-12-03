@@ -16,6 +16,9 @@ pub struct AppState {
     pub staff_keys: Arc<flare_admin_http::StaffKeys>,
     /// What this host injects into IAM (its permission catalog and extension ports).
     pub iam: flare_admin_iam::api::IamHost,
+    /// Staff credentials this host verifies itself, ahead of the cookie and personal token. The
+    /// template has none.
+    pub credential_sources: Vec<Arc<dyn flare_admin_http::CredentialSource<AppState>>>,
 }
 impl AppState {
     pub fn tenants(&self) -> flare_admin_tenancy::api::Postgres {
@@ -52,6 +55,9 @@ impl flare_admin_http::AdminHost for AppState {
     }
     fn iam_host(&self) -> &flare_admin_iam::api::IamHost {
         &self.iam
+    }
+    fn credential_sources(&self) -> &[Arc<dyn flare_admin_http::CredentialSource<Self>>] {
+        &self.credential_sources
     }
     async fn login_settings(
         &self,
