@@ -44,7 +44,7 @@
     "crates/flare-admin-iam/src/domain/aggregate/staff_session.rs": "92bf0e1137717772b7fc06978a0325254497f21c1cfd1b6e92de127e413fc624",
     "crates/flare-admin-iam/src/domain/mod.rs": "3d9ea117908fef5d608b6f028071b02f1c9180cf72ee23092dce2afe8efef0e3",
     "crates/flare-admin-iam/src/infrastructure/adapters/mfa_cipher_aes.rs": "faf6915bf10956a963966476104b9515734a7dd88e0638dfe6da66b7224b751a",
-    "crates/flare-admin-iam/src/infrastructure/mod.rs": "0a0d323a4704717a6ff4b594120bddc209df5dd52ba50de4ac42b61565ee394d",
+    "crates/flare-admin-iam/src/infrastructure/mod.rs": "88d29543017f63bbbf7af9a350002cb1e1263d637cffa90487a5af10b5a5d645",
     "crates/flare-admin-iam/src/infrastructure/postgres_write/bound_staff_sessions/jit.rs": "8754d68a40842e0fad72ac3c481539c65b2acdb87d0e15a2302d2436e1e051ca",
     "crates/flare-admin-iam/src/infrastructure/postgres_write/bound_staff_sessions/mfa.rs": "611a8d04f40be50cf477f69f36afc7e253494df073e71acc7de19d8a7e7a42b4",
     "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs": "dc7dd0b64c55621d514f6a70afb3c9e085d5d83efd1e2aa747121ee0cbf13889",

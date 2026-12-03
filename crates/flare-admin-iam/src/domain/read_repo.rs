@@ -24,4 +24,13 @@ pub trait DomainReadModel: Send + Sync {
 pub trait StaffAuthorityReadModel: Send + Sync {
     /// The employee's authority within `tenant` (platform scope when `None`).
     async fn authority(&self, subject: &str, tenant: Option<&str>) -> Result<StaffAuthority>;
+    /// As [`Self::authority`], only while the verified credential (`session:<sid>` or
+    /// `pat:<id>`) is still live for that subject and scope, read in the same snapshot. A
+    /// signed context that names the credential is not a grant by itself.
+    async fn credential_authority(
+        &self,
+        subject: &str,
+        tenant: Option<&str>,
+        credential: &str,
+    ) -> Result<StaffAuthority>;
 }

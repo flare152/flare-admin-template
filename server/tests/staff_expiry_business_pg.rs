@@ -282,6 +282,35 @@ async fn business(pool: &PgPool) -> anyhow::Result<()> {
             .await?
             .is_some()
     );
+    // A live session or token admits its own subject and scope only (credential_authority).
+    let live = format!("session:{}", first.sid);
+    let admitted = identity
+        .credential_authority("2201", Some("2101"), &live)
+        .await?;
+    assert_eq!(admitted.role_ids, ["2301"]);
+    assert_eq!(
+        identity
+            .credential_authority("2201", Some("2101"), &format!("pat:{}", pat.id))
+            .await?
+            .role_ids,
+        ["2301"]
+    );
+    for (subject, tenant, credential) in [
+        ("2201", None, live.as_str()),
+        ("2202", Some("2101"), live.as_str()),
+        ("2201", Some("2101"), "session:absent"),
+        ("2201", Some("2101"), "pat:0"),
+        ("2201", Some("2101"), "token:x"),
+        ("2201", Some("2101"), "session:"),
+    ] {
+        assert!(
+            identity
+                .credential_authority(subject, tenant, credential)
+                .await
+                .is_err(),
+            "{subject} {credential}"
+        );
+    }
     let (a, b) = tokio::join!(
         sessions.rotate(&first.refresh, &first.csrf, Some("2101")),
         sessions.rotate(&first.refresh, &first.csrf, Some("2101"))
