@@ -23,6 +23,14 @@ enum Stage<'a> {
     Recheck(&'a CommandAssurance),
 }
 impl CommandAssurance {
+    /// The enabled MFA credential the assurance was issued on.
+    pub fn credential_id(&self) -> &str {
+        &self.credential_id
+    }
+    /// The database clock when the assurance was issued.
+    pub fn now_ms(&self) -> i64 {
+        self.now_ms
+    }
     /// The enabled credential's revision (its enablement time) the assurance was issued on.
     pub fn credential_revision(&self) -> &str {
         &self.credential_revision

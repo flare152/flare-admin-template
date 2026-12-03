@@ -367,6 +367,7 @@ async fn business(pool: &PgPool, mode: u8) -> Check<()> {
     )?;
     // Command assurance: a fresh MFA session is assured for one command, rechecked before the
     // host acts; a different command, an empty id or a stale session is refused.
+    let credential: String = row.get("credential_id");
     let assured = checked(
         owner
             .command_assurance(&id, None, &rotated.sid, "cmd-1")
@@ -375,7 +376,9 @@ async fn business(pool: &PgPool, mode: u8) -> Check<()> {
     )?;
     require(
         assured.verified_at_ms() == verified.unwrap_or_default()
-            && assured.credential_revision().parse::<i64>().is_ok(),
+            && assured.credential_revision().parse::<i64>().is_ok()
+            && assured.credential_id() == credential
+            && assured.now_ms() == now(pool).await?,
         "MFP040 assurance carries the verified credential",
     )?;
     // The recheck runs in the host's command transaction and keeps the session and credential
