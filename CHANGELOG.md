@@ -8,8 +8,10 @@
 - 公开面：`AdminHost`（宿主状态，`login_settings` 端口返回类型化的 `LoginSettings`，取代对 settings 上下文的直接依赖）、`CredentialSource<S>` 与 `Credential::Host`、`Route<S>` 与 `routes!`、`router(&routes, write, read)`、`route_catalog`、`iam_routes` / `session_routes` / `staff_routes`、`Actor`、`ApiError`、响应信封 `Envelope` / `ok`、`Localizer`、`StaffKeys`。
 - 一张路由表：模板表 = IAM 行 + 模板自己的行，guard 直接挂在各自的行上；`permissions_catalog.py`、`management_contract.py` 与路由快照同时读 crate 与 server 两处表行，生成的 `contracts/admin/*` 与管理契约除源码指纹（`source_files`、`x-source-files`、`.sources.json`）外不变。
 - 从 IM 控制台移植的通用能力：宿主凭证源（取代控制台写死的网关员工上下文分支，`credential_id` 为 `session:<会话族>` 时可做交互会话再认证）、宿主证明的请求关联 ID（`AdminHost::request_correlation`，与凭证携带的 ID 不一致即拒绝）、审计原因保留原始编码供转发（`AuditReason::require_encoded`）、幂等重放的宿主范围复核（`AdminHost::replay_scope`）、`guard::scope::audited` 给响应标注目标租户。
-- 行为变化：凭证类响应的 `no-store` 由路由标记 `Flag::NoStore` 声明，不再按控制台的应用凭证路径硬编码；本地化的字段标签与插件安装冲突改写移到模板 server，经 `Localizer::with_field_labels` / `with_rewrite` 注册；`StaffKeys` 的错误文本不再提环境变量名。
-- 新增 PostgreSQL HTTP 测试（`make test-pg` 的 `staff_cookie_session_http`）：经 crate 的 `router` 与模板真实路由表、状态走完登录、带 cookie 读 `/me/permissions`、无 `x-csrf-token` 的写被拒而带上通过、租户创建与 `Idempotent` 中间件的幂等重放、登出后 cookie 被拒。
+- 行为变化：本地化中间件不再按路径给 `/api/v1/admin/apps/*/service-accounts` 与 `/api/v1/admin/apps/*/api-keys` 的响应加 `Cache-Control: no-store` / `Pragma: no-cache`；宿主须给这类返回凭证或凭证元数据的行标 `Flag::NoStore`（模板没有这类行）；本地化的字段标签与插件安装冲突改写移到模板 server，经 `Localizer::with_field_labels` / `with_rewrite` 注册；`StaffKeys` 的错误文本不再提环境变量名。
+- guard：写请求只要带员工 cookie，不论由宿主凭证还是 cookie 认证，都校验该 cookie 的 CSRF（cookie 验不过即拒绝）；`POST /auth/logout` 只登出认证本请求的 cookie 会话，个人令牌仍是 400，宿主凭证 403，不再重新解析请求里的 cookie。
+- IAM：`issue_personal_token_for_session` 给出会话 ID 时，先核对它是本员工、本租户范围的存活会话；此前未启用 MFA 的员工只看 MFA 新鲜度，会话 ID 未与员工绑定。
+- 新增 PostgreSQL HTTP 测试（`make test-pg` 的 `staff_cookie_session_http`）：经 crate 的 `router` 与模板真实路由表、状态走完登录、带 cookie 读 `/me/permissions`、无 `x-csrf-token` 的写被拒而带上通过、租户创建与 `Idempotent` 中间件的幂等重放、登出后 cookie 被拒；宿主凭证源（`Credential::Host`）走权限行与命令行：缺权限被拒、缺审计原因被拒且留下审计记录、带员工 cookie 的写缺 CSRF 被拒、借用他人会话 ID 铸令牌或读 MFA 被拒、不能登出他人 cookie 会话。
 - 删除无调用方的 RBAC 调用方提取器与旧响应类型（`guard/rbac/`）以及未用到的路由查找 `find`。
 
 ## v0.2.1（2026-12-03）
