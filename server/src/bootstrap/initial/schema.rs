@@ -224,7 +224,7 @@ mod tests {
             .fetch_one(&migrator)
             .await
             .unwrap(),
-            24,
+            3,
             "every platform-only handler of seeds.sql"
         );
         assert_eq!(
@@ -239,7 +239,7 @@ mod tests {
             .unwrap();
         let key = ed25519_dalek::SigningKey::from_bytes(&[42; 32]);
         let keys = IamKeys::ed25519("iam-1", key.verifying_key().as_bytes());
-        sqlx::raw_sql("CREATE FUNCTION platform_catalog.initial_test_fail() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'owned initial bootstrap failure'; END $$; CREATE TRIGGER initial_test_fail BEFORE INSERT ON platform_catalog.flare_control_outbox FOR EACH ROW EXECUTE FUNCTION platform_catalog.initial_test_fail();")
+        sqlx::raw_sql("CREATE FUNCTION platform_iam.initial_test_fail() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'owned initial bootstrap failure'; END $$; CREATE TRIGGER initial_test_fail BEFORE INSERT ON platform_iam.role_change_events FOR EACH ROW EXECUTE FUNCTION platform_iam.initial_test_fail();")
             .execute(&migrator).await.unwrap();
         assert!(
             initialization::initialize(
@@ -256,6 +256,7 @@ mod tests {
             "platform_iam.flare_iam_employees",
             "platform_iam.flare_iam_roles",
             "platform_iam.role_bindings",
+            "platform_iam.role_change_events",
         ] {
             assert_eq!(
                 sqlx::query_scalar::<_, i64>(&format!("SELECT count(*) FROM {table}"))
@@ -265,7 +266,7 @@ mod tests {
                 0
             );
         }
-        sqlx::raw_sql("DROP TRIGGER initial_test_fail ON platform_catalog.flare_control_outbox; DROP FUNCTION platform_catalog.initial_test_fail();")
+        sqlx::raw_sql("DROP TRIGGER initial_test_fail ON platform_iam.role_change_events; DROP FUNCTION platform_iam.initial_test_fail();")
             .execute(&migrator).await.unwrap();
         let owner = initialization::initialize(
             &migrator,
@@ -288,7 +289,7 @@ mod tests {
         .unwrap();
         assert!(!replay.created);
         assert_eq!(replay.admin_id, owner.admin_id);
-        assert_eq!(sqlx::query_scalar::<_,i64>("SELECT count(*) FROM platform_iam.flare_iam_roles WHERE scope_type='platform' AND builtin_key IS NOT NULL").fetch_one(&migrator).await.unwrap(),6);
+        assert_eq!(sqlx::query_scalar::<_,i64>("SELECT count(*) FROM platform_iam.flare_iam_roles WHERE scope_type='platform' AND builtin_key IS NOT NULL").fetch_one(&migrator).await.unwrap(),3,"platform_admin, platform_auditor and security_officer of the catalog");
         assert_eq!(
             sqlx::query_scalar::<_, i64>(
                 "SELECT count(*) FROM platform_iam.role_bindings WHERE subject_id=$1"
