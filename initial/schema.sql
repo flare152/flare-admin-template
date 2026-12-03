@@ -144,12 +144,12 @@ CREATE FUNCTION platform_iam.revoke_employee_sessions() RETURNS trigger
     AS $$
 BEGIN
  IF OLD.password_hash IS DISTINCT FROM NEW.password_hash OR OLD.is_active IS DISTINCT FROM NEW.is_active OR OLD.tenant_id IS DISTINCT FROM NEW.tenant_id THEN
- INSERT INTO flare_auth_session_revocations(jti,expires_at)
-  SELECT access_jti,access_expires_at FROM flare_auth_refresh_sessions
+ INSERT INTO platform_iam.flare_auth_session_revocations(jti,expires_at)
+  SELECT access_jti,access_expires_at FROM platform_iam.flare_auth_refresh_sessions
   WHERE user_id=NEW.id AND revoked_at IS NULL AND access_expires_at>ms_now()
   ON CONFLICT(jti) DO NOTHING;
- UPDATE flare_auth_refresh_sessions SET revoked_at=ms_now() WHERE user_id=NEW.id AND revoked_at IS NULL;
- UPDATE flare_auth_personal_tokens SET revoked_at=ms_now() WHERE user_id=NEW.id AND revoked_at IS NULL;
+ UPDATE platform_iam.flare_auth_refresh_sessions SET revoked_at=ms_now() WHERE user_id=NEW.id AND revoked_at IS NULL;
+ UPDATE platform_iam.flare_auth_personal_tokens SET revoked_at=ms_now() WHERE user_id=NEW.id AND revoked_at IS NULL;
  END IF;
  RETURN NEW;
 END;
@@ -195,8 +195,8 @@ CREATE FUNCTION platform_iam.tombstone_employee_access_tokens() RETURNS trigger
     SET search_path TO 'platform_iam', 'public'
     AS $$
 BEGIN
- INSERT INTO flare_auth_session_revocations(jti,expires_at)
-  SELECT access_jti,access_expires_at FROM flare_auth_refresh_sessions
+ INSERT INTO platform_iam.flare_auth_session_revocations(jti,expires_at)
+  SELECT access_jti,access_expires_at FROM platform_iam.flare_auth_refresh_sessions
   WHERE user_id=OLD.id AND revoked_at IS NULL AND access_expires_at>ms_now()
   ON CONFLICT(jti) DO NOTHING;
  RETURN OLD;

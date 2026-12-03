@@ -67,7 +67,7 @@
     "crates/flare-admin-settings/src/application/handlers/query.rs": "52f1eeebfd2b2f95c5ca68b4815e16f5a2221357a8e01f85c28161d66cfa4119",
     "crates/flare-admin-settings/src/domain/mod.rs": "6ea1961de5abeee7a9a28d7adf073b3e71c3af1808d9675742f5505a06ed76e3",
     "crates/flare-admin-settings/src/infrastructure/mod.rs": "6251c95db4d25f0ebcdc766d31997d02eba3ca1750f8105496635e17b641daac",
-    "initial/schema.sql": "c3305212ef9540a6bdef4a5083ae52707d04a23608c18a15c9fbef755aabf802",
+    "initial/schema.sql": "b2a9f15cc9323c7280a0270ea8c2442cbdec9633274c10eb8949423f890fccb2",
     "server/src/bootstrap/initial/provisioning.rs": "b320ffe2c4429f26d8c71eaae0c862d05ab0a0a01d080b4a090a606b8cf445e3",
     "server/src/bootstrap/wire/audit.rs": "224becf9e32d8d122817fd11fb38a39371192c2621750c001deb337e3da0a024",
     "server/src/bootstrap/wire/kernel.rs": "0e4b913f26f6c6f4d1df2e59a0f4efa6899474ac4a4191af1da2663f5483647a",
