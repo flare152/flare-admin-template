@@ -51,13 +51,13 @@ scripts/                    setup、权限目录与契约构建、架构与 i18n
 | 扩展点 | 默认 | 宿主提供自己的 |
 | --- | --- | --- |
 | 权限目录 `flare_admin_iam::api::PermissionCatalog` | 模板 server `include_str!` 自己的 `contracts/admin/permissions.catalog.json` | `PermissionCatalog::parse(include_str!(".../permissions.catalog.json"))?` 放进 `IamHost.catalog`；解析时一次校验（码、路由、内置角色、每角色上限） |
-| 租户资源 `flare_admin_kernel::api::resources::TenantResources` | `NoResources`：租户不拥有资源，会话不带资源 ID，带资源范围的审计事件一律拒绝 | 实现 `owned_by(tx, tenant)`（升序、去重、≤64）与 `owner(tx, resource)`，放进 `IamHost.resources`，并传给 `audit::api::Store::new(pool, resources)` |
-| 角色额外授权 `flare_admin_iam::api::RoleGrants` | `NoRoleGrants`：角色只有目录码 | 实现 `codes(tx, tenant, roles)`（并入租户范围的 `extended_authority`）与 `check_assignable(tx, role, assigner)`（委派分配角色前否决），放进 `IamHost.grants` |
+| 租户资源 `flare_admin_kernel::api::resources::TenantResources` | `NoResources`：租户不拥有资源，会话不带资源 ID，带资源范围的审计事件一律拒绝 | 实现 `owned_by(tx, tenant)`（升序、去重、≤64，每个 ID 1–64 字节、无控制字符，规则见 `resources::resource_id`）与 `owner(tx, resource)`，放进 `IamHost.resources`，传给 `audit::api::Store::new(pool, resources)`；带资源范围的审计写入（`record`、`jobs::effect`、`record_change`）传 `ResourceScope { id, owners }`，所属租户一律由端口在同一事务里给出 |
+| 角色额外授权 `flare_admin_iam::api::RoleGrants` | `NoRoleGrants`：角色只有目录码 | 实现 `codes(tx, tenant, roles)`（并入租户范围的 `extended_authority`，先经 `PermissionCatalog::check_extra_grants` 校验：不得是目录码、平台专属码或 IAM 平台 RBAC 码，格式合法且不超过每角色上限，否则整次读取拒绝）与 `check_assignable(tx, role, assigner)`（委派分配角色前否决），放进 `IamHost.grants` |
 | 租户钩子 `flare_admin_tenancy::api::TenantHook` | `NoTenantHook` | 实现 `activity_changed(tx, tenant, active)`，在停用 / 恢复租户的同一事务里更新宿主自己的行；不建跨 schema 外键，用 `tenant_parent::lock_existing_tenant` 锁父行；作为 `tenancy::api::Postgres::new(..., hook)` 的最后一个参数 |
 | 人机验证与邮件 | 未配置 Cap / SMTP 时 `Captcha::default()`、不起邮件投递 | 宿主从自己的配置读出后传 `Captcha::new(CaptchaConfig { .. })`、`SmtpDelivery::new(SmtpConfig { .. })`；上下文 crate 不读环境变量 |
 | 初始模型 | `server/src/bootstrap/initial/schema.rs` 按依赖顺序拼接各上下文的 `api::SCHEMA` / `api::SEEDS` | 宿主把这些常量与自己上下文的 SQL 拼成自己的初始模型，不复制 |
 
-宿主还可以直接用的通用能力：`role_bindings::extended_authority`（目录码 + 宿主授权 + 资源）、`iam::api::Postgres::credential_authority`（`session:` / `pat:` 凭证存活 + 扩展权限，一个 REPEATABLE READ 快照）、`BoundStaffSessions::{command_assurance, recheck_command_assurance}`（新鲜 MFA 会话对单个命令的再认证，带审计）、`audit::api::transaction::record_change`（`<context>.<verb>` 变更证据）、`tenancy::api::Postgres::provision_tenant_in`（在调用方事务里建租户与所有者）、`Scope::of_resource`（只允许资源所属租户的员工）。
+宿主还可以直接用的通用能力：`role_bindings::extended_authority`（目录码 + 宿主授权 + 资源）、`iam::api::Postgres::credential_authority`（`session:` / `pat:` 凭证存活 + 扩展权限，一个 REPEATABLE READ 快照）、`BoundStaffSessions::{command_assurance, recheck_command_assurance_in}`（新鲜 MFA 会话对单个命令的再认证，带审计；复核在宿主的命令事务里执行并持有行锁到提交，`command_id` 由宿主去重）、`audit::api::transaction::record_change`（`<context>.<verb>` 变更证据）、`tenancy::api::Postgres::provision_tenant_in`（在调用方事务里建租户与所有者；会给调用方事务设 2 s 锁等待与 5 s 语句上限并取全局角色包锁，应在工作单元早期调用）。
 
 ## 质量门禁
 
