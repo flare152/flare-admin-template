@@ -1,4 +1,4 @@
-use crate::interface::http::iam::session::StaffKeys;
+use flare_admin_http::StaffKeys;
 use flare_admin_iam::api::IamKeys;
 use std::{env, net::SocketAddr, sync::Arc};
 
@@ -10,7 +10,7 @@ pub struct Config {
     /// Signing half of the same key for cookie staff sessions and personal tokens.
     pub staff_keys: Arc<StaffKeys>,
     pub bind: SocketAddr,
-    pub trusted_proxies: crate::interface::http::guard::client_ip::TrustedProxies,
+    pub trusted_proxies: flare_admin_http::guard::client_ip::TrustedProxies,
     pub deployment: flare_admin_iam::api::Deployment,
     /// Cap human verification (`CAP_*`); unconfigured when neither key is set.
     pub captcha: flare_admin_iam::api::Captcha,
@@ -200,7 +200,7 @@ impl Config {
             database_url: env::var("DATABASE_URL")?,
             iam_keys,
             staff_keys,
-            trusted_proxies: crate::interface::http::guard::client_ip::TrustedProxies::parse(
+            trusted_proxies: flare_admin_http::guard::client_ip::TrustedProxies::parse(
                 &env::var("TRUSTED_PROXIES").unwrap_or_default(),
             )?,
             bind: env::var("BIND_ADDRESS")

@@ -762,6 +762,7 @@ dependencies = [
  "flare-admin-audit",
  "flare-admin-dictionary",
  "flare-admin-files",
+ "flare-admin-http",
  "flare-admin-iam",
  "flare-admin-kernel",
  "flare-admin-notices",
@@ -769,7 +770,6 @@ dependencies = [
  "flare-admin-tenancy",
  "futures-util",
  "hmac",
- "ipnet",
  "rcgen",
  "regex",
  "reqwest",
@@ -779,11 +779,11 @@ dependencies = [
  "serde_json",
  "sha2",
  "sqlx",
- "subtle",
  "thiserror 2.0.18",
  "time",
  "tokio",
  "tokio-rustls",
+ "tower",
  "tower-http",
  "tracing",
  "tracing-subscriber",
@@ -838,6 +838,31 @@ dependencies = [
  "tokio",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "flare-admin-http"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "axum",
+ "ed25519-dalek",
+ "flare-admin-audit",
+ "flare-admin-iam",
+ "flare-admin-kernel",
+ "ipnet",
+ "serde",
+ "serde_json",
+ "sha2",
+ "sqlx",
+ "subtle",
+ "thiserror 2.0.18",
+ "tokio",
+ "tower",
+ "tracing",
+ "uuid",
+ "zeroize",
 ]
 
 [[package]]

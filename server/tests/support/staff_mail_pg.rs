@@ -127,11 +127,7 @@ async fn token_count(pool: &PgPool) -> Check<i64> {
         "mail token count",
     )
 }
-pub async fn run(
-    pool: &PgPool,
-    keys: &flare_admin::interface::http::iam::session::StaffKeys,
-    id: &str,
-) -> Check<()> {
+pub async fn run(pool: &PgPool, keys: &flare_admin_http::StaffKeys, id: &str) -> Check<()> {
     // HTTP JWT verification uses the process clock: run before advancing the
     // disposable DB's deterministic clock for quota and expiry scenarios.
     http(pool).await?;
@@ -609,7 +605,7 @@ async fn http(pool: &PgPool) -> Check<()> {
     let manager = StaffManagementCommandHandler::new(
         pool.clone(),
         checked(
-            flare_admin::interface::http::iam::session::StaffKeys::from_signing_key(
+            flare_admin_http::StaffKeys::from_signing_key(
                 "iam-1",
                 &ed25519_dalek::SigningKey::from_bytes(&[42; 32]),
             ),
@@ -658,7 +654,7 @@ async fn http(pool: &PgPool) -> Check<()> {
     )?;
     require(checked(sqlx::query_scalar::<_,bool>("SELECT EXISTS(SELECT 1 FROM platform_iam.staff_mail_outbox WHERE subject_id=$1 AND status='pending')").bind(target).fetch_one(pool).await,"mail HTTP durable row")?,"MLH007 invitation reports only durable queue intent")?;
     let keys = checked(
-        flare_admin::interface::http::iam::session::StaffKeys::from_signing_key(
+        flare_admin_http::StaffKeys::from_signing_key(
             "iam-1",
             &ed25519_dalek::SigningKey::from_bytes(&[42; 32]),
         ),

@@ -1,9 +1,9 @@
 //! No virtual JIT identity: normal session -> IAM owning request/binding UOW.
 use crate::{
-    AppState,
     error::{ApiError, ApiResult, ok},
-    interface::http::guard::access::Actor,
-    interface::http::iam::session::{self, Credential},
+    guard::access::Actor,
+    host::AdminHost,
+    iam::session::{self, Credential},
 };
 use flare_admin_iam::api::JitElevation;
 
@@ -28,8 +28,8 @@ fn scope(q: ScopeQuery, a: &Actor) -> Result<BindingScope, ApiError> {
         .map(|v| v.unwrap_or(BindingScope::Platform))
         .map_err(|_| ApiError::forbidden())
 }
-pub async fn mine(
-    State(s): State<AppState>,
+pub async fn mine<S: AdminHost>(
+    State(s): State<S>,
     Extension(a): Extension<Actor>,
     Extension(c): Extension<Credential>,
 ) -> ApiResult {
@@ -38,8 +38,8 @@ pub async fn mine(
         session::bound_store(&s).list_jit(&a, &sid, None).await?
     ))
 }
-pub async fn options(
-    State(s): State<AppState>,
+pub async fn options<S: AdminHost>(
+    State(s): State<S>,
     Extension(a): Extension<Actor>,
     Extension(c): Extension<Credential>,
 ) -> ApiResult {
@@ -48,11 +48,11 @@ pub async fn options(
         session::bound_store(&s).jit_options(&a, &sid).await?
     ))
 }
-pub async fn request(
-    State(s): State<AppState>,
+pub async fn request<S: AdminHost>(
+    State(s): State<S>,
     Extension(a): Extension<Actor>,
     Extension(c): Extension<Credential>,
-    Json(input): Json<crate::interface::http::iam::dto::JitRequest>,
+    Json(input): Json<crate::iam::dto::JitRequest>,
 ) -> ApiResult {
     let input: JitElevation = input.into();
     let sid = session::interactive_sid(&c)?;
@@ -60,8 +60,8 @@ pub async fn request(
         .request_jit(&a, &sid, input)
         .await?)
 }
-pub async fn cancel(
-    State(s): State<AppState>,
+pub async fn cancel<S: AdminHost>(
+    State(s): State<S>,
     Extension(a): Extension<Actor>,
     Extension(c): Extension<Credential>,
     Path(id): Path<String>,
@@ -70,8 +70,8 @@ pub async fn cancel(
     session::bound_store(&s).cancel_jit(&a, &sid, &id).await?;
     ok(serde_json::json!("ok"))
 }
-pub async fn review(
-    State(s): State<AppState>,
+pub async fn review<S: AdminHost>(
+    State(s): State<S>,
     Extension(a): Extension<Actor>,
     Extension(c): Extension<Credential>,
     Query(q): Query<ScopeQuery>,
@@ -83,8 +83,8 @@ pub async fn review(
             .await?
     ))
 }
-pub async fn decide(
-    State(s): State<AppState>,
+pub async fn decide<S: AdminHost>(
+    State(s): State<S>,
     Extension(a): Extension<Actor>,
     Extension(c): Extension<Credential>,
     Path(id): Path<String>,

@@ -99,7 +99,7 @@
         },
         "summary": "Consume invitation or recovery token and replace password without MFA bypass",
         "x-source-files": [
-          "server/src/interface/http/iam/mail.rs"
+          "crates/flare-admin-http/src/iam/mail.rs"
         ]
       }
     },
@@ -130,7 +130,7 @@
         },
         "summary": "Request staff recovery without account enumeration",
         "x-source-files": [
-          "server/src/interface/http/iam/mail.rs",
+          "crates/flare-admin-http/src/iam/mail.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_mail.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_mail/owner.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_mail/delivery.rs",
@@ -172,7 +172,7 @@
         },
         "summary": "Send one-time invitation to an existing first-password employee",
         "x-source-files": [
-          "server/src/interface/http/iam/mail.rs",
+          "crates/flare-admin-http/src/iam/mail.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_management.rs"
         ]
       }

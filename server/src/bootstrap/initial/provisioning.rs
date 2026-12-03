@@ -52,11 +52,7 @@ pub async fn provision(
         Err(std::env::VarError::NotPresent) => None,
         Err(_) => anyhow::bail!("invalid FLARE_IAM_PUBLIC_KEYS_JWKS"),
     };
-    let keys = crate::interface::http::iam::session::StaffKeys::from_keyset(
-        &kid,
-        &key,
-        public_jwks.as_deref(),
-    )?;
+    let keys = flare_admin_http::StaffKeys::from_keyset(&kid, &key, public_jwks.as_deref())?;
     let administrator = initialization::initialize(
         pool,
         &iam.catalog,

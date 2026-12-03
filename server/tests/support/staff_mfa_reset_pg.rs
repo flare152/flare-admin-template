@@ -2,7 +2,7 @@ use super::{Check, advance, checked, now, otp, require};
 use flare_admin_iam::api::NewBinding;
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use flare_admin::interface::http::iam::session::StaffKeys;
+use flare_admin_http::StaffKeys;
 use flare_admin_iam::api::BindingScope;
 use flare_admin_iam::api::{
     BoundStaffSessions, CreateEmployee, MfaCipher, Postgres, StaffManagementCommandHandler,

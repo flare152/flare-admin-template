@@ -2,6 +2,7 @@
 members = [
     "server",
     "crates/flare-admin-kernel",
+    "crates/flare-admin-http",
     "crates/flare-admin-iam",
     "crates/flare-admin-audit",
     "crates/flare-admin-settings",

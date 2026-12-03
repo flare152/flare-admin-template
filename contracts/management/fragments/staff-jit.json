@@ -286,7 +286,7 @@
         },
         "summary": "Read own latest 100 JIT requests",
         "x-source-files": [
-          "server/src/interface/http/iam/jit.rs",
+          "crates/flare-admin-http/src/iam/jit.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/bound_staff_sessions/jit.rs",
           "crates/flare-admin-iam/src/domain/aggregate/jit.rs",
           "crates/flare-admin-iam/resources/schema.sql"
@@ -318,7 +318,7 @@
         },
         "summary": "Request a real temporary role, without granting it",
         "x-source-files": [
-          "server/src/interface/http/iam/jit.rs"
+          "crates/flare-admin-http/src/iam/jit.rs"
         ]
       }
     },
@@ -339,7 +339,7 @@
         },
         "summary": "Read up to 100 eligible roles in own realm",
         "x-source-files": [
-          "server/src/interface/http/iam/jit.rs"
+          "crates/flare-admin-http/src/iam/jit.rs"
         ]
       }
     },
@@ -369,7 +369,7 @@
         },
         "summary": "Cancel own pending JIT request",
         "x-source-files": [
-          "server/src/interface/http/iam/jit.rs"
+          "crates/flare-admin-http/src/iam/jit.rs"
         ]
       }
     },
@@ -399,7 +399,7 @@
         },
         "summary": "Read latest 100 JIT requests in a managed realm",
         "x-source-files": [
-          "server/src/interface/http/iam/jit.rs"
+          "crates/flare-admin-http/src/iam/jit.rs"
         ]
       }
     },
@@ -447,7 +447,7 @@
         },
         "summary": "Approve or reject a JIT request using fresh enrolled MFA",
         "x-source-files": [
-          "server/src/interface/http/iam/jit.rs",
+          "crates/flare-admin-http/src/iam/jit.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_management.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/rbac/pg/role_bindings.rs"
         ]

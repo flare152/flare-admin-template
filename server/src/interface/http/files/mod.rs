@@ -1,8 +1,4 @@
-use crate::{
-    AppState,
-    error::{ApiError, ApiResult, ok},
-    interface::http::guard::access::Actor,
-};
+use crate::AppState;
 use axum::{
     Json,
     extract::{Extension, Multipart, Path, Query, State},
@@ -10,6 +6,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use flare_admin_files::api::{CommandHandler, Postgres, QueryHandler, UploadFile};
+use flare_admin_http::{Actor, ApiError, ApiResult, ok};
 use flare_admin_kernel::Page;
 fn repo(s: &AppState) -> Postgres {
     Postgres {
@@ -22,7 +19,7 @@ pub async fn list(
     Query(p): Query<Page>,
 ) -> ApiResult {
     ok(QueryHandler(repo(&s))
-        .list(&crate::interface::http::guard::scope::own_tenant(&a)?, p)
+        .list(&flare_admin_http::guard::scope::own_tenant(&a)?, p)
         .await?)
 }
 pub async fn upload(
@@ -30,7 +27,7 @@ pub async fn upload(
     Extension(a): Extension<Actor>,
     mut form: Multipart,
 ) -> ApiResult {
-    let t = crate::interface::http::guard::scope::own_tenant(&a)?;
+    let t = flare_admin_http::guard::scope::own_tenant(&a)?;
     let field = form
         .next_field()
         .await
@@ -76,7 +73,7 @@ pub async fn rename(
     Path(id): Path<String>,
     Json(b): Json<Rename>,
 ) -> ApiResult {
-    let t = crate::interface::http::guard::scope::own_tenant(&a)?;
+    let t = flare_admin_http::guard::scope::own_tenant(&a)?;
     CommandHandler(repo(&s)).rename(&t, &id, b.name).await?;
     ok(QueryHandler(repo(&s)).detail(&t, &id).await?)
 }
@@ -86,7 +83,7 @@ pub async fn delete(
     Path(id): Path<String>,
 ) -> ApiResult {
     CommandHandler(repo(&s))
-        .delete(&crate::interface::http::guard::scope::own_tenant(&a)?, &id)
+        .delete(&flare_admin_http::guard::scope::own_tenant(&a)?, &id)
         .await?;
     ok(serde_json::json!("ok"))
 }
@@ -96,7 +93,7 @@ pub async fn download(
     Path(id): Path<String>,
 ) -> Result<Response, ApiError> {
     let f = QueryHandler(repo(&s))
-        .download(&crate::interface::http::guard::scope::own_tenant(&a)?, &id)
+        .download(&flare_admin_http::guard::scope::own_tenant(&a)?, &id)
         .await?;
     let encoded = f
         .name

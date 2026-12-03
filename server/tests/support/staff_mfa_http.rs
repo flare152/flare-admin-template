@@ -45,7 +45,7 @@ pub(super) async fn server_with_break_glass(
     policy: flare_admin_iam::api::Policy,
 ) -> Check<(Server, String, reqwest::Client)> {
     let mut keys = checked(
-        flare_admin::interface::http::iam::session::StaffKeys::from_signing_key(
+        flare_admin_http::StaffKeys::from_signing_key(
             "iam-1",
             &ed25519_dalek::SigningKey::from_bytes(&[42; 32]),
         ),
@@ -87,7 +87,7 @@ pub(super) async fn server_with_break_glass(
 }
 pub(super) fn state(
     pool: &PgPool,
-    keys: flare_admin::interface::http::iam::session::StaffKeys,
+    keys: flare_admin_http::StaffKeys,
 ) -> Check<flare_admin::AppState> {
     Ok(flare_admin::AppState {
         pool: pool.clone(),

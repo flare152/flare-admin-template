@@ -1,8 +1,4 @@
-use crate::{
-    AppState,
-    error::{ApiResult, ok},
-    interface::http::guard::access::Actor,
-};
+use crate::AppState;
 use axum::{
     Json,
     extract::{Extension, Path, Query, State},
@@ -11,6 +7,7 @@ use axum::{
 use flare_admin_dictionary::api::{
     CategoryInput, CommandHandler, DictionaryFilter, Input, Postgres, QueryHandler, SaveDictionary,
 };
+use flare_admin_http::{Actor, ApiResult, ok};
 fn repo(s: &AppState) -> Postgres {
     Postgres {
         pool: s.pool.clone(),
@@ -22,7 +19,7 @@ pub async fn list(
     Query(p): Query<DictionaryFilter>,
 ) -> ApiResult {
     ok(QueryHandler(repo(&s))
-        .list(&crate::interface::http::guard::scope::own_tenant(&a)?, p)
+        .list(&flare_admin_http::guard::scope::own_tenant(&a)?, p)
         .await?)
 }
 pub async fn detail(
@@ -31,11 +28,7 @@ pub async fn detail(
     Path(id): Path<String>,
 ) -> ApiResult {
     ok(QueryHandler(repo(&s))
-        .detail(
-            &crate::interface::http::guard::scope::own_tenant(&a)?,
-            &id,
-            false,
-        )
+        .detail(&flare_admin_http::guard::scope::own_tenant(&a)?, &id, false)
         .await?)
 }
 pub async fn by_code(
@@ -45,14 +38,14 @@ pub async fn by_code(
 ) -> ApiResult {
     ok(QueryHandler(repo(&s))
         .detail(
-            &crate::interface::http::guard::scope::own_tenant(&a)?,
+            &flare_admin_http::guard::scope::own_tenant(&a)?,
             &code,
             true,
         )
         .await?)
 }
 async fn save(s: AppState, a: Actor, id: Option<String>, b: Input) -> ApiResult {
-    let t = crate::interface::http::guard::scope::own_tenant(&a)?;
+    let t = flare_admin_http::guard::scope::own_tenant(&a)?;
     let id = CommandHandler(repo(&s))
         .save(SaveDictionary {
             tenant: t.clone(),
@@ -83,14 +76,14 @@ pub async fn delete(
     Path(id): Path<String>,
 ) -> ApiResult {
     CommandHandler(repo(&s))
-        .delete(&crate::interface::http::guard::scope::own_tenant(&a)?, &id)
+        .delete(&flare_admin_http::guard::scope::own_tenant(&a)?, &id)
         .await?;
     ok(serde_json::json!("ok"))
 }
 
 pub async fn categories(State(s): State<AppState>, Extension(a): Extension<Actor>) -> ApiResult {
     ok(QueryHandler(repo(&s))
-        .categories(&crate::interface::http::guard::scope::own_tenant(&a)?)
+        .categories(&flare_admin_http::guard::scope::own_tenant(&a)?)
         .await?)
 }
 pub async fn create_category(
@@ -100,11 +93,7 @@ pub async fn create_category(
 ) -> ApiResult {
     ok(serde_json::json!(
         CommandHandler(repo(&s))
-            .save_category(
-                &crate::interface::http::guard::scope::own_tenant(&a)?,
-                None,
-                b
-            )
+            .save_category(&flare_admin_http::guard::scope::own_tenant(&a)?, None, b)
             .await?
     ))
 }
@@ -117,7 +106,7 @@ pub async fn update_category(
     ok(serde_json::json!(
         CommandHandler(repo(&s))
             .save_category(
-                &crate::interface::http::guard::scope::own_tenant(&a)?,
+                &flare_admin_http::guard::scope::own_tenant(&a)?,
                 Some(id),
                 b
             )
@@ -130,7 +119,7 @@ pub async fn delete_category(
     Path(id): Path<String>,
 ) -> ApiResult {
     CommandHandler(repo(&s))
-        .delete_category(&crate::interface::http::guard::scope::own_tenant(&a)?, &id)
+        .delete_category(&flare_admin_http::guard::scope::own_tenant(&a)?, &id)
         .await?;
     ok(serde_json::json!("ok"))
 }
@@ -140,12 +129,9 @@ pub async fn options(
     Path(code): Path<String>,
     headers: HeaderMap,
 ) -> ApiResult {
-    let locale = crate::interface::http::guard::localization::request_locale(&headers);
+    let locale = crate::interface::http::localization::localizer().request_locale(&headers);
     let mut options = QueryHandler(repo(&s))
-        .options(
-            &crate::interface::http::guard::scope::own_tenant(&a)?,
-            &code,
-        )
+        .options(&flare_admin_http::guard::scope::own_tenant(&a)?, &code)
         .await?;
     for option in &mut options {
         option.label =

@@ -1,13 +1,9 @@
-use crate::{
-    AppState,
-    error::{ApiError, ApiResult, ok},
-    interface::http::guard::access::Actor,
-    interface::http::iam::auth,
-};
+use crate::AppState;
 use axum::{
     Json,
     extract::{Extension, Query, State},
 };
+use flare_admin_http::{Actor, ApiError, ApiResult, ok};
 use flare_admin_iam::api::{AppMode, DomainBinding};
 use flare_admin_settings::api::Overrides;
 use serde_json::json;
@@ -34,7 +30,9 @@ pub async fn get(
     Query(q): Query<Scope>,
 ) -> ApiResult {
     let scope = scope(&a, q)?;
-    let snapshot = auth::settings(&s).get(scope.as_deref()).await?;
+    let snapshot = crate::bootstrap::wire::kernel::settings(&s)
+        .get(scope.as_deref())
+        .await?;
     ok(json!({"mode":s.deployment.mode,"scope":scope,"snapshot":snapshot}))
 }
 #[derive(serde::Deserialize)]

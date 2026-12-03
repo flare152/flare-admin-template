@@ -8,7 +8,7 @@ use axum::{
 };
 use ipnet::IpNet;
 
-use crate::AppState;
+use crate::host::AdminHost;
 
 #[derive(Clone, Debug, Default)]
 pub struct TrustedProxies(Vec<IpNet>);
@@ -87,22 +87,20 @@ impl TrustedProxies {
     }
 }
 
+/// The client address under the host's proxy policy (empty without a connection peer).
 pub struct ClientIp(pub String);
 
-impl FromRequestParts<AppState> for ClientIp {
+impl<S: AdminHost> FromRequestParts<S> for ClientIp {
     type Rejection = std::convert::Infallible;
 
-    async fn from_request_parts(
-        parts: &mut Parts,
-        state: &AppState,
-    ) -> Result<Self, Self::Rejection> {
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         let peer = parts
             .extensions
             .get::<ConnectInfo<SocketAddr>>()
             .map(|v| v.0);
         Ok(Self(
             state
-                .trusted_proxies
+                .trusted_proxies()
                 .client_ip(&parts.headers, peer)
                 .map(|ip| ip.to_string())
                 .unwrap_or_default(),

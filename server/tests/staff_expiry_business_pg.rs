@@ -26,7 +26,7 @@ impl Drop for HttpServer {
 /// Real Platform router/HTTP/PG; no Edge/TLS or IM Server/Core business test is claimed.
 async fn http_sessions(
     pool: &PgPool,
-    keys: Arc<flare_admin::interface::http::iam::session::StaffKeys>,
+    keys: Arc<flare_admin_http::StaffKeys>,
 ) -> anyhow::Result<()> {
     let state = flare_admin::AppState {
         pool: pool.clone(),
@@ -209,7 +209,7 @@ async fn business(pool: &PgPool) -> anyhow::Result<()> {
         .bind(&hash).execute(pool).await?;
     sqlx::raw_sql("INSERT INTO platform_iam.role_bindings(subject_id,role_id,scope_type,scope_id,expires_at) VALUES('2201','2301','tenant','2101',public.ms_now()+60000);
         INSERT INTO platform_iam.role_bindings(subject_id,role_id,scope_type,scope_id) SELECT '2202',id,'platform','' FROM platform_iam.flare_iam_roles WHERE builtin_key='platform_auditor';").execute(pool).await?;
-    let keys = flare_admin::interface::http::iam::session::StaffKeys::from_signing_key(
+    let keys = flare_admin_http::StaffKeys::from_signing_key(
         "iam-1",
         &ed25519_dalek::SigningKey::from_bytes(&[42; 32]),
     )?;
@@ -401,10 +401,7 @@ async fn business(pool: &PgPool) -> anyhow::Result<()> {
 }
 
 /// Target CRUD through the NORMAL HTTP router and actual PostgreSQL. Core remains a fixture.
-async fn staff_crud(
-    pool: &PgPool,
-    keys: Arc<flare_admin::interface::http::iam::session::StaffKeys>,
-) -> anyhow::Result<()> {
+async fn staff_crud(pool: &PgPool, keys: Arc<flare_admin_http::StaffKeys>) -> anyhow::Result<()> {
     use flare_admin_iam::api::BindingScope;
     use flare_admin_iam::api::{StaffManagementCommandHandler, UpdateEmployee};
     let password = "owned-crud-password";

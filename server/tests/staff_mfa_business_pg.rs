@@ -129,7 +129,7 @@ async fn business(pool: &PgPool, mode: u8) -> Check<()> {
     exec(pool,&format!("CREATE TABLE public.mfa_fixture_clock(at_ms bigint NOT NULL); INSERT INTO public.mfa_fixture_clock SELECT public.ms_now()-{behind_ms}; CREATE OR REPLACE FUNCTION public.ms_now() RETURNS bigint LANGUAGE sql VOLATILE AS $$ SELECT at_ms FROM public.mfa_fixture_clock $$;")).await?;
     let signing = ed25519_dalek::SigningKey::from_bytes(&[42; 32]);
     let keys = checked(
-        flare_admin::interface::http::iam::session::StaffKeys::from_signing_key("iam-1", &signing),
+        flare_admin_http::StaffKeys::from_signing_key("iam-1", &signing),
         "MFA signing fixture",
     )?;
     let outbox = Arc::new(flare_admin_iam::api::RoleChangeOutbox);

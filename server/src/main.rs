@@ -102,7 +102,7 @@ async fn main() -> anyhow::Result<()> {
     let mut services = tokio::task::JoinSet::new();
     if role.runs_worker() {
         if background.staff_keys.mail.is_some() {
-            let mail = flare_admin::interface::http::iam::mail::owner(&background)
+            let mail = flare_admin_http::iam::mail::owner(&background)
                 .map_err(|_| anyhow::anyhow!("staff mail owner unavailable"))?;
             let relay = config
                 .smtp

@@ -4,11 +4,7 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 use std::sync::Arc;
 
-pub async fn run(
-    pool: &PgPool,
-    keys: &flare_admin::interface::http::iam::session::StaffKeys,
-    id: &str,
-) -> Check<()> {
+pub async fn run(pool: &PgPool, keys: &flare_admin_http::StaffKeys, id: &str) -> Check<()> {
     let policy = checked(Policy::parse(&json!([id]).to_string()), "BG policy")?;
     let owner = BoundStaffSessions::new(
         pool.clone(),

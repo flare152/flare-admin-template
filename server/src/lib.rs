@@ -1,5 +1,4 @@
 pub mod bootstrap;
-pub mod error;
 pub mod interface;
 
 use axum::{Router, extract::State, http::StatusCode, middleware, routing::get};
@@ -9,12 +8,12 @@ use std::sync::Arc;
 #[derive(Clone)]
 pub struct AppState {
     pub pool: PgPool,
-    pub trusted_proxies: interface::http::guard::client_ip::TrustedProxies,
+    pub trusted_proxies: flare_admin_http::guard::client_ip::TrustedProxies,
     pub deployment: flare_admin_iam::api::Deployment,
     pub captcha: flare_admin_iam::api::Captcha,
     pub tasks: flare_admin_kernel::api::scheduler::application::Registry,
     /// Cookie staff session keys (`FLARE_IAM_SIGNING_KEY`): the only staff login.
-    pub staff_keys: Arc<interface::http::iam::session::StaffKeys>,
+    pub staff_keys: Arc<flare_admin_http::StaffKeys>,
     /// What this host injects into IAM (its permission catalog and extension ports).
     pub iam: flare_admin_iam::api::IamHost,
 }
@@ -35,6 +34,37 @@ impl AppState {
     }
 }
 
+impl flare_admin_http::AdminHost for AppState {
+    fn pool(&self) -> &PgPool {
+        &self.pool
+    }
+    fn staff_keys(&self) -> &flare_admin_http::StaffKeys {
+        &self.staff_keys
+    }
+    fn trusted_proxies(&self) -> &flare_admin_http::guard::client_ip::TrustedProxies {
+        &self.trusted_proxies
+    }
+    fn deployment(&self) -> &flare_admin_iam::api::Deployment {
+        &self.deployment
+    }
+    fn captcha(&self) -> &flare_admin_iam::api::Captcha {
+        &self.captcha
+    }
+    fn iam_host(&self) -> &flare_admin_iam::api::IamHost {
+        &self.iam
+    }
+    async fn login_settings(
+        &self,
+        tenant: Option<&str>,
+    ) -> Result<serde_json::Value, flare_admin_http::ApiError> {
+        let effective = bootstrap::wire::kernel::settings(self)
+            .get(tenant)
+            .await?
+            .effective;
+        Ok(serde_json::json!(effective))
+    }
+}
+
 /// Permission codes that never enter a tenant permission pool: platform-only menu roots, tenant
 /// creation and platform notices. They become the catalog's `platform_only_roots`.
 pub const PLATFORM_ONLY_PERMISSION_CODES: &[&str] = &[
@@ -49,11 +79,12 @@ pub fn router(state: AppState, reader: PgPool) -> Router {
         pool: reader,
         ..state.clone()
     };
-    interface::http::routes::router(state.clone(), read)
+    flare_admin_http::router(&interface::http::routes::routes(), state.clone(), read)
         .merge(probes().with_state(state))
         .layer(axum::extract::DefaultBodyLimit::max(1024 * 1024))
-        .layer(middleware::from_fn(
-            interface::http::guard::localization::response_language,
+        .layer(middleware::from_fn_with_state(
+            interface::http::localization::localizer().clone(),
+            flare_admin_http::guard::localization::response_language,
         ))
 }
 

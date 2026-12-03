@@ -1,11 +1,11 @@
 //! Normal IAM owner, public explicit-origin recovery and authenticated invitation.
 use crate::{
-    AppState,
     error::{ApiError, ApiResult, ok},
-    interface::http::guard::access::Actor,
-    interface::http::guard::client_ip::ClientIp,
-    interface::http::iam::auth,
-    interface::http::iam::session,
+    guard::access::Actor,
+    guard::client_ip::ClientIp,
+    host::AdminHost,
+    iam::auth,
+    iam::session,
 };
 use axum::{
     Extension, Json,
@@ -27,12 +27,12 @@ pub struct Complete {
     pub token: String,
     pub password: String,
 }
-pub fn owner(s: &AppState) -> Result<StaffMail, ApiError> {
+pub fn owner<S: AdminHost>(s: &S) -> Result<StaffMail, ApiError> {
     Ok(StaffMail::new(
-        s.pool.clone(),
-        s.staff_keys.projection_keys.clone(),
+        s.pool().clone(),
+        s.staff_keys().projection_keys.clone(),
         std::sync::Arc::new(flare_admin_iam::api::RoleChangeOutbox),
-        s.staff_keys.mail.clone().ok_or_else(|| {
+        s.staff_keys().mail.clone().ok_or_else(|| {
             ApiError::new(
                 axum::http::StatusCode::SERVICE_UNAVAILABLE,
                 "员工邮件未配置",
@@ -47,8 +47,8 @@ fn accepted() -> Result<Response, ApiError> {
         .insert("cache-control", "no-store".parse().unwrap());
     Ok(response)
 }
-pub async fn request(
-    State(s): State<AppState>,
+pub async fn request<S: AdminHost>(
+    State(s): State<S>,
     ip: ClientIp,
     headers: HeaderMap,
     Json(input): Json<RequestReset>,
@@ -66,8 +66,8 @@ pub async fn request(
         .await?;
     accepted()
 }
-pub async fn complete(
-    State(s): State<AppState>,
+pub async fn complete<S: AdminHost>(
+    State(s): State<S>,
     headers: HeaderMap,
     Json(input): Json<Complete>,
 ) -> Result<Response, ApiError> {
@@ -80,13 +80,13 @@ pub async fn complete(
         .await?;
     accepted()
 }
-pub async fn invite(
-    State(s): State<AppState>,
+pub async fn invite<S: AdminHost>(
+    State(s): State<S>,
     Extension(a): Extension<Actor>,
     Extension(c): Extension<session::Credential>,
     headers: HeaderMap,
     Path(id): Path<String>,
-    Query(q): Query<crate::interface::http::iam::jit::ScopeQuery>,
+    Query(q): Query<crate::iam::jit::ScopeQuery>,
 ) -> ApiResult {
     let sid = session::interactive_sid(&c)?;
     let tenant = q.tenant_id.as_deref().or(a.tenant_id.as_deref());

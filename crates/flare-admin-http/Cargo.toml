@@ -1,0 +1,29 @@
+[package]
+name = "flare-admin-http"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Generic HTTP layer of the admin template: route table, guards, staff sessions and IAM routes"
+
+[dependencies]
+flare-admin-kernel = { path = "../flare-admin-kernel" }
+flare-admin-iam.workspace = true
+flare-admin-audit = { path = "../flare-admin-audit" }
+anyhow.workspace = true
+async-trait.workspace = true
+axum.workspace = true
+ed25519-dalek.workspace = true
+ipnet = "2.12"
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+sqlx.workspace = true
+subtle = "2"
+thiserror.workspace = true
+tracing.workspace = true
+uuid = { version = "1", features = ["v4"] }
+zeroize = "1.8"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["full"] }
+tower = { workspace = true, features = ["util"] }

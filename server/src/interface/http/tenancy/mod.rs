@@ -1,17 +1,15 @@
 //! Tenant transport only; the tenancy context owns authorization and the complete UOW.
 pub mod dto;
 
+use crate::AppState;
 use crate::interface::http::tenancy::dto::{CreateTenantRequest, UpdateTenantPatch};
-use crate::{
-    AppState,
-    error::{ApiError, ApiResult, ok},
-    interface::http::guard::access::{self, Actor},
-    interface::http::guard::audit_reason::AuditReason,
-};
 use axum::{
     Json,
     extract::{Extension, Path, Query, State},
     http::HeaderMap,
+};
+use flare_admin_http::{
+    Actor, ApiError, ApiResult, guard::access, guard::audit_reason::AuditReason, ok,
 };
 use flare_admin_tenancy::api::{Postgres, TenantCommandHandler, TenantQueryHandler};
 use serde::Deserialize;

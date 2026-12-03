@@ -1,6 +1,7 @@
 //! Guards on the route table (layout §3 C3, C8, C16). They read the table, the reviewed Management
 //! contract and nothing else: no database, no server.
-use flare_admin::interface::http::routes::{Access, Kind, ROUTES, Route};
+use flare_admin::{AppState, interface::http::routes::routes};
+use flare_admin_http::{Access, Kind, Route};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -47,9 +48,9 @@ fn platform_operations(document: &Value) -> BTreeMap<(String, String), Value> {
 }
 
 /// Management routes the browser reaches: everything under `/api/v1/`.
-fn management_routes() -> impl Iterator<Item = &'static Route> {
-    ROUTES
-        .iter()
+fn management_routes() -> impl Iterator<Item = Route<AppState>> {
+    routes()
+        .into_iter()
         .filter(|route| route.path.starts_with("/api/v1/"))
 }
 
@@ -85,7 +86,7 @@ fn route_table_permissions_and_openapi_agree() {
 
 #[test]
 fn get_and_head_routes_are_queries() {
-    for route in ROUTES {
+    for route in routes() {
         let reads = matches!(route.method, "GET" | "HEAD");
         assert_eq!(
             reads,
@@ -124,7 +125,7 @@ fn idempotency_key_routes_pass_the_idempotency_store() {
             // the key with their effects deduplicate in the handler instead of the shared store.
             assert_eq!(route.kind, Kind::Command, "{} {}", route.method, route.path);
             assert!(
-                handler_source(route)
+                handler_source(&route)
                     .to_ascii_lowercase()
                     .contains("\"idempotency-key\""),
                 "{} {}: takes Idempotency-Key but is not Idempotent and its handler never reads it",
@@ -135,14 +136,27 @@ fn idempotency_key_routes_pass_the_idempotency_store() {
     }
 }
 
-/// The source of the module that holds `route`'s handler, found through its row in routes.rs.
-fn handler_source(route: &Route) -> String {
-    let table = include_str!("../src/interface/http/routes.rs");
+/// The source of the module that holds `route`'s handler, found through its row in the
+/// template's table or the IAM table of `flare-admin-http`.
+fn handler_source(route: &Route<AppState>) -> String {
     let row = format!("{} \"{}\" => crate::", route.method, route.path);
+    let (crate_dir, table) = [
+        ("server", include_str!("../src/interface/http/routes.rs")),
+        (
+            "crates/flare-admin-http",
+            include_str!("../../crates/flare-admin-http/src/iam/mod.rs"),
+        ),
+    ]
+    .into_iter()
+    .find(|(_, table)| table.contains(&row))
+    .expect("route row");
     let start = table.find(&row).expect("route row") + row.len();
     let handler = &table[start..start + table[start..].find(',').expect("handler")];
+    let handler = handler.trim_end_matches("::<S>");
     let module = &handler[..handler.rfind("::").expect("handler module")];
     let base = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join(crate_dir)
         .join("src")
         .join(module.replace("::", "/"));
     std::fs::read_to_string(base.with_extension("rs"))

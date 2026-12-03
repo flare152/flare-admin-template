@@ -20,10 +20,15 @@ LOCK = DIRECTORY / 'management-v1.sources.json'
 METHODS = {'get', 'post', 'put', 'patch', 'delete', 'head', 'options'}
 VERSION = '1.0.0'
 
-# The same declarations mount axum routes and produce the compiled permission snapshot.
+# The same declarations mount axum routes and produce the compiled permission snapshot: the
+# template's rows and the IAM rows of flare-admin-http, which the template's table includes.
 ROUTE_TABLE = 'server/src/interface/http/routes.rs'
+IAM_ROUTE_TABLE = 'crates/flare-admin-http/src/iam/mod.rs'
+ROUTE_TABLES = (ROUTE_TABLE, IAM_ROUTE_TABLE)
+# The only crate source that may call `.route(`: the router of the route table.
+ROUTER = 'crates/flare-admin-http/src/route.rs'
 TABLE_ROW = re.compile(
-    r'^\s*(?P<method>GET|POST|PUT|PATCH|DELETE) "(?P<path>[^"]+)" => [\w:]+, '
+    r'^\s*(?P<method>GET|POST|PUT|PATCH|DELETE) "(?P<path>[^"]+)" => [\w:<>]+, '
     r'(?P<kind>Query|Command), (?P<access>Anonymous|Session|Permission)'
     r'(?:\("(?P<permission>[^"]+)"\))?, \[(?P<flags>[^\]]*)\];$', re.M)
 
@@ -109,7 +114,8 @@ def public_path(path):
 
 def public_inventory(root=ROOT):
     policies = json.loads((root / 'contracts/admin/fragments/platform-routes.json').read_bytes())['routes']
-    return platform_inventory((root / ROUTE_TABLE).read_text(), policies)
+    return platform_inventory(''.join((root / table).read_text() for table in ROUTE_TABLES),
+                              policies)
 
 
 def target_fragments(paths, inventory):
@@ -208,10 +214,12 @@ def validate(document, inventory):
 
 
 def build(root=ROOT):
-    # Only the declaration table and the probe mount may register routes.
-    for source in (root / 'server/src').rglob('*.rs'):
+    # Only the declaration tables' router and the probe mount may register routes.
+    for source in [*(root / 'server/src').rglob('*.rs'),
+                   *(root / 'crates/flare-admin-http/src').rglob('*.rs')]:
         relative = source.relative_to(root).as_posix()
-        if relative not in (ROUTE_TABLE, 'server/src/lib.rs') and re.search(r'\.route\s*\(', source.read_text()):
+        code = source.read_text().split('#[cfg(test)]')[0]
+        if relative not in (ROUTER, 'server/src/lib.rs') and re.search(r'\.route\s*\(', code):
             raise ValueError(f'uninventoried router: {relative}')
     probes = (root / 'server/src/lib.rs').read_text()
     if (len(re.findall(r'\.route\s*\(', probes)) != 2 or
@@ -264,9 +272,12 @@ def build(root=ROOT):
                             'description': 'A personal access token.'}}},
     }
     validate(document, inventory)
-    sources = {ROUTE_TABLE, 'server/src/lib.rs', 'contracts/admin/fragments/platform-routes.json',
-               'server/src/interface/http/guard/localization.rs', 'server/src/interface/http/iam/auth.rs',
-               'server/src/interface/http/guard/access.rs', 'server/src/interface/http/guard/audit_reason.rs',
+    sources = {*ROUTE_TABLES, ROUTER, 'server/src/lib.rs',
+               'contracts/admin/fragments/platform-routes.json',
+               'crates/flare-admin-http/src/guard/localization.rs',
+               'server/src/interface/http/localization.rs', 'crates/flare-admin-http/src/iam/auth.rs',
+               'crates/flare-admin-http/src/guard/access.rs',
+               'crates/flare-admin-http/src/guard/audit_reason.rs',
                'server/src/bootstrap/initial/provisioning.rs'}
     for operations in paths.values():
         for op in operations.values():

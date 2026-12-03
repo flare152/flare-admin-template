@@ -1,10 +1,7 @@
 //! Platform announcements (platform-only CRUD) and the per-account banner feed.
 pub mod dto;
-use crate::{
-    AppState,
-    error::{ApiError, ApiResult, ok},
-    interface::http::guard::access::Actor,
-};
+use crate::AppState;
+use flare_admin_http::{Actor, ApiError, ApiResult, ok};
 use flare_admin_kernel::api::time_ms::unix_millis_now;
 use flare_admin_notices::api::NewAnnouncement;
 

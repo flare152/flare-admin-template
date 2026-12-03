@@ -239,8 +239,8 @@
         },
         "summary": "List visible notices",
         "x-source-files": [
-          "server/src/interface/http/guard/scope.rs",
-          "server/src/error.rs",
+          "crates/flare-admin-http/src/guard/scope.rs",
+          "crates/flare-admin-http/src/error.rs",
           "server/src/interface/http/notices/mod.rs",
           "crates/flare-admin-notices/src/domain/mod.rs",
           "crates/flare-admin-notices/src/infrastructure/mod.rs",
@@ -317,8 +317,8 @@
         },
         "summary": "List platform notices",
         "x-source-files": [
-          "server/src/interface/http/guard/scope.rs",
-          "server/src/error.rs",
+          "crates/flare-admin-http/src/guard/scope.rs",
+          "crates/flare-admin-http/src/error.rs",
           "server/src/interface/http/notices/mod.rs",
           "crates/flare-admin-notices/src/domain/mod.rs",
           "crates/flare-admin-notices/src/infrastructure/mod.rs"
@@ -373,8 +373,8 @@
         },
         "summary": "Create notice",
         "x-source-files": [
-          "server/src/interface/http/guard/scope.rs",
-          "server/src/error.rs",
+          "crates/flare-admin-http/src/guard/scope.rs",
+          "crates/flare-admin-http/src/error.rs",
           "server/src/interface/http/notices/mod.rs",
           "crates/flare-admin-notices/src/domain/mod.rs",
           "crates/flare-admin-notices/src/infrastructure/mod.rs"
@@ -442,8 +442,8 @@
         },
         "summary": "Delete notice",
         "x-source-files": [
-          "server/src/interface/http/guard/scope.rs",
-          "server/src/error.rs",
+          "crates/flare-admin-http/src/guard/scope.rs",
+          "crates/flare-admin-http/src/error.rs",
           "server/src/interface/http/notices/mod.rs",
           "crates/flare-admin-notices/src/domain/mod.rs",
           "crates/flare-admin-notices/src/infrastructure/mod.rs"
@@ -498,8 +498,8 @@
         },
         "summary": "Get notice",
         "x-source-files": [
-          "server/src/interface/http/guard/scope.rs",
-          "server/src/error.rs",
+          "crates/flare-admin-http/src/guard/scope.rs",
+          "crates/flare-admin-http/src/error.rs",
           "server/src/interface/http/notices/mod.rs",
           "crates/flare-admin-notices/src/domain/mod.rs",
           "crates/flare-admin-notices/src/infrastructure/mod.rs"
@@ -564,8 +564,8 @@
         },
         "summary": "Replace notice",
         "x-source-files": [
-          "server/src/interface/http/guard/scope.rs",
-          "server/src/error.rs",
+          "crates/flare-admin-http/src/guard/scope.rs",
+          "crates/flare-admin-http/src/error.rs",
           "server/src/interface/http/notices/mod.rs",
           "crates/flare-admin-notices/src/domain/mod.rs",
           "crates/flare-admin-notices/src/infrastructure/mod.rs"

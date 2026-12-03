@@ -1,10 +1,10 @@
 //! Self-service MFA HTTP adapters. Secrets are explicit one-time/no-store output.
 use crate::{
-    AppState,
     error::{ApiError, ok},
-    interface::http::guard::access::Actor,
-    interface::http::iam::auth,
-    interface::http::iam::session::{self, Credential},
+    guard::access::Actor,
+    host::AdminHost,
+    iam::auth,
+    iam::session::{self, Credential},
 };
 use axum::{
     Extension, Json,
@@ -46,8 +46,8 @@ fn response(data: Value) -> Result<Response, ApiError> {
         .insert("cache-control", "no-store".parse().unwrap());
     Ok(response)
 }
-pub async fn complete_login(
-    State(s): State<AppState>,
+pub async fn complete_login<S: AdminHost>(
+    State(s): State<S>,
     headers: HeaderMap,
     Json(input): Json<MfaLogin>,
 ) -> Result<Response, ApiError> {
@@ -70,8 +70,8 @@ pub async fn complete_login(
         .actor(&issued.identity.sub);
     session::issued_login_response(&s, issued, actor).await
 }
-pub async fn status(
-    State(s): State<AppState>,
+pub async fn status<S: AdminHost>(
+    State(s): State<S>,
     Extension(a): Extension<Actor>,
     Extension(c): Extension<Credential>,
 ) -> Result<Response, ApiError> {
@@ -85,8 +85,8 @@ pub async fn status(
         .map_err(|_| ApiError::bad("MFA状态不可用"))?,
     )
 }
-pub async fn enroll(
-    State(s): State<AppState>,
+pub async fn enroll<S: AdminHost>(
+    State(s): State<S>,
     Extension(a): Extension<Actor>,
     Extension(c): Extension<Credential>,
     Json(input): Json<MfaPassword>,
@@ -100,8 +100,8 @@ pub async fn enroll(
         .uri
         .expose_once(|uri| response(json!({"provisioning_uri":uri,"expires_at":result.expires_at})))
 }
-pub async fn confirm(
-    State(s): State<AppState>,
+pub async fn confirm<S: AdminHost>(
+    State(s): State<S>,
     Extension(a): Extension<Actor>,
     Extension(c): Extension<Credential>,
     Json(input): Json<MfaCode>,
@@ -113,8 +113,8 @@ pub async fn confirm(
         .await?;
     response(json!({"enabled":true,"recovery_codes":result.codes.as_slice()}))
 }
-pub async fn verify(
-    State(s): State<AppState>,
+pub async fn verify<S: AdminHost>(
+    State(s): State<S>,
     Extension(a): Extension<Actor>,
     Extension(c): Extension<Credential>,
     Json(input): Json<MfaCode>,
@@ -126,8 +126,8 @@ pub async fn verify(
         .await?;
     status(State(s), Extension(a), Extension(c)).await
 }
-pub async fn disable(
-    State(s): State<AppState>,
+pub async fn disable<S: AdminHost>(
+    State(s): State<S>,
     Extension(a): Extension<Actor>,
     Extension(c): Extension<Credential>,
     Json(input): Json<MfaDisable>,

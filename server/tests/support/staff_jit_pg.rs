@@ -62,11 +62,7 @@ fn decision() -> JitDecision {
         reason: "approved exact local scope".into(),
     }
 }
-pub async fn run(
-    pool: &PgPool,
-    keys: &flare_admin::interface::http::iam::session::StaffKeys,
-    owner_id: &str,
-) -> Check<()> {
+pub async fn run(pool: &PgPool, keys: &flare_admin_http::StaffKeys, owner_id: &str) -> Check<()> {
     let outbox = Arc::new(flare_admin_iam::api::RoleChangeOutbox);
     let sessions = BoundStaffSessions::new(
         pool.clone(),

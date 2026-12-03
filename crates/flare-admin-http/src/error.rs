@@ -1,8 +1,11 @@
+//! The response envelope (`{"code":200,"data":…}`) and the error every handler returns; the
+//! localization layer turns an error's message key into the caller's language.
 use axum::{
     Json,
     http::StatusCode,
     response::{IntoResponse, Response},
 };
+use flare_admin_iam::api::{IamCoreError, IamErrorCode};
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -68,12 +71,30 @@ impl From<sqlx::Error> for ApiError {
         )
     }
 }
-impl From<flare_admin_iam::IamCoreError> for ApiError {
-    fn from(e: flare_admin_iam::IamCoreError) -> Self {
-        Self::new(
-            crate::interface::http::guard::rbac::error::iam_status(&e),
-            e.to_string(),
-        )
+impl From<IamCoreError> for ApiError {
+    fn from(e: IamCoreError) -> Self {
+        Self::new(iam_status(&e), e.to_string())
+    }
+}
+fn iam_status(e: &IamCoreError) -> StatusCode {
+    match e {
+        IamCoreError::Validation(_) => StatusCode::BAD_REQUEST,
+        IamCoreError::Unauthorized => StatusCode::UNAUTHORIZED,
+        IamCoreError::Cryptography(_) | IamCoreError::ExternalService(_) => {
+            StatusCode::INTERNAL_SERVER_ERROR
+        }
+        IamCoreError::Localized(l) => match l.code {
+            IamErrorCode::AuthenticationFailed
+            | IamErrorCode::TokenInvalid
+            | IamErrorCode::TokenExpired
+            | IamErrorCode::AuthenticationExpired => StatusCode::UNAUTHORIZED,
+            IamErrorCode::PermissionDenied => StatusCode::FORBIDDEN,
+            IamErrorCode::InvalidParameter | IamErrorCode::BadRequest => StatusCode::BAD_REQUEST,
+            IamErrorCode::ServiceUnavailable => StatusCode::SERVICE_UNAVAILABLE,
+            IamErrorCode::InternalError | IamErrorCode::DatabaseError => {
+                StatusCode::INTERNAL_SERVER_ERROR
+            }
+        },
     }
 }
 pub fn required(s: &str, name: &str, max: usize) -> Result<(), ApiError> {

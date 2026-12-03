@@ -323,8 +323,8 @@
         },
         "summary": "Complete a password-bound MFA login challenge",
         "x-source-files": [
-          "server/src/interface/http/iam/mfa.rs",
-          "server/src/interface/http/iam/session.rs",
+          "crates/flare-admin-http/src/iam/mfa.rs",
+          "crates/flare-admin-http/src/iam/session.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/bound_staff_sessions/mfa.rs",
           "crates/flare-admin-iam/src/infrastructure/adapters/mfa_cipher_aes.rs",
           "crates/flare-admin-iam/src/domain/aggregate/mfa.rs",
@@ -360,7 +360,7 @@
         },
         "summary": "Disable own MFA using current password and second factor",
         "x-source-files": [
-          "server/src/interface/http/iam/mfa.rs"
+          "crates/flare-admin-http/src/iam/mfa.rs"
         ]
       },
       "get": {
@@ -379,7 +379,7 @@
         },
         "summary": "Read own MFA status without secrets",
         "x-source-files": [
-          "server/src/interface/http/iam/mfa.rs"
+          "crates/flare-admin-http/src/iam/mfa.rs"
         ]
       }
     },
@@ -410,7 +410,7 @@
         },
         "summary": "Confirm enrollment and return recovery codes once",
         "x-source-files": [
-          "server/src/interface/http/iam/mfa.rs"
+          "crates/flare-admin-http/src/iam/mfa.rs"
         ]
       }
     },
@@ -441,7 +441,7 @@
         },
         "summary": "Start a five-minute enrollment bound to the current family",
         "x-source-files": [
-          "server/src/interface/http/iam/mfa.rs"
+          "crates/flare-admin-http/src/iam/mfa.rs"
         ]
       }
     },
@@ -472,7 +472,7 @@
         },
         "summary": "Step up this family for five minutes without extending it on refresh",
         "x-source-files": [
-          "server/src/interface/http/iam/mfa.rs"
+          "crates/flare-admin-http/src/iam/mfa.rs"
         ]
       }
     }

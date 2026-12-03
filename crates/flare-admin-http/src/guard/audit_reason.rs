@@ -12,11 +12,12 @@ pub struct AuditReason(Option<StatedReason>);
 
 #[derive(Clone)]
 struct StatedReason {
+    encoded: String,
     text: String,
 }
 
 impl AuditReason {
-    pub(crate) fn from_headers(headers: &HeaderMap, required: bool) -> Result<Self, ApiError> {
+    pub fn from_headers(headers: &HeaderMap, required: bool) -> Result<Self, ApiError> {
         let mut values = headers.get_all(HEADER).iter();
         let encoded = match (values.next(), values.next()) {
             (None, None) if !required => return Ok(Self::default()),
@@ -26,16 +27,27 @@ impl AuditReason {
         .ok_or_else(refused)?;
         let decoded = percent_decoded(encoded).ok_or_else(refused)?;
         let text = stated_reason(&decoded).map_err(|_| refused())?.to_owned();
-        Ok(Self(Some(StatedReason { text })))
+        Ok(Self(Some(StatedReason {
+            encoded: encoded.to_owned(),
+            text,
+        })))
     }
 
-    pub(crate) fn text(&self) -> Option<&str> {
+    pub fn text(&self) -> Option<&str> {
         self.0.as_ref().map(|reason| reason.text.as_str())
     }
 
     /// For commands whose risk depends on the validated input.
-    pub(crate) fn require(&self) -> Result<&str, ApiError> {
+    pub fn require(&self) -> Result<&str, ApiError> {
         self.text().ok_or_else(refused)
+    }
+
+    /// The validated header exactly as it arrived, for relaying the reason to another service.
+    pub fn require_encoded(&self) -> Result<&str, ApiError> {
+        self.0
+            .as_ref()
+            .map(|reason| reason.encoded.as_str())
+            .ok_or_else(refused)
     }
 }
 
@@ -126,12 +138,17 @@ mod tests {
     }
 
     #[test]
-    fn audit_reason_is_percent_decoded_and_validated() {
+    fn audit_and_relay_share_one_validated_header() {
         let reason =
             AuditReason::from_headers(&headers(&["%20%E7%81%B0%E5%BA%A6%20%25"]), false).unwrap();
         assert_eq!(reason.text(), Some("灰度 %"));
+        assert_eq!(
+            reason.require_encoded().unwrap(),
+            "%20%E7%81%B0%E5%BA%A6%20%25"
+        );
         let none = AuditReason::from_headers(&HeaderMap::new(), false).unwrap();
         assert!(none.require().is_err());
+        assert!(none.require_encoded().is_err());
     }
 
     #[test]

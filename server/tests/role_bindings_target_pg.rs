@@ -327,7 +327,7 @@ async fn run() -> Check<()> {
     pass("BIND003");
 
     let crypto = check(
-        flare_admin::interface::http::iam::session::StaffKeys::from_signing_key("iam-1", &signing),
+        flare_admin_http::StaffKeys::from_signing_key("iam-1", &signing),
         "BIND signing fixture failed",
     )?;
     let identity = StaffSessionIdentity {

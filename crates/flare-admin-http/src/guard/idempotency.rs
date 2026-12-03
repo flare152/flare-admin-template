@@ -2,7 +2,9 @@
 //! store (C16): a retry with the same key replays the first successful answer, the same key with
 //! another body is a conflict. The command reserves its key inside its own unit of work, so a
 //! failed command leaves the key free for a retry.
-use crate::{AppState, error::ApiError, interface::http::guard::audit_reason::AuditReason};
+use crate::{
+    error::ApiError, guard::access::AuditTenant, guard::audit_reason::AuditReason, host::AdminHost,
+};
 use axum::{
     Json,
     body::{Body, to_bytes},
@@ -12,6 +14,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use flare_admin_iam::api::Actor;
+use flare_admin_kernel::api::TenantId;
 use flare_admin_kernel::api::persistence::idempotency::{
     CommandKey, IdempotencyStore, Lookup, OwnedCommandKey,
 };
@@ -33,8 +36,8 @@ fn digest(query: Option<&str>, reason: Option<&str>, bytes: &[u8]) -> String {
     hash.finalize().iter().map(|b| format!("{b:02x}")).collect()
 }
 
-pub async fn idempotent(
-    State(state): State<AppState>,
+pub async fn idempotent<S: AdminHost>(
+    State(state): State<S>,
     request: Request,
     next: Next,
 ) -> Result<Response, ApiError> {
@@ -64,15 +67,15 @@ pub async fn idempotent(
         .and_then(AuditReason::text)
         .map(str::to_owned);
     let (mut parts, body) = request.into_parts();
-    let target = RawPathParams::from_request_parts(&mut parts, &state)
+    let params: Vec<(String, String)> = RawPathParams::from_request_parts(&mut parts, &state)
         .await
-        .ok()
-        .and_then(|params| {
+        .map(|params| {
             params
                 .iter()
-                .find(|(key, _)| matches!(*key, "tenant_id"))
                 .map(|(key, value)| (key.to_owned(), value.to_owned()))
-        });
+                .collect()
+        })
+        .unwrap_or_default();
     let bytes = to_bytes(body, MAX_REQUEST)
         .await
         .map_err(|_| ApiError::bad("request body too large"))?;
@@ -83,9 +86,9 @@ pub async fn idempotent(
         key: &key,
         digest: &request_digest,
     };
-    let store = IdempotencyStore::new(state.pool.clone());
+    let store = IdempotencyStore::new(state.pool().clone());
     if let Lookup::Replay { status, body } = store.lookup(&command).await? {
-        return replay(&actor, target.as_ref(), status, body).await;
+        return replay(&state, &actor, &params, status, body).await;
     }
     let owned = OwnedCommandKey {
         scope: scope.clone(),
@@ -101,7 +104,7 @@ pub async fn idempotent(
     if !response.status().is_success() {
         // The claimant may have committed between the first lookup and this attempt.
         if let Lookup::Replay { status, body } = store.lookup(&command).await? {
-            return replay(&actor, target.as_ref(), status, body).await;
+            return replay(&state, &actor, &params, status, body).await;
         }
     } else if !staged {
         tracing::error!(%operation, "successful idempotent command returned without a receipt");
@@ -110,32 +113,113 @@ pub async fn idempotent(
     Ok(response)
 }
 
-async fn replay(
+/// The stored answer, after the scope check the handler would have made (see
+/// [`AdminHost::replay_scope`]).
+async fn replay<S: AdminHost>(
+    state: &S,
     actor: &Actor,
-    target: Option<&(String, String)>,
+    params: &[(String, String)],
     status: u16,
     body: serde_json::Value,
 ) -> Result<Response, ApiError> {
     let status = StatusCode::from_u16(status)
         .map_err(|_| ApiError::from(flare_admin_kernel::api::Error::Unavailable))?;
-    let mut response = (status, Json(body)).into_response();
-    match target.map(|(key, value)| (key.as_str(), value.as_str())) {
-        Some(("tenant_id", tenant)) if actor.tenant_id.is_none() => {
-            let scope = crate::interface::http::guard::scope::scope(actor, tenant)?;
-            response
-                .extensions_mut()
-                .insert(crate::interface::http::guard::access::AuditTenant(
-                    scope.target().as_str().to_owned(),
-                ));
+    let target = match state.replay_scope(actor, params).await {
+        Some(decision) => decision?,
+        None => {
+            let tenant = params.iter().find(|(key, _)| key == "tenant_id");
+            match tenant {
+                Some((_, tenant)) if actor.tenant_id.is_none() => Some(TenantId::new(tenant)?),
+                None if actor.tenant_id.is_none() => None,
+                _ => return Err(ApiError::forbidden()),
+            }
         }
-        None if actor.tenant_id.is_none() => {}
-        _ => return Err(ApiError::forbidden()),
+    };
+    let mut response = (status, Json(body)).into_response();
+    if let Some(tenant) = target {
+        response
+            .extensions_mut()
+            .insert(AuditTenant(tenant.as_str().to_owned()));
     }
     Ok(response)
 }
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+    use crate::testing::{FakeHost, actor};
+
+    async fn decide(
+        host: &FakeHost,
+        tenant: Option<&str>,
+        params: &[(&str, &str)],
+    ) -> Result<Option<String>, ApiError> {
+        let params: Vec<_> = params
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect();
+        let response = replay(
+            host,
+            &actor("7", tenant),
+            &params,
+            201,
+            serde_json::json!({"code":200}),
+        )
+        .await?;
+        assert_eq!(response.status(), StatusCode::CREATED);
+        Ok(response
+            .extensions()
+            .get::<AuditTenant>()
+            .map(|t| t.0.clone()))
+    }
+
+    #[tokio::test]
+    async fn a_replay_rechecks_the_scope_the_handler_would_have_checked() {
+        let host = FakeHost::new(Vec::new());
+        assert_eq!(decide(&host, None, &[]).await.unwrap(), None);
+        assert_eq!(decide(&host, None, &[("id", "9")]).await.unwrap(), None);
+        assert_eq!(
+            decide(&host, None, &[("tenant_id", "42")]).await.unwrap(),
+            Some("42".into())
+        );
+        assert_eq!(
+            decide(&host, None, &[("tenant_id", "x")])
+                .await
+                .unwrap_err()
+                .status,
+            StatusCode::BAD_REQUEST
+        );
+        for params in [&[][..], &[("tenant_id", "42")][..]] {
+            assert_eq!(
+                decide(&host, Some("42"), params).await.unwrap_err().status,
+                StatusCode::FORBIDDEN
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_host_decides_the_replay_of_its_own_parameters() {
+        let mut host = FakeHost::new(Vec::new());
+        host.replay = Some(Ok(Some(TenantId::new("5").unwrap())));
+        assert_eq!(
+            decide(&host, Some("5"), &[("app_id", "3")]).await.unwrap(),
+            Some("5".into())
+        );
+        host.replay = Some(Ok(None));
+        assert_eq!(
+            decide(&host, Some("5"), &[("app_id", "3")]).await.unwrap(),
+            None
+        );
+        host.replay = Some(Err(ApiError::forbidden()));
+        assert_eq!(
+            decide(&host, None, &[("app_id", "3")])
+                .await
+                .unwrap_err()
+                .status,
+            StatusCode::FORBIDDEN
+        );
+    }
+
     #[test]
     fn digests_are_lowercase_sha256_hex() {
         assert_eq!(

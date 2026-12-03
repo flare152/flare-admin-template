@@ -1,19 +1,18 @@
 //! Staff cookie sessions on Control's own Management surface (v4 R1-1).
 //!
 //! The access token is an EdDSA JWT from `flare_admin_iam::api`, carried in the
-//! `__Host-flare_staff` cookie next to a refresh nonce and a CSRF nonce (`crate::interface::http::iam::browser`).
+//! `__Host-flare_staff` cookie next to a refresh nonce and a CSRF nonce (`crate::iam::browser`).
 //! This module owns what sits between those primitives and HTTP: key material, the identity
 //! projected into claims, the session routes, personal access tokens for CLI/CI, and the
 //! credential resolution shared by the guard and the RBAC caller extractor. A Bearer that is
 //! not a personal token is refused: there is no other staff login.
-use crate::interface::http::guard::rbac::extract::{CallerExtractor, RbacJwtCaller};
 use crate::{
-    AppState,
     error::{ApiError, ApiResult, ok},
-    interface::http::guard::access::Actor,
-    interface::http::guard::client_ip::ClientIp,
-    interface::http::iam::auth,
-    interface::http::iam::browser::{
+    guard::access::Actor,
+    guard::client_ip::ClientIp,
+    host::AdminHost,
+    iam::auth,
+    iam::browser::{
         self, ExpectedSessionCsrf, StaffCookies, StaffCredentialSource, TrustedHttpsOrigin,
     },
 };
@@ -36,8 +35,8 @@ use flare_admin_iam::api::{StaffSessionSigner, StaffSessionVerifier, VerifiedSta
 use serde_json::{Value, json};
 use std::sync::Arc;
 
-/// Signing and verification halves of the configured IAM key (`FLARE_IAM_SIGNING_KEY`).
-/// The gateway only ever receives the public half, through the role bundle JWKS.
+/// Signing and verification halves of the host's IAM key. A gateway only ever receives the
+/// public half, through the role bundle JWKS.
 pub struct StaffKeys {
     pub kid: String,
     pub signer: Arc<StaffSessionSigner>,
@@ -64,8 +63,8 @@ impl StaffKeys {
         let active = IamKeys::ed25519(kid, &key.verifying_key().to_bytes());
         let jwks = match public_jwks {
             Some(raw) if raw.len() <= 16384 => serde_json::from_str(raw)
-                .map_err(|_| anyhow::anyhow!("invalid FLARE_IAM_PUBLIC_KEYS_JWKS"))?,
-            Some(_) => anyhow::bail!("FLARE_IAM_PUBLIC_KEYS_JWKS exceeds limit"),
+                .map_err(|_| anyhow::anyhow!("invalid IAM public key ring (JWKS)"))?,
+            Some(_) => anyhow::bail!("IAM public key ring (JWKS) exceeds limit"),
             None => active.jwks.clone(),
         };
         let verifier = StaffSessionVerifier::from_jwks(&jwks)
@@ -92,8 +91,19 @@ impl StaffKeys {
 /// handlers refuse token escalation (a personal token cannot mint another one).
 #[derive(Clone)]
 pub enum Credential {
-    Cookie { session: Box<VerifiedStaffSession> },
-    PersonalToken { id: String },
+    Cookie {
+        session: Box<VerifiedStaffSession>,
+    },
+    PersonalToken {
+        id: String,
+    },
+    /// Proved by a host [`crate::CredentialSource`] (a gateway that already verified the staff
+    /// session or token and its CSRF, say). `credential_id` names the staff credential it saw
+    /// (`session:<family>` or `pat:<id>`); `request_id` is a correlation id it verified.
+    Host {
+        credential_id: Option<String>,
+        request_id: Option<String>,
+    },
 }
 #[derive(Clone)]
 pub struct Authenticated {
@@ -107,25 +117,22 @@ fn now_ms() -> i64 {
 fn seconds(ms: i64) -> u64 {
     u64::try_from(ms / 1000).unwrap_or(0)
 }
-pub fn store(s: &AppState) -> Postgres {
+pub fn store<S: AdminHost>(s: &S) -> Postgres {
     Postgres {
-        pool: s.pool.clone(),
-        host: s.iam.clone(),
+        pool: s.pool().clone(),
+        host: s.iam_host().clone(),
     }
 }
-pub fn bound_store(s: &AppState) -> BoundStaffSessions {
+pub fn bound_store<S: AdminHost>(s: &S) -> BoundStaffSessions {
     BoundStaffSessions::new(
-        s.pool.clone(),
-        s.staff_keys.signer.clone(),
-        s.staff_keys.projection_keys.clone(),
+        s.pool().clone(),
+        s.staff_keys().signer.clone(),
+        s.staff_keys().projection_keys.clone(),
         Arc::new(flare_admin_iam::api::RoleChangeOutbox),
-        s.iam.clone(),
+        s.iam_host().clone(),
     )
-    .with_mfa_cipher(s.staff_keys.mfa_cipher.clone())
-    .with_break_glass(s.staff_keys.break_glass.clone())
-}
-fn keys(s: &AppState) -> &Arc<StaffKeys> {
-    &s.staff_keys
+    .with_mfa_cipher(s.staff_keys().mfa_cipher.clone())
+    .with_break_glass(s.staff_keys().break_glass.clone())
 }
 fn csrf_denied() -> ApiError {
     ApiError::new(StatusCode::FORBIDDEN, "跨站请求校验失败")
@@ -135,11 +142,17 @@ fn unavailable() -> ApiError {
 }
 
 /// IAM's staff-session rules over this process's stores.
-fn queries(s: &AppState) -> (Postgres, Postgres) {
+fn queries<S: AdminHost>(s: &S) -> (Postgres, Postgres) {
     (store(s), store(s))
 }
-/// Resolve the request's credentials without any realm check (the guard adds it).
-pub async fn authenticate(s: &AppState, h: &HeaderMap) -> Result<Authenticated, ApiError> {
+/// Resolve the request's credentials without any realm check (the guard adds it): the host's
+/// credential sources first, then the staff cookie or a personal token.
+pub async fn authenticate<S: AdminHost>(s: &S, h: &HeaderMap) -> Result<Authenticated, ApiError> {
+    for source in s.credential_sources() {
+        if let Some(authenticated) = source.authenticate(s, h).await {
+            return authenticated;
+        }
+    }
     let credentials = browser::parse_staff_credentials(h).map_err(|_| ApiError::unauthorized())?;
     match credentials.source() {
         StaffCredentialSource::Anonymous => Err(ApiError::unauthorized()),
@@ -168,8 +181,8 @@ pub async fn authenticate(s: &AppState, h: &HeaderMap) -> Result<Authenticated, 
     }
 }
 
-async fn cookie_session(
-    s: &AppState,
+async fn cookie_session<S: AdminHost>(
+    s: &S,
     cookies: &StaffCookies,
 ) -> Result<(Actor, VerifiedStaffSession), ApiError> {
     let token = cookies.access().ok_or_else(ApiError::unauthorized)?;
@@ -178,7 +191,7 @@ async fn cookie_session(
         sessions: &sessions,
         authority: &authority,
     }
-    .cookie_session(&keys(s).verifier, token, seconds(now_ms()))
+    .cookie_session(&s.staff_keys().verifier, token, seconds(now_ms()))
     .await?)
 }
 
@@ -211,7 +224,7 @@ pub fn mutates(method: &Method) -> bool {
     !matches!(*method, Method::GET | Method::HEAD | Method::OPTIONS)
 }
 
-pub async fn permissions(s: &AppState, a: &Actor) -> Result<Vec<String>, ApiError> {
+pub async fn permissions<S: AdminHost>(s: &S, a: &Actor) -> Result<Vec<String>, ApiError> {
     let (sessions, authority) = queries(s);
     Ok(StaffSessionQueries {
         sessions: &sessions,
@@ -265,8 +278,8 @@ fn session_response(
 
 /// `POST /api/v1/admin/auth/session`: password login that answers with cookies. A stale staff
 /// cookie on the request is simply replaced; cross-site submissions are refused by Origin.
-pub async fn session_login(
-    State(s): State<AppState>,
+pub async fn session_login<S: AdminHost>(
+    State(s): State<S>,
     ClientIp(ip): ClientIp,
     headers: HeaderMap,
     Json(b): Json<Login>,
@@ -301,12 +314,12 @@ pub async fn session_login(
     };
     issued_login_response(&s, issued, actor).await
 }
-pub(crate) async fn issued_login_response(
-    s: &AppState,
+pub(crate) async fn issued_login_response<S: AdminHost>(
+    s: &S,
     issued: IssuedSession,
     actor: Actor,
 ) -> Result<Response, ApiError> {
-    let keys = keys(s);
+    let keys = s.staff_keys();
     let now = now_ms();
     let max_age = refresh_max_age(&issued.refresh_lifetime, now);
     let body = json!({
@@ -333,11 +346,11 @@ pub(crate) async fn issued_login_response(
 /// `POST /api/v1/admin/auth/session/refresh`: rotate the refresh family and issue a new access
 /// token. Authentication is the refresh cookie plus the CSRF nonce bound to that family; the
 /// access cookie may already be expired. An ended family answers 401 and clears the cookies.
-pub async fn session_refresh(
-    State(s): State<AppState>,
+pub async fn session_refresh<S: AdminHost>(
+    State(s): State<S>,
     headers: HeaderMap,
 ) -> Result<Response, ApiError> {
-    let keys = keys(&s);
+    let keys = s.staff_keys();
     let credentials =
         browser::parse_staff_credentials(&headers).map_err(|_| ApiError::unauthorized())?;
     let StaffCredentialSource::Browser(cookies) = credentials.source() else {
@@ -395,7 +408,10 @@ fn cleared(error: ApiError) -> Response {
 
 /// Cookie branch of `POST /api/v1/admin/auth/logout`: end the family, revoke the access token
 /// and clear the cookies. The guard has already verified the session and its CSRF nonce.
-pub async fn logout_cookie(s: &AppState, cookies: &StaffCookies) -> Result<Response, ApiError> {
+pub async fn logout_cookie<S: AdminHost>(
+    s: &S,
+    cookies: &StaffCookies,
+) -> Result<Response, ApiError> {
     let (_, session) = cookie_session(s, cookies).await?;
     bound_store(s)
         .logout(&session.as_claims().sub, &session.as_claims().sid)
@@ -412,7 +428,10 @@ pub struct NewPersonalToken {
     pub expires_in_days: Option<i64>,
 }
 
-pub async fn tokens_list(State(s): State<AppState>, Extension(a): Extension<Actor>) -> ApiResult {
+pub async fn tokens_list<S: AdminHost>(
+    State(s): State<S>,
+    Extension(a): Extension<Actor>,
+) -> ApiResult {
     let tokens = store(&s).list_personal_tokens(&a.id).await?;
     let tokens: Vec<_> = tokens
         .iter()
@@ -432,8 +451,8 @@ pub async fn tokens_list(State(s): State<AppState>, Extension(a): Extension<Acto
 
 /// The token is returned exactly once. Only an interactive session may mint one: a personal
 /// token cannot create further tokens.
-pub async fn tokens_create(
-    State(s): State<AppState>,
+pub async fn tokens_create<S: AdminHost>(
+    State(s): State<S>,
     Extension(a): Extension<Actor>,
     Extension(credential): Extension<Credential>,
     Json(b): Json<NewPersonalToken>,
@@ -470,10 +489,18 @@ pub async fn tokens_create(
     Ok(response)
 }
 
-/// Only a verified cookie session can carry interactive assurance.
-pub(crate) fn interactive_sid(credential: &Credential) -> Result<String, ApiError> {
+/// Only a verified cookie session, or a host credential naming the session family it verified,
+/// can carry interactive assurance.
+pub fn interactive_sid(credential: &Credential) -> Result<String, ApiError> {
     let sid = match credential {
         Credential::Cookie { session } => session.as_claims().sid.clone(),
+        Credential::Host {
+            credential_id: Some(id),
+            ..
+        } => id
+            .strip_prefix("session:")
+            .ok_or_else(ApiError::forbidden)?
+            .to_owned(),
         _ => return Err(ApiError::forbidden()),
     };
     if uuid::Uuid::parse_str(&sid).is_err() {
@@ -482,8 +509,8 @@ pub(crate) fn interactive_sid(credential: &Credential) -> Result<String, ApiErro
     Ok(sid)
 }
 
-pub async fn tokens_revoke(
-    State(s): State<AppState>,
+pub async fn tokens_revoke<S: AdminHost>(
+    State(s): State<S>,
     Extension(a): Extension<Actor>,
     Path(id): Path<String>,
 ) -> ApiResult {
@@ -494,26 +521,6 @@ pub async fn tokens_revoke(
         return Err(ApiError::missing());
     }
     ok(json!("ok"))
-}
-
-/// Caller extractor for the embedded RBAC routes: the same credential kinds the guard
-/// accepts, reduced to the subject/role/tenant triple those handlers need.
-pub fn caller_extractor(state: AppState) -> CallerExtractor {
-    Arc::new(move |headers: &HeaderMap| {
-        let state = state.clone();
-        let headers = headers.clone();
-        Box::pin(async move {
-            let actor = authenticate(&state, &headers)
-                .await
-                .map_err(|_| StatusCode::UNAUTHORIZED)?
-                .actor;
-            Ok(RbacJwtCaller {
-                user_sub: actor.id,
-                role: actor.role,
-                tenant_id: actor.tenant_id,
-            })
-        })
-    })
 }
 
 #[cfg(test)]
