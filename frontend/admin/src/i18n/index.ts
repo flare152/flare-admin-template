@@ -7,10 +7,6 @@ const catalogs = import.meta.glob<Record<string, string>>('./locales/*.json', {
   eager: true,
   import: 'default',
 });
-const moduleCatalogs = import.meta.glob<Record<string, string>>('./modules/*/*.json', {
-  eager: true,
-  import: 'default',
-});
 const adapterMap = adapters as unknown as Record<string, unknown>;
 export const languages = Object.fromEntries(
   Object.entries(config.languages).map(([tag, entry]) => {
@@ -20,13 +16,7 @@ export const languages = Object.fromEntries(
       tag,
       {
         label: entry.label,
-        messages: Object.assign(
-          {},
-          messages,
-          ...Object.entries(moduleCatalogs)
-            .filter(([path]) => path.endsWith(`/${tag}.json`))
-            .map(([, catalog]) => catalog),
-        ),
+        messages,
         ui: (adapterMap[entry.ui] ?? adapters.enUS) as typeof adapters.enUS,
         date: (adapterMap[entry.date] ?? adapters.dateEnUS) as typeof adapters.dateEnUS,
       },
@@ -107,11 +97,6 @@ export function t(key: string, params: Record<string, unknown> = {}): string {
 export function translateKey(value: string, fallback = value): string {
   return Object.hasOwn(baseCatalog, value) ? t(value) : fallback;
 }
-const generatedMenus = import.meta.glob<{
-  code: string;
-  name: string;
-  title_key: string;
-}>('./modules/*.json', { eager: true, import: 'default' });
 const menuMessages: Record<string, string> = {
   overview: 'overview.title',
   'admin:overview': 'overview.title',
@@ -135,8 +120,6 @@ export function menuLabel(node?: {
   label: string;
 }): string {
   if (!node) return '';
-  const generated = Object.values(generatedMenus).find((item) => item.code === node.key);
-  if (generated) return translateKey(generated.title_key, generated.name);
   const customKey = `menu.${node.key.replaceAll(':', '.')}`;
   if (Object.hasOwn(baseCatalog, customKey)) return t(customKey);
   const key = menuMessages[node.route_name || node.key];

@@ -1,6 +1,7 @@
 use crate::{
     Error, Result,
     application::{Plan, WorkspaceReadModel, WorkspaceRepository, WorkspaceSnapshot},
+    registration::{IAM_ROUTES, SHARED},
 };
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -33,6 +34,15 @@ impl Workspace {
         Ok(path)
     }
 }
+/// Files whose text the plan depends on: the shared registration files, the route tables, the
+/// locale catalogs and every context's SQL resources.
+fn read(relative: &str) -> bool {
+    let parts: Vec<_> = relative.split('/').collect();
+    SHARED.contains(&relative)
+        || relative == IAM_ROUTES
+        || matches!(parts[..], ["frontend", "admin", "src", "i18n", "locales", file] if file.ends_with(".json"))
+        || matches!(parts[..], ["crates", _, "resources", file] if file.ends_with(".sql"))
+}
 fn walk(root: &Path, dir: &Path, snapshot: &mut WorkspaceSnapshot) -> Result<()> {
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
@@ -63,10 +73,7 @@ fn walk(root: &Path, dir: &Path, snapshot: &mut WorkspaceSnapshot) -> Result<()>
         }
         if kind.is_dir() {
             walk(root, &path, snapshot)?;
-        } else if relative == "Cargo.toml"
-            || (relative.starts_with("src/") && relative.ends_with(".rs"))
-            || (relative.starts_with("migrations/") && relative.ends_with(".sql"))
-        {
+        } else if read(&relative) {
             snapshot.sources.insert(relative, fs::read_to_string(path)?);
         }
     }
@@ -100,36 +107,45 @@ impl Drop for Stage {
         let _ = fs::remove_dir_all(&self.0);
     }
 }
+/// Formats the staged files with the project's own tools when they are installed. Rust goes
+/// through stdin, so a module's `mod` children need not exist in the stage.
 fn format_stage(root: &Path, stage: &Path, files: &BTreeMap<String, String>) -> Result<()> {
-    let rust: Vec<_> = files
-        .keys()
-        .filter(|p| p.ends_with(".rs"))
-        .map(|p| stage.join(p))
-        .collect();
-    if Command::new("rustfmt")
+    let rustfmt = Command::new("rustfmt")
         .arg("--version")
+        .current_dir(root)
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status()
-        .is_ok_and(|s| s.success())
-        && !Command::new("rustfmt")
-            .args(["--edition", "2024", "--config", "skip_children=true"])
-            .args(rust)
-            .status()?
-            .success()
-    {
-        return Err(Error(
-            "Generated Rust formatting failed; no files written".into(),
-        ));
+        .is_ok_and(|s| s.success());
+    for path in files.keys().filter(|p| rustfmt && p.ends_with(".rs")) {
+        let target = stage.join(path);
+        let output = Command::new("rustfmt")
+            .args(["--edition", "2024", "--emit", "stdout"])
+            .current_dir(root)
+            .stdin(fs::File::open(&target)?)
+            .stderr(Stdio::inherit())
+            .output()?;
+        if !output.status.success() {
+            return Err(Error(format!(
+                "Generated Rust formatting failed for {path}; no files written"
+            )));
+        }
+        fs::write(target, output.stdout)?;
     }
     let formatter = root.join("frontend/admin/node_modules/.bin/prettier");
-    if formatter.exists() {
-        let web: Vec<_> = files
-            .keys()
-            .filter(|p| p.ends_with(".vue") || p.ends_with(".ts"))
-            .map(|p| stage.join(p))
-            .collect();
-        if !Command::new(formatter)
+    let web: Vec<_> = files
+        .keys()
+        .filter(|p| p.starts_with("frontend/admin/"))
+        .filter(|p| {
+            [".ts", ".vue", ".mjs", ".json"]
+                .iter()
+                .any(|e| p.ends_with(e))
+        })
+        .map(|p| stage.join(p))
+        .collect();
+    if formatter.exists()
+        && !web.is_empty()
+        && !Command::new(formatter)
             .arg("--config")
             .arg(root.join("frontend/admin/.prettierrc.json"))
             .arg("--write")
@@ -137,11 +153,10 @@ fn format_stage(root: &Path, stage: &Path, files: &BTreeMap<String, String>) -> 
             .stdout(Stdio::null())
             .status()?
             .success()
-        {
-            return Err(Error(
-                "Generated frontend formatting failed; no files written".into(),
-            ));
-        }
+    {
+        return Err(Error(
+            "Generated frontend formatting failed; no files written".into(),
+        ));
     }
     Ok(())
 }

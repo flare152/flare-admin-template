@@ -8,15 +8,8 @@ import { baseParse } from '@vue/compiler-dom';
 const directory = new URL('../src/i18n/locales/', import.meta.url);
 const config = JSON.parse(await readFile(new URL('../src/i18n/config.json', import.meta.url)));
 const catalogs = {};
-const moduleDirectory = new URL('../src/i18n/modules/', import.meta.url);
-let moduleEntries = [];
-try { moduleEntries = await readdir(moduleDirectory, {withFileTypes:true}); }
-catch (error) { if (error.code !== 'ENOENT') throw error; }
 for (const tag of Object.keys(config.languages)) {
   catalogs[tag] = JSON.parse(await readFile(new URL(`${tag}.json`, directory)));
-  for (const entry of moduleEntries.filter((entry) => entry.isDirectory())) {
-    Object.assign(catalogs[tag], JSON.parse(await readFile(new URL(`${entry.name}/${tag}.json`, moduleDirectory))));
-  }
 }
 const zh = catalogs['zh-CN'];
 const parameters = (value) => [...value.matchAll(/\{([A-Za-z]\w*)\}/g)].map((m) => m[1]).sort();

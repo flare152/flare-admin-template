@@ -1,34 +1,64 @@
-use crate::AppState;use flare_admin_http::{Actor,ApiResult,ok};
-use axum::{Json,Router,extract::{State,Extension,Path,Query},routing::get};
-use flare_admin_@@snake@@::{application::{commands::CommandHandler,queries::{QueryHandler,Record,RecordPage}},domain::Input,infrastructure::Postgres};
-use flare_admin_kernel::{Page,TenantId};
-fn repo(s:&AppState)->Postgres {Postgres{pool:s.pool.clone()}}
-pub fn router()->Router<AppState> {Router::new()
-    .route("/api/v1/admin/system/@@resource@@",get(list).post(create))
-    .route("/api/v1/admin/system/@@resource@@/{id}",get(detail).put(update).delete(delete))}
-async fn list(State(s):State<AppState>,Extension(a):Extension<Actor>,Query(page):Query<Page>)->ApiResult<RecordPage> {
-    ok(QueryHandler(repo(&s)).list(&TenantId::new(a.tenant()?)?,page).await?)
+use crate::AppState;
+use axum::{
+    Json,
+    extract::{Extension, Path, Query, State},
+};
+use @@lib@@::api::{CommandHandler, Input, Postgres, QueryHandler, Record, RecordPage};
+use flare_admin_http::{Actor, ApiResult, guard::scope::own_tenant, ok};
+use flare_admin_kernel::Page;
+fn repo(s: &AppState) -> Postgres {
+    Postgres { pool: s.pool.clone() }
 }
-async fn detail(State(s):State<AppState>,Extension(a):Extension<Actor>,Path(id):Path<String>)->ApiResult<Record> {
-    ok(QueryHandler(repo(&s)).detail(&TenantId::new(a.tenant()?)?,&id).await?)
+pub async fn list(
+    State(s): State<AppState>,
+    Extension(a): Extension<Actor>,
+    Query(page): Query<Page>,
+) -> ApiResult<RecordPage> {
+    ok(QueryHandler(repo(&s)).list(&own_tenant(&a)?, page).await?)
 }
-async fn create(State(s):State<AppState>,Extension(a):Extension<Actor>,Json(input):Json<Input>)->ApiResult<Record> {
-    let tenant=TenantId::new(a.tenant()?)?;
-    let id=CommandHandler(repo(&s)).create(&tenant,input).await?;
-    ok(QueryHandler(repo(&s)).detail(&tenant,&id).await?)
+pub async fn detail(
+    State(s): State<AppState>,
+    Extension(a): Extension<Actor>,
+    Path(id): Path<String>,
+) -> ApiResult<Record> {
+    ok(QueryHandler(repo(&s)).detail(&own_tenant(&a)?, &id).await?)
+}
+pub async fn create(
+    State(s): State<AppState>,
+    Extension(a): Extension<Actor>,
+    Json(input): Json<Input>,
+) -> ApiResult<Record> {
+    let tenant = own_tenant(&a)?;
+    let id = CommandHandler(repo(&s)).create(&tenant, input).await?;
+    ok(QueryHandler(repo(&s)).detail(&tenant, &id).await?)
 }
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Update {revision:i64,input:Input}
-async fn update(State(s):State<AppState>,Extension(a):Extension<Actor>,Path(id):Path<String>,Json(b):Json<Update>)->ApiResult<Record> {
-    let tenant=TenantId::new(a.tenant()?)?;
-    CommandHandler(repo(&s)).update(&tenant,&id,b.revision,b.input).await?;
-    ok(QueryHandler(repo(&s)).detail(&tenant,&id).await?)
+pub struct Update {
+    revision: i64,
+    input: Input,
+}
+pub async fn update(
+    State(s): State<AppState>,
+    Extension(a): Extension<Actor>,
+    Path(id): Path<String>,
+    Json(b): Json<Update>,
+) -> ApiResult<Record> {
+    let tenant = own_tenant(&a)?;
+    CommandHandler(repo(&s)).update(&tenant, &id, b.revision, b.input).await?;
+    ok(QueryHandler(repo(&s)).detail(&tenant, &id).await?)
 }
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Revision {revision:i64}
-async fn delete(State(s):State<AppState>,Extension(a):Extension<Actor>,Path(id):Path<String>,Query(b):Query<Revision>)->ApiResult {
-    CommandHandler(repo(&s)).delete(&TenantId::new(a.tenant()?)?,&id,b.revision).await?;
+pub struct Revision {
+    revision: i64,
+}
+pub async fn delete(
+    State(s): State<AppState>,
+    Extension(a): Extension<Actor>,
+    Path(id): Path<String>,
+    Query(b): Query<Revision>,
+) -> ApiResult {
+    CommandHandler(repo(&s)).delete(&own_tenant(&a)?, &id, b.revision).await?;
     ok(serde_json::json!("ok"))
 }

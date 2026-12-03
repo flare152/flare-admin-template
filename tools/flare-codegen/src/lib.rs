@@ -3,6 +3,7 @@
 pub mod application;
 pub mod domain;
 pub mod infrastructure;
+mod registration;
 mod templates;
 
 #[derive(Debug)]

@@ -2,7 +2,7 @@
 //! `resources/db-roles.sql`, their only source; an administrator runs the output before the
 //! platform initializer. The command never connects to a database and never carries a password.
 
-/// Cluster-wide, idempotent definitions of the eight NOLOGIN context owners and the
+/// Cluster-wide, idempotent definitions of the NOLOGIN context owners and the
 /// `platform_api`, `platform_worker`, `platform_reader` and `platform_migrate` login roles.
 pub const SQL: &str = include_str!("../../../resources/db-roles.sql");
 

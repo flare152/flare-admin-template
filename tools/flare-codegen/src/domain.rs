@@ -57,7 +57,7 @@ impl ModuleSpec {
     }
     pub fn validate(&self) -> Result<()> {
         if !identifier(&self.name, '-', 36)
-            || !identifier(&self.resource, '-', 40)
+            || !identifier(&self.resource, '-', 38)
             || !label(&self.title)
         {
             return Err(Error("Invalid name, resource or title".into()));
@@ -137,8 +137,41 @@ impl ModuleSpec {
     pub fn snake(&self) -> String {
         self.name.replace('-', "_")
     }
+    /// lowerCamel of the name: `testAsset`.
+    pub fn camel(&self) -> String {
+        let entity = self.entity();
+        entity[..1].to_lowercase() + &entity[1..]
+    }
+    /// PascalCase of the resource, the viewmodel's noun: `useTestAssets`.
+    pub fn resources(&self) -> String {
+        self.resource
+            .split('-')
+            .map(|part| part[..1].to_uppercase() + &part[1..])
+            .collect()
+    }
+    pub fn crate_name(&self) -> String {
+        format!("flare-admin-{}", self.name)
+    }
+    /// The context's PostgreSQL schema; the resource limit keeps every derived name under 63 bytes.
+    pub fn schema(&self) -> String {
+        format!("platform_{}", self.snake())
+    }
+    pub fn owner(&self) -> String {
+        format!("{}_owner", self.schema())
+    }
+    /// Table name without prefix (naming §4); always used schema-qualified.
     pub fn table(&self) -> String {
-        format!("flare_{}", self.resource.replace('-', "_"))
+        self.resource.replace('-', "_")
+    }
+    pub fn permission(&self) -> String {
+        format!("admin:{}", self.resource)
+    }
+    /// The generated frontend constant of [`Self::permission`] (scripts/permissions_catalog.py).
+    pub fn constant(&self) -> String {
+        format!("ADMIN_{}", self.resource.replace('-', "_").to_uppercase())
+    }
+    pub fn path(&self) -> String {
+        format!("/api/v1/admin/system/{}", self.resource)
     }
 }
 impl Field {

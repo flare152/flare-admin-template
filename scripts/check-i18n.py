@@ -31,14 +31,6 @@ def check_catalog(root, frontend=False):
         fields = ('label', 'ui', 'date') if frontend else ('label',)
         assert all(isinstance(metadata.get(key), str) and metadata[key].strip() for key in fields), f'Invalid metadata: {tag}'
         catalogs[tag] = read(root / 'locales' / f'{tag}.json')
-        if frontend:
-            for module in sorted((root / 'modules').glob('*/')):
-                path = module / f'{tag}.json'
-                assert path.exists(), f'Missing module language catalog: {path}'
-                extension = read(path)
-                assert all(k.startswith(f'module.{module.name}.') for k in extension), f'Invalid module namespace: {module}'
-                assert not catalogs[tag].keys() & extension.keys(), f'Duplicate module translation keys: {module}'
-                catalogs[tag].update(extension)
     base = catalogs[config['fallbackLocale']]
     for tag, catalog in catalogs.items():
         assert catalog.keys() == base.keys(), f'{root}/{tag}: missing/extra keys: {catalog.keys() ^ base.keys()}'

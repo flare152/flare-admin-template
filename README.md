@@ -41,7 +41,7 @@ server/                     可执行 crate flare-admin：interface/http/<ctx>/�
 contracts/admin/            由路由表导出的路由快照与权限目录
 contracts/management/       管理面 OpenAPI 契约（片段 + 构建产物 + 源码指纹）
 frontend/admin/             Vue 3 + Naive UI 管理前端
-tools/flare-codegen/        模块生成器（随 P5 更新到新布局）
+tools/flare-codegen/        单表 CRUD 上下文生成器（docs/code-generation.md）
 scripts/                    setup、权限目录与契约构建、架构与 i18n 检查
 ```
 

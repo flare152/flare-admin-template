@@ -9,9 +9,6 @@ frontend/admin/src/i18n/
   config.json                    # 前端默认语言、语言名称、组件库及日期适配器
   locales/zh-CN.json              # 页面、菜单、按钮、表单校验、网络错误
   locales/en-US.json
-  modules/<module>.json          # 生成模块的菜单编码和标题 key
-  modules/<module>/zh-CN.json    # 生成模块的页面标题、字段名
-  modules/<module>/en-US.json
 server/resources/i18n/
   config.json                    # 后端默认语言和支持语言
   locales/zh-CN.json              # 业务错误、接口校验、服务端字段名称
@@ -55,7 +52,7 @@ server/resources/i18n/
 ```json
 "fr-FR": { "label": "Français", "ui": "frFR", "date": "dateFrFR" }
 ```
-若有生成模块，还需补齐每个 `modules/<module>/fr-FR.json`。ui/date 对应 Naive UI locale 导出名；组件库没有对应适配器时回退英语，自定义 UI 仍显示目标译文。需要完整本地化组件库时另行提供适配器。
+ui/date 对应 Naive UI locale 导出名；组件库没有对应适配器时回退英语，自定义 UI 仍显示目标译文。需要完整本地化组件库时另行提供适配器。
 
 后端：复制 `server/resources/i18n/locales/en-US.json` 并翻译，在后端 config.json 增加 `"fr-FR": { "label": "Français" }`。不需要修改 Rust 的语言判断分支。仅更新某一端时可以单独配置；正式向用户提供完整的新语言体验时，应补齐并启用两端的目标语言。
 
@@ -67,11 +64,11 @@ server/resources/i18n/
 
 租户自行维护的字典分类、名称、选项、说明和品牌文案属于业务数据，继续使用 name_i18n、label_i18n、description_i18n 等数据库字段。选择器展示翻译后的标签，保存稳定 value。数据回退顺序是完整标签、主语言、原始文本；不能用任意业务文本查系统语言包。详见 dictionaries.md。
 
-生成器将 title_i18n/label_i18n 转成模块独立语言文件；Vue 仅引用 `module.<name>.title` 和 `module.<name>.field.<field>`。生成中英文及规格中声明的其他语言，缺省译文沿用规格原始 title/label；新语言需补全配置已启用的模块语言文件。公共交互复用 common/record 等 key，后端沿用 Fault，不生成重复错误译文。手工修改后的业务模块不可重新生成覆盖。
+生成器把 title_i18n/label_i18n 写进 `locales/*.json`（`config.json` 的每种语言）：`<name>.title`、`<name>.field.<field>` 与 `permission.admin.<resource>[.create/.update/.delete]`，按键序插入；缺省译文沿用规格原始 title/label。公共交互复用 common/record 等 key，后端沿用 Fault，不生成重复错误译文。已有同名命名空间时拒绝生成；手工修改后的业务模块不可重新生成覆盖。
 
 ## 质量门禁
 
 - `make check-i18n`：分别检查两端语言键完整性、英文命名、重复 JSON key、参数一致性、资源归属；检查页面、生成模板引用及 Rust Fault 注册。
 - `npm run test:i18n`（frontend/admin）：独立校验前端语言包、页面静态文案、模块语言包编译、菜单/权限、参数、业务数据边界，以及服务端错误不被前端重译。
 - `make check`、`make test`：规范、构建与接口回归。
-- `make test-codegen`：在临时项目验证生成后的语义 key、独立语言文件、构建和真实接口行为。
+- `make test-codegen`：在模板副本里生成示例模块，验证生成后的语义 key、i18n 检查、前端测试与构建。

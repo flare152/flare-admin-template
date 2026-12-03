@@ -1,8 +1,9 @@
-.PHONY: help setup dev web check test test-pg fmt contract
+.PHONY: help setup dev web check test test-pg test-codegen fmt contract
 help:
 	@echo "setup / dev / web: local application"
 	@echo "contract: regenerate the route snapshot, permission catalog and management contract"
 	@echo "fmt / check / test / test-pg: quality gates (test-pg runs the ignored PostgreSQL tests)"
+	@echo "test-codegen: generate the example module into a template copy and run its gates (part of test)"
 
 setup:
 	python3 scripts/setup.py
@@ -32,5 +33,8 @@ check:
 test:
 	python3 -m unittest discover -s scripts -p 'test_*.py'
 	cargo test --locked --workspace
+	python3 scripts/test-codegen.py
+test-codegen:
+	python3 scripts/test-codegen.py
 test-pg:
 	python3 scripts/test-pg.py

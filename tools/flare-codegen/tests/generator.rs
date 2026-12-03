@@ -1,3 +1,4 @@
+//! Plans run against this template's own shared files, so a moved registration anchor fails here.
 use flare_codegen::{
     Result,
     application::{
@@ -7,11 +8,15 @@ use flare_codegen::{
     infrastructure::Workspace,
 };
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeMap,
     fs,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
 };
+
+fn template() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
 fn spec() -> ModuleSpec {
     ModuleSpec {
         name: "test-asset".into(),
@@ -19,6 +24,15 @@ fn spec() -> ModuleSpec {
         title: "资产管理".into(),
         title_i18n: BTreeMap::new(),
         fields: Vec::new(),
+    }
+}
+fn field(name: &str, kind: FieldType) -> Field {
+    Field {
+        name: name.into(),
+        label: name.into(),
+        label_i18n: BTreeMap::new(),
+        kind,
+        max_length: None,
     }
 }
 #[derive(Clone)]
@@ -29,41 +43,137 @@ impl WorkspaceReadModel for Memory {
     }
 }
 fn memory() -> Memory {
-    let sources = BTreeMap::from([
-        (
-            "Cargo.toml".into(),
-            "[workspace]\ndefault-members = [\".\"]\nmembers = [\".\"]\n[dependencies]\n".into(),
-        ),
-        (
-            "src/modules/mod.rs".into(),
-            "pub fn router() {\n    Router::new()\n}\n".into(),
-        ),
-        (
-            "migrations/0007_previous.sql".into(),
-            "-- prior migration".into(),
-        ),
-    ]);
-    Memory(WorkspaceSnapshot {
-        paths: sources.keys().cloned().collect::<BTreeSet<_>>(),
-        sources,
-    })
+    Memory(Workspace::new(template()).unwrap().snapshot().unwrap())
 }
+fn preview(spec: &ModuleSpec) -> BTreeMap<String, String> {
+    QueryHandler(memory())
+        .preview(spec)
+        .unwrap()
+        .files()
+        .clone()
+}
+fn refused(spec: &ModuleSpec) -> String {
+    QueryHandler(memory()).preview(spec).unwrap_err().0
+}
+
 #[test]
-fn preview_has_no_grants_and_uses_next_migration() {
-    let plan = QueryHandler(memory()).preview(&spec(), false).unwrap();
-    assert!(plan.files()["Cargo.toml"].contains("default-members = [\".\"]"));
-    let sql = &plan.files()["migrations/0008_test_asset.sql"];
-    assert!(!sql.contains("INSERT INTO flare_iam_role_permissions"));
+fn registers_the_context_in_every_shared_file() {
+    let files = preview(&spec());
+    for path in [
+        "crates/flare-admin-test-asset/src/api.rs",
+        "crates/flare-admin-test-asset/resources/schema.sql",
+        "server/src/interface/http/test_asset/mod.rs",
+        "contracts/management/fragments/test-asset.json",
+        "frontend/admin/src/api/test-asset.ts",
+        "frontend/admin/src/viewmodels/test-asset/useTestAssets.ts",
+        "frontend/admin/src/views/TestAssetView.vue",
+        "frontend/admin/tests/viewmodels/test-test-asset.mjs",
+        ".flare/modules/test-asset.json",
+    ] {
+        assert!(files.contains_key(path), "{path}");
+    }
     assert!(
-        QueryHandler(memory())
-            .preview(&spec(), true)
-            .unwrap()
-            .files()["migrations/0008_test_asset.sql"]
-            .contains("INSERT INTO flare_iam_role_permissions")
+        !files
+            .keys()
+            .any(|p| p.starts_with("migrations/") || p.contains("src/modules"))
     );
-    assert!(!plan.files()["frontend/admin/src/views/TestAssetView.vue"].contains("NInputNumber"));
-    assert!(!plan.files()["frontend/admin/src/views/TestAssetView.vue"].contains("NSwitch"));
+    let has = |path: &str, text: &str| {
+        assert!(files[path].contains(text), "{path} lacks {text}");
+    };
+    has("Cargo.toml", "\"crates/flare-admin-test-asset\",\n]");
+    has(
+        "server/Cargo.toml",
+        "flare-admin-test-asset = { path = \"../crates/flare-admin-test-asset\" }",
+    );
+    has("server/src/interface/http/mod.rs", "pub mod test_asset;");
+    has(
+        "server/src/interface/http/routes.rs",
+        "DELETE \"/api/v1/admin/system/test-assets/{id}\" => crate::interface::http::test_asset::delete, Command, Permission(\"admin:test-assets:delete\"), [];",
+    );
+    let schema = &files["server/src/bootstrap/initial/schema.rs"];
+    let count: usize = schema
+        .split("pub const SCHEMAS: [&str; ")
+        .nth(1)
+        .and_then(|rest| rest.split(']').next())
+        .unwrap()
+        .parse()
+        .unwrap();
+    let listed = schema
+        .split("pub const SCHEMAS")
+        .nth(1)
+        .unwrap()
+        .split("];")
+        .next()
+        .unwrap()
+        .matches("::api::SCHEMA")
+        .count();
+    assert_eq!(count, listed);
+    has(
+        "server/src/bootstrap/initial/schema.rs",
+        "    flare_admin_test_asset::api::SCHEMA,\n];",
+    );
+    has(
+        "server/src/bootstrap/initial/schema.rs",
+        "\"platform_notices\",\n                \"platform_test_asset\"",
+    );
+    for path in [
+        "server/resources/db-roles.sql",
+        "server/src/bootstrap/initial/db_roles.rs",
+    ] {
+        has(path, ", 'platform_test_asset_owner'];");
+    }
+    has(
+        "server/src/bootstrap/initial/db_roles.rs",
+        "\"platform_test_asset_owner\",",
+    );
+    has(
+        "server/src/bootstrap/wire/pools.rs",
+        ",'platform_test_asset'])",
+    );
+    has(
+        "server/src/bootstrap/wire/pools.rs",
+        ",'platform_test_asset_owner'])",
+    );
+    has(
+        "server/src/bootstrap/wire/pools.rs",
+        "            \"platform_test_asset_owner\",\n        ] {",
+    );
+    has(
+        "frontend/admin/src/router/menu.ts",
+        "permission: PERMISSIONS.ADMIN_TEST_ASSETS,",
+    );
+    has(
+        "frontend/admin/src/i18n/index.ts",
+        "  'test-assets': 'test-asset.title',\n",
+    );
+    for locale in ["zh-CN", "en-US"] {
+        let path = format!("frontend/admin/src/i18n/locales/{locale}.json");
+        let catalog: BTreeMap<String, String> = serde_json::from_str(&files[&path]).unwrap();
+        assert_eq!(catalog["test-asset.title"], "资产管理");
+        assert!(catalog.contains_key("permission.admin.test-assets.delete"));
+    }
+    let manifest: serde_json::Value =
+        serde_json::from_str(&files[".flare/modules/test-asset.json"]).unwrap();
+    assert_eq!(manifest["generator_version"], 2);
+    assert!(manifest.get("migration").is_none() && manifest.get("grant_admin").is_none());
 }
+
+#[test]
+fn schema_has_per_context_owner_grants_and_no_cross_schema_keys() {
+    let sql = &preview(&spec())["crates/flare-admin-test-asset/resources/schema.sql"];
+    for line in [
+        "CREATE SCHEMA platform_test_asset;",
+        "ALTER SCHEMA platform_test_asset OWNER TO platform_test_asset_owner;",
+        "CREATE TABLE platform_test_asset.test_assets (",
+        "CONSTRAINT uq_test_assets_tenant_id_code UNIQUE (tenant_id, code)",
+        "GRANT SELECT,INSERT,UPDATE,DELETE ON platform_test_asset.test_assets TO platform_api,platform_worker;",
+        "GRANT SELECT ON platform_test_asset.test_assets TO platform_reader;",
+    ] {
+        assert!(sql.contains(line), "{line}");
+    }
+    assert!(!sql.contains("REFERENCES") && !sql.contains("flare_"));
+}
+
 #[test]
 fn rejects_injection_and_reserved_fields() {
     for name in [
@@ -82,15 +192,15 @@ fn rejects_injection_and_reserved_fields() {
     }
     for name in ["tenant_id", "select", "field/name"] {
         let mut s = spec();
-        s.fields.push(Field {
-            name: name.into(),
-            label: "字段".into(),
-            label_i18n: BTreeMap::new(),
-            kind: FieldType::String,
-            max_length: None,
-        });
+        s.fields.push(field(name, FieldType::String));
         assert!(s.validate().is_err());
     }
+    let mut s = spec();
+    s.resource = "a".repeat(39);
+    assert!(
+        s.validate().is_err(),
+        "derived index names must fit 63 bytes"
+    );
     assert!(
         serde_json::from_str::<ModuleSpec>(
             r#"{"name":"valid","resource":"valids","title":"test","shell":"execute"}"#
@@ -101,14 +211,9 @@ fn rejects_injection_and_reserved_fields() {
 #[test]
 fn rejects_duplicate_fields_and_invalid_lengths() {
     let mut s = spec();
-    let field = Field {
-        name: "notes".into(),
-        label: "说明".into(),
-        label_i18n: BTreeMap::new(),
-        kind: FieldType::String,
-        max_length: Some(20),
-    };
-    s.fields = vec![field.clone(), field];
+    let mut notes = field("notes", FieldType::String);
+    notes.max_length = Some(20);
+    s.fields = vec![notes.clone(), notes];
     assert!(s.validate().is_err());
     s.fields.pop();
     s.fields[0].max_length = Some(0);
@@ -118,27 +223,49 @@ fn rejects_duplicate_fields_and_invalid_lengths() {
     assert!(s.validate().is_err());
 }
 #[test]
-fn escapes_script_and_sql_labels() {
+fn escapes_labels_in_code() {
     let mut s = spec();
     s.title = "</script>'资产".into();
-    let plan = QueryHandler(memory()).preview(&s, false).unwrap();
-    assert!(!plan.files()["frontend/admin/src/views/TestAssetView.vue"].contains("</script>'资产"));
-    let catalog: serde_json::Value = serde_json::from_str(
-        &plan.files()["frontend/admin/src/i18n/modules/test-asset/zh-CN.json"],
-    )
-    .unwrap();
-    assert_eq!(catalog["module.test-asset.title"], s.title);
-    assert!(plan.files()["migrations/0008_test_asset.sql"].contains("</script>''资产"));
+    s.title_i18n.insert("en-US".into(), "</script>'x".into());
+    let files = preview(&s);
+    for (path, text) in &files {
+        if !path.ends_with(".json") {
+            assert!(!text.contains("</script>'"), "{path}");
+        }
+    }
+    let catalog: BTreeMap<String, String> =
+        serde_json::from_str(&files["frontend/admin/src/i18n/locales/zh-CN.json"]).unwrap();
+    assert_eq!(catalog["test-asset.title"], s.title);
 }
 #[test]
-fn rejects_existing_paths_and_changed_registration() {
+fn rejects_conflicts_with_existing_modules() {
+    let mut s = spec();
+    s.name = "asset".into();
+    assert!(refused(&s).contains("Module already exists"));
+    let mut s = spec();
+    s.resource = "assets".into();
+    assert!(refused(&s).contains("API resource"));
+    let mut s = spec();
+    s.resource = "rbac".into();
+    assert!(refused(&s).contains("Permission admin:rbac"));
+    let mut s = spec();
+    s.name = "file".into();
+    assert!(refused(&s).contains("Message namespace file"));
+    let mut s = spec();
+    s.resource = "login".into();
+    assert!(refused(&s).contains("Frontend route login"));
+}
+#[test]
+fn missing_anchor_fails_the_whole_plan() {
     let mut m = memory();
-    m.0.paths.insert("src/modules/test_asset.rs".into());
-    assert!(QueryHandler(m).preview(&spec(), false).is_err());
-    let mut m = memory();
-    m.0.sources
-        .insert("src/modules/mod.rs".into(), "custom router".into());
-    assert!(QueryHandler(m).preview(&spec(), false).is_err());
+    let routes = "server/src/interface/http/routes.rs";
+    let text = m.0.sources[routes].replace("fn catalog()", "fn renamed()");
+    m.0.sources.insert(routes.into(), text);
+    let error = QueryHandler(m).preview(&spec()).unwrap_err().0;
+    assert!(
+        error.contains(routes) && error.contains("anchor"),
+        "{error}"
+    );
 }
 #[test]
 fn preserves_types_and_optimistic_tenant_checks() {
@@ -148,24 +275,49 @@ fn preserves_types_and_optimistic_tenant_checks() {
         ("amount", FieldType::Integer),
         ("enabled", FieldType::Boolean),
     ] {
-        s.fields.push(Field {
-            name: name.into(),
-            label: name.into(),
-            label_i18n: BTreeMap::new(),
-            kind,
-            max_length: None,
-        });
+        s.fields.push(field(name, kind));
     }
-    let plan = QueryHandler(memory()).preview(&s, false).unwrap();
-    let domain = &plan.files()["crates/flare-admin-test-asset/src/domain.rs"];
+    let files = preview(&s);
+    let domain = &files["crates/flare-admin-test-asset/src/domain.rs"];
     for declaration in ["pub notes: String", "pub amount: i32", "pub enabled: bool"] {
         assert!(domain.contains(declaration));
     }
-    let sql = &plan.files()["crates/flare-admin-test-asset/src/infrastructure.rs"];
+    let sql = &files["crates/flare-admin-test-asset/src/infrastructure.rs"];
     assert!(sql.contains("WHERE tenant_id=$1 AND id=$2 AND revision=$3"));
-    assert!(!sql.contains("SELECT *"));
+    assert!(sql.contains("platform_test_asset.test_assets"));
+    assert!(!sql.contains("SELECT *") && !sql.contains("Transaction"));
+    let view = &files["frontend/admin/src/views/TestAssetView.vue"];
+    assert!(view.contains("NInputNumber") && view.contains("NSwitch"));
+    assert!(!view.contains("@/api") && !view.contains("admin:test-assets"));
+    let plain = preview(&spec());
+    let view = &plain["frontend/admin/src/views/TestAssetView.vue"];
+    assert!(!view.contains("NInputNumber") && !view.contains("NSwitch"));
 }
+#[test]
+fn generates_localized_labels() {
+    let mut s = spec();
+    s.title_i18n.insert("en-US".into(), "Test assets".into());
+    let mut notes = field("notes", FieldType::String);
+    notes.label = "备注".into();
+    notes.label_i18n.insert("en".into(), "Notes".into());
+    s.fields.push(notes);
+    let files = preview(&s);
+    let english: BTreeMap<String, String> =
+        serde_json::from_str(&files["frontend/admin/src/i18n/locales/en-US.json"]).unwrap();
+    assert_eq!(english["test-asset.title"], "Test assets");
+    assert_eq!(english["test-asset.field.notes"], "Notes");
+    assert_eq!(english["permission.admin.test-assets.create"], "Add");
+    let chinese: BTreeMap<String, String> =
+        serde_json::from_str(&files["frontend/admin/src/i18n/locales/zh-CN.json"]).unwrap();
+    assert_eq!(chinese["test-asset.field.notes"], "备注");
+    assert!(files["frontend/admin/src/views/TestAssetView.vue"].contains("test-asset.field.notes"));
+    assert!(files["frontend/admin/src/router/menu.ts"].contains("label: \"Test assets\""));
+    s.title_i18n.insert("bad/tag".into(), "Invalid".into());
+    assert!(s.validate().is_err());
+}
+
 static NEXT: AtomicU64 = AtomicU64::new(0);
+/// A scratch project holding copies of the files the generator reads.
 struct Fixture(PathBuf);
 impl Fixture {
     fn new() -> Self {
@@ -192,20 +344,36 @@ impl Drop for Fixture {
     }
 }
 #[test]
+fn writes_the_plan_and_then_refuses_a_second_run() {
+    let f = Fixture::new();
+    let workspace = f.workspace();
+    let plan = QueryHandler(workspace.clone()).preview(&spec()).unwrap();
+    CommandHandler(workspace.clone()).generate(plan).unwrap();
+    assert!(
+        f.0.join("crates/flare-admin-test-asset/resources/schema.sql")
+            .is_file()
+    );
+    let routes = fs::read_to_string(f.0.join("server/src/interface/http/routes.rs")).unwrap();
+    assert!(routes.contains("crate::interface::http::test_asset::list"));
+    assert!(
+        QueryHandler(workspace)
+            .preview(&spec())
+            .unwrap_err()
+            .0
+            .contains("Module already exists")
+    );
+}
+#[test]
 fn preview_is_read_only_and_stale_plan_cannot_write() {
     let f = Fixture::new();
     let workspace = f.workspace();
     let before = workspace.snapshot().unwrap();
-    let plan = QueryHandler(workspace.clone())
-        .preview(&spec(), false)
-        .unwrap();
+    let plan = QueryHandler(workspace.clone()).preview(&spec()).unwrap();
     assert_eq!(workspace.snapshot().unwrap(), before);
-    fs::write(f.0.join("src/modules/mod.rs"), "user changes").unwrap();
+    let routes = f.0.join("server/src/interface/http/routes.rs");
+    fs::write(&routes, "user changes").unwrap();
     assert!(CommandHandler(workspace).generate(plan).is_err());
-    assert_eq!(
-        fs::read_to_string(f.0.join("src/modules/mod.rs")).unwrap(),
-        "user changes"
-    );
+    assert_eq!(fs::read_to_string(routes).unwrap(), "user changes");
     assert!(!f.0.join("crates/flare-admin-test-asset").exists());
 }
 #[cfg(unix)]
@@ -213,46 +381,12 @@ fn preview_is_read_only_and_stale_plan_cannot_write() {
 fn symlink_output_is_rejected() {
     let f = Fixture::new();
     let outside = Fixture::new();
+    fs::rename(f.0.join("crates"), f.0.join("crates-real")).unwrap();
     std::os::unix::fs::symlink(&outside.0, f.0.join("crates")).unwrap();
     let workspace = f.workspace();
-    let plan = QueryHandler(workspace.clone())
-        .preview(&spec(), false)
-        .unwrap();
+    let plan = QueryHandler(workspace.clone()).preview(&spec()).unwrap();
+    let cargo = fs::read_to_string(f.0.join("Cargo.toml")).unwrap();
     assert!(CommandHandler(workspace).generate(plan).is_err());
     assert!(!outside.0.join("flare-admin-test-asset").exists());
-}
-
-#[test]
-fn generates_localized_module_labels_and_menu_metadata() {
-    let mut s = spec();
-    s.title_i18n.insert("en-US".into(), "Test assets".into());
-    s.fields.push(Field {
-        name: "notes".into(),
-        label: "备注".into(),
-        label_i18n: BTreeMap::from([("en-US".into(), "Notes".into())]),
-        kind: FieldType::String,
-        max_length: Some(100),
-    });
-    let plan = QueryHandler(memory()).preview(&s, false).unwrap();
-    assert!(
-        plan.files()["frontend/admin/src/i18n/modules/test-asset/en-US.json"]
-            .contains("Test assets")
-    );
-    assert!(
-        plan.files()["frontend/admin/src/views/TestAssetView.vue"]
-            .contains("module.test-asset.title")
-    );
-    assert!(!plan.files()["frontend/admin/src/views/TestAssetView.vue"].contains("localizedText"));
-    assert!(plan.files()["frontend/admin/src/i18n/modules/test-asset.json"].contains("title_key"));
-    let english: serde_json::Value = serde_json::from_str(
-        &plan.files()["frontend/admin/src/i18n/modules/test-asset/en-US.json"],
-    )
-    .unwrap();
-    assert_eq!(english["module.test-asset.field.notes"], "Notes");
-    assert!(
-        plan.files()["frontend/admin/src/views/TestAssetView.vue"]
-            .contains("module.test-asset.field.notes")
-    );
-    s.title_i18n.insert("bad/tag".into(), "Invalid".into());
-    assert!(s.validate().is_err());
+    assert_eq!(fs::read_to_string(f.0.join("Cargo.toml")).unwrap(), cargo);
 }
