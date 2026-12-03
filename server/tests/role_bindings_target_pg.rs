@@ -44,8 +44,7 @@ async fn dump(pool: &PgPool) -> Check<String> {
    'sessions',(SELECT json_agg(s ORDER BY sid) FROM platform_iam.flare_auth_refresh_sessions s),
    'revoked',(SELECT json_agg(j ORDER BY jti) FROM platform_iam.flare_auth_session_revocations j),
    'state',(SELECT json_agg(s) FROM platform_iam.flare_role_bundle_state s),
-   'outbox',(SELECT json_agg(o ORDER BY id) FROM platform_catalog.flare_control_outbox o),
-   'watermarks',(SELECT json_agg(w ORDER BY app_id,kind) FROM platform_catalog.flare_control_snapshot_versions w))::text")
+   'outbox',(SELECT json_agg(o ORDER BY version) FROM platform_iam.role_change_events o))::text")
    .fetch_one(pool).await,"BIND snapshot failed")
 }
 async fn rejected_sql(pool: &PgPool, sql: &str) -> Check<()> {
@@ -142,13 +141,13 @@ async fn run() -> Check<()> {
    INSERT INTO platform_iam.flare_iam_roles(scope_type,code,name,builtin_key)
      VALUES('platform','platform_admin','platform_admin','platform_admin') ON CONFLICT DO NOTHING;
    INSERT INTO platform_iam.tenant_permissions(tenant_id,permission_id)
-     SELECT '2101',id FROM platform_iam.flare_iam_permissions WHERE code IN ('admin:rbac:employees:assign_roles:manage','im:users','im:users:freeze');
+     SELECT '2101',id FROM platform_iam.flare_iam_permissions WHERE code IN ('admin:rbac:employees:assign_roles:manage','admin:dictionaries','admin:dictionaries:delete');
    INSERT INTO platform_iam.flare_iam_role_permissions(role_id,permission_id)
-     SELECT '2301',id FROM platform_iam.flare_iam_permissions WHERE code IN ('admin:rbac:employees:assign_roles:manage','im:users');
+     SELECT '2301',id FROM platform_iam.flare_iam_permissions WHERE code IN ('admin:rbac:employees:assign_roles:manage','admin:dictionaries');
    INSERT INTO platform_iam.flare_iam_role_permissions(role_id,permission_id)
-     SELECT '2302',id FROM platform_iam.flare_iam_permissions WHERE code='im:users:freeze';
+     SELECT '2302',id FROM platform_iam.flare_iam_permissions WHERE code='admin:dictionaries:delete';
    INSERT INTO platform_iam.flare_iam_role_permissions(role_id,permission_id)
-     SELECT '2303',id FROM platform_iam.flare_iam_permissions WHERE code='im:users';
+     SELECT '2303',id FROM platform_iam.flare_iam_permissions WHERE code='admin:dictionaries';
    INSERT INTO platform_iam.role_bindings(subject_id,role_id,scope_type,scope_id) VALUES('2203','2301','tenant','2101');
    INSERT INTO platform_iam.role_bindings(subject_id,role_id,scope_type,scope_id)
      SELECT '2202',id,'tenant','2101' FROM platform_iam.flare_iam_roles WHERE tenant_id='2101' AND builtin_key='tenant_owner';
@@ -200,7 +199,7 @@ async fn run() -> Check<()> {
     )?;
     require(
         authority.role_ids == vec!["2301".to_string()]
-            && !authority.permissions.contains("im:users:freeze")
+            && !authority.permissions.contains("admin:dictionaries:delete")
             && authority.builtin_keys.contains("tenant_admin"),
         "BIND actual authority differs from preserved grants",
     )?;
@@ -339,7 +338,7 @@ async fn run() -> Check<()> {
         "BIND grant escaped uncommitted UOW",
     )?;
     check(tx.commit().await, "BIND grant commit failed")?;
-    let linked:bool=check(sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM platform_catalog.flare_control_outbox o
+    let linked:bool=check(sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM platform_iam.role_change_events o
    JOIN platform_iam.flare_role_bundle_state s ON s.version=o.version
    WHERE o.version=$1 AND EXISTS(SELECT 1 FROM jsonb_array_elements(o.payload->'roles') r WHERE r->>'role_id'=$2)
    AND o.payload->'revoked_session_jti' ? '55555555-5555-4555-8555-555555555555')")
@@ -422,8 +421,8 @@ async fn run() -> Check<()> {
     require(family, "BIND revoke destroyed refresh family")?;
     pass("BIND009");
 
-    execute(&admin,"CREATE FUNCTION platform_catalog.bind_fail() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'fixture'; END$$;
-   CREATE TRIGGER bind_fail BEFORE INSERT ON platform_catalog.flare_control_outbox FOR EACH ROW EXECUTE FUNCTION platform_catalog.bind_fail()").await?;
+    execute(&admin,"CREATE FUNCTION platform_iam.bind_fail() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'fixture'; END$$;
+   CREATE TRIGGER bind_fail BEFORE INSERT ON platform_iam.role_change_events FOR EACH ROW EXECUTE FUNCTION platform_iam.bind_fail()").await?;
     let before = dump(&pool).await?;
     let mut tx = check(pool.begin().await, "BIND failure transaction failed")?;
     let mut fenced = check(
@@ -454,7 +453,7 @@ async fn run() -> Check<()> {
         dump(&pool).await? == before,
         "BIND fault left partial binding or JTI",
     )?;
-    execute(&admin,"DROP TRIGGER bind_fail ON platform_catalog.flare_control_outbox; DROP FUNCTION platform_catalog.bind_fail()").await?;
+    execute(&admin,"DROP TRIGGER bind_fail ON platform_iam.role_change_events; DROP FUNCTION platform_iam.bind_fail()").await?;
     pass("BIND010");
 
     execute(
@@ -484,7 +483,7 @@ async fn run() -> Check<()> {
     check(tx.commit().await, "BIND expiry commit failed")?;
     let hidden: bool = check(
         sqlx::query_scalar(
-            "SELECT NOT EXISTS(SELECT 1 FROM platform_catalog.flare_control_outbox o,
+            "SELECT NOT EXISTS(SELECT 1 FROM platform_iam.role_change_events o,
    jsonb_array_elements(o.payload->'roles') r WHERE o.version=$1 AND r->>'role_id'='2302')",
         )
         .bind(intent.version())
@@ -563,12 +562,12 @@ async fn run() -> Check<()> {
 
     let before = dump(&pool).await?;
     let mut blocker = check(admin.begin().await, "BIND blocker failed")?;
+    // Holding the outbox makes the publication wait after the grant is written.
     check(
-        sqlx::query("SELECT pg_advisory_xact_lock($1)")
-            .bind(0x464c4152455631_i64)
+        sqlx::query("LOCK TABLE platform_iam.role_change_events IN SHARE ROW EXCLUSIVE MODE")
             .execute(&mut *blocker)
             .await,
-        "BIND clock blocker failed",
+        "BIND outbox blocker failed",
     )?;
     let scope = tenant.clone();
     let cancel_actor = actor("2202", Some("2101"));
@@ -600,7 +599,7 @@ async fn run() -> Check<()> {
         tx.commit().await
     });
     let waiting=tokio::time::timeout(Duration::from_secs(3),async {
-   loop { let pid:Option<i32>=sqlx::query_scalar("SELECT pid FROM pg_stat_activity WHERE datname=current_database() AND application_name='bind-cancel' AND wait_event='advisory'").fetch_optional(&admin).await?;
+   loop { let pid:Option<i32>=sqlx::query_scalar("SELECT pid FROM pg_stat_activity WHERE datname=current_database() AND application_name='bind-cancel' AND wait_event='relation'").fetch_optional(&admin).await?;
      if let Some(pid)=pid {return Ok::<_,sqlx::Error>(pid);} tokio::time::sleep(Duration::from_millis(10)).await; }
  }).await;
     task.abort();
@@ -1105,8 +1104,8 @@ async fn run() -> Check<()> {
         "BIND restored login",
     )?;
 
-    execute(&admin,"CREATE FUNCTION platform_catalog.bind_fail() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'fixture'; END$$;
-        CREATE TRIGGER bind_fail BEFORE INSERT ON platform_catalog.flare_control_outbox FOR EACH ROW EXECUTE FUNCTION platform_catalog.bind_fail()").await?;
+    execute(&admin,"CREATE FUNCTION platform_iam.bind_fail() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'fixture'; END$$;
+        CREATE TRIGGER bind_fail BEFORE INSERT ON platform_iam.role_change_events FOR EACH ROW EXECUTE FUNCTION platform_iam.bind_fail()").await?;
     let before = dump(&pool).await?;
     require(
         matches!(
@@ -1125,7 +1124,7 @@ async fn run() -> Check<()> {
         dump(&pool).await? == before,
         "BIND refresh fault left hash/generation/JTI or intent",
     )?;
-    execute(&admin,"DROP TRIGGER bind_fail ON platform_catalog.flare_control_outbox; DROP FUNCTION platform_catalog.bind_fail()").await?;
+    execute(&admin,"DROP TRIGGER bind_fail ON platform_iam.role_change_events; DROP FUNCTION platform_iam.bind_fail()").await?;
     pass("BIND024");
 
     let mut blocked = check(pool.begin().await, "BIND expiry race transaction failed")?;

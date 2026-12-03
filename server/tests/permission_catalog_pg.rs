@@ -177,14 +177,14 @@ async fn run() -> Checked<()> {
     execute(
         &mut admin,
         "UPDATE platform_iam.flare_iam_permissions SET name='Fixture display label'
-        WHERE code='im:users'",
+        WHERE code='admin:dictionaries'",
     )
     .await?;
     checked(synchronize(&pool).await, "CDIR stale receipt repair failed")?;
     let label: String = checked(
         sqlx::query_scalar(
             "SELECT name FROM platform_iam.flare_iam_permissions
-        WHERE code='im:users'",
+        WHERE code='admin:dictionaries'",
         )
         .fetch_one(&mut admin)
         .await,
@@ -199,9 +199,9 @@ async fn run() -> Checked<()> {
     // All current route codes may already exist in the formal seed. Preserve the row/ID
     // (and its FK references), but rename one code in this exclusively owned fixture.
     // This produces a missing directory code without deleting a bound permission.
-    let code = "im:users";
+    let code = "admin:dictionaries";
     checked(
-        sqlx::query("UPDATE platform_iam.flare_iam_permissions SET code='fixture:retained:users' WHERE code=$1")
+        sqlx::query("UPDATE platform_iam.flare_iam_permissions SET code='fixture:retained:dictionaries' WHERE code=$1")
             .bind(code)
             .execute(&mut admin)
             .await,
@@ -423,7 +423,7 @@ async fn run() -> Checked<()> {
 }
 
 #[tokio::test]
-#[ignore = "requires a fresh owned initialized DB; use test-permission-catalog.py"]
+#[ignore = "requires a fresh owned initialized DB with its migrate and runtime logins"]
 async fn permission_catalog_real_pg() {
     if let Err(id) = run().await {
         panic!("{id}");

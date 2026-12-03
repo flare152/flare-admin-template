@@ -24,8 +24,7 @@ async fn snapshot(pool: &PgPool) -> Checked<String> {
         'roles',(SELECT json_agg(r ORDER BY id) FROM platform_iam.flare_iam_roles r),
         'tenants',(SELECT json_agg(t ORDER BY id) FROM platform_catalog.tenants t),
         'state',(SELECT json_agg(s) FROM platform_iam.flare_role_bundle_state s),
-        'outbox',(SELECT json_agg(o ORDER BY id) FROM platform_catalog.flare_control_outbox o),
-        'watermarks',(SELECT json_agg(w ORDER BY app_id,kind) FROM platform_catalog.flare_control_snapshot_versions w))::text")
+        'outbox',(SELECT json_agg(o ORDER BY version) FROM platform_iam.role_change_events o))::text")
         .fetch_one(pool).await, "BRB snapshot unavailable")
 }
 
@@ -101,11 +100,17 @@ async fn run() -> Checked<()> {
         initial["status"] == "published",
         "BRB initial publication absent",
     )?;
-    let linked: bool = checked(sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM platform_iam.flare_role_bundle_state s
-        JOIN platform_catalog.flare_control_outbox o ON o.version=s.version AND o.kind='role_bundle'
-        JOIN platform_catalog.flare_control_snapshot_versions w ON w.app_id=o.app_id AND w.kind=o.kind AND w.version=o.version
-        WHERE o.app_id='*' AND o.target='im' AND o.payload->>'version'=s.version::text)").fetch_one(&pool).await, "BRB intent unavailable")?;
-    require(linked, "BRB state/outbox/watermark not linked")?;
+    let linked: bool = checked(
+        sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM platform_iam.flare_role_bundle_state s
+        JOIN platform_iam.role_change_events o ON o.version=s.version
+        WHERE o.payload->>'version'=s.version::text)",
+        )
+        .fetch_one(&pool)
+        .await,
+        "BRB intent unavailable",
+    )?;
+    require(linked, "BRB state/outbox not linked")?;
     pass("BRB002");
 
     let mut tx = checked(pool.begin().await, "BRB transaction unavailable")?;
@@ -113,7 +118,7 @@ async fn run() -> Checked<()> {
         RoleBundleTransaction::lock(&mut tx).await,
         "BRB lock failed",
     )?;
-    checked(sqlx::query("UPDATE platform_iam.flare_iam_permissions SET name='BRB caller metadata' WHERE code='im:users'")
+    checked(sqlx::query("UPDATE platform_iam.flare_iam_permissions SET name='BRB caller metadata' WHERE code='admin:dictionaries'")
         .execute(&mut **fenced.transaction()).await, "BRB caller write failed")?;
     let prepared = checked(
         fenced.prepare(&keys, &Outbox, false).await,
@@ -126,7 +131,7 @@ async fn run() -> Checked<()> {
     checked(tx.commit().await, "BRB unchanged caller commit failed")?;
     let name: String = checked(
         sqlx::query_scalar(
-            "SELECT name FROM platform_iam.flare_iam_permissions WHERE code='im:users'",
+            "SELECT name FROM platform_iam.flare_iam_permissions WHERE code='admin:dictionaries'",
         )
         .fetch_one(&pool)
         .await,
@@ -144,7 +149,7 @@ async fn run() -> Checked<()> {
         RoleBundleTransaction::lock(&mut tx).await,
         "BRB rollback lock failed",
     )?;
-    checked(sqlx::query("WITH permission AS (INSERT INTO platform_iam.flare_iam_permissions(code,name,resource_type,visible) VALUES('im:brb:rollback','fixture','api',false) RETURNING id) INSERT INTO platform_iam.flare_iam_role_permissions(role_id,permission_id) SELECT r.id,p.id FROM platform_iam.flare_iam_roles r CROSS JOIN permission p WHERE r.builtin_key='platform_admin'")
+    checked(sqlx::query("WITH permission AS (INSERT INTO platform_iam.flare_iam_permissions(code,name,resource_type,visible) VALUES('admin:brb:rollback','fixture','api',false) RETURNING id) INSERT INTO platform_iam.flare_iam_role_permissions(role_id,permission_id) SELECT r.id,p.id FROM platform_iam.flare_iam_roles r CROSS JOIN permission p WHERE r.builtin_key='platform_admin'")
         .execute(&mut **fenced.transaction()).await, "BRB rollback write failed")?;
     let prepared = checked(
         fenced.prepare(&keys, &Outbox, false).await,
@@ -161,7 +166,7 @@ async fn run() -> Checked<()> {
     checked(tx.rollback().await, "BRB rollback failed")?;
     require(
         snapshot(&pool).await? == before,
-        "BRB data/state/outbox/watermark rollback incomplete",
+        "BRB data/state/outbox rollback incomplete",
     )?;
     // The actual version sequence is nontransactional; gaps are allowed, never a rollback claim.
     pass("BRB004");
@@ -171,7 +176,7 @@ async fn run() -> Checked<()> {
         RoleBundleTransaction::lock(&mut tx).await,
         "BRB commit lock failed",
     )?;
-    checked(sqlx::query("WITH permission AS (INSERT INTO platform_iam.flare_iam_permissions(code,name,resource_type,visible) VALUES('im:brb:commit','fixture','api',false) RETURNING id) INSERT INTO platform_iam.flare_iam_role_permissions(role_id,permission_id) SELECT r.id,p.id FROM platform_iam.flare_iam_roles r CROSS JOIN permission p WHERE r.builtin_key='platform_admin'")
+    checked(sqlx::query("WITH permission AS (INSERT INTO platform_iam.flare_iam_permissions(code,name,resource_type,visible) VALUES('admin:brb:commit','fixture','api',false) RETURNING id) INSERT INTO platform_iam.flare_iam_role_permissions(role_id,permission_id) SELECT r.id,p.id FROM platform_iam.flare_iam_roles r CROSS JOIN permission p WHERE r.builtin_key='platform_admin'")
         .execute(&mut **fenced.transaction()).await, "BRB commit write failed")?;
     let prepared = checked(
         fenced.prepare(&keys, &Outbox, false).await,
@@ -179,16 +184,23 @@ async fn run() -> Checked<()> {
     )?;
     require(prepared.changed(), "BRB changed intent absent")?;
     checked(tx.commit().await, "BRB caller commit failed")?;
-    let linked: bool = checked(sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM platform_iam.flare_role_bundle_state s
-        JOIN platform_catalog.flare_control_outbox o ON o.version=s.version AND o.kind='role_bundle'
-        JOIN platform_catalog.flare_control_snapshot_versions w ON w.app_id='*' AND w.kind=o.kind AND w.version=s.version
+    let linked: bool = checked(
+        sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM platform_iam.flare_role_bundle_state s
+        JOIN platform_iam.role_change_events o ON o.version=s.version
         WHERE s.version=$1 AND EXISTS(SELECT 1 FROM jsonb_array_elements(o.payload->'roles') r
-          WHERE r->'permissions' ? 'im:brb:commit'))").bind(prepared.version()).fetch_one(&pool).await, "BRB committed intent unavailable")?;
+          WHERE r->'permissions' ? 'admin:brb:commit'))",
+        )
+        .bind(prepared.version())
+        .fetch_one(&pool)
+        .await,
+        "BRB committed intent unavailable",
+    )?;
     require(linked, "BRB changed permission not atomically in intent")?;
     pass("BRB005");
 
-    checked(sqlx::raw_sql("CREATE FUNCTION platform_catalog.brb_fail() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'fixture'; END$$;
-        CREATE TRIGGER brb_fail BEFORE INSERT ON platform_catalog.flare_control_outbox FOR EACH ROW EXECUTE FUNCTION platform_catalog.brb_fail()")
+    checked(sqlx::raw_sql("CREATE FUNCTION platform_iam.brb_fail() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'fixture'; END$$;
+        CREATE TRIGGER brb_fail BEFORE INSERT ON platform_iam.role_change_events FOR EACH ROW EXECUTE FUNCTION platform_iam.brb_fail()")
         .execute(&admin).await, "BRB failure injector unavailable")?;
     let before = snapshot(&pool).await?;
     let mut tx = checked(pool.begin().await, "BRB failure transaction unavailable")?;
@@ -196,7 +208,7 @@ async fn run() -> Checked<()> {
         RoleBundleTransaction::lock(&mut tx).await,
         "BRB failure lock failed",
     )?;
-    checked(sqlx::query("WITH permission AS (INSERT INTO platform_iam.flare_iam_permissions(code,name,resource_type,visible) VALUES('im:brb:fail','fixture','api',false) RETURNING id) INSERT INTO platform_iam.flare_iam_role_permissions(role_id,permission_id) SELECT r.id,p.id FROM platform_iam.flare_iam_roles r CROSS JOIN permission p WHERE r.builtin_key='platform_admin'")
+    checked(sqlx::query("WITH permission AS (INSERT INTO platform_iam.flare_iam_permissions(code,name,resource_type,visible) VALUES('admin:brb:fail','fixture','api',false) RETURNING id) INSERT INTO platform_iam.flare_iam_role_permissions(role_id,permission_id) SELECT r.id,p.id FROM platform_iam.flare_iam_roles r CROSS JOIN permission p WHERE r.builtin_key='platform_admin'")
         .execute(&mut **fenced.transaction()).await, "BRB failure caller write failed")?;
     require(
         fenced.prepare(&keys, &Outbox, false).await.is_err(),
@@ -207,18 +219,18 @@ async fn run() -> Checked<()> {
         snapshot(&pool).await? == before,
         "BRB failure left caller/state/outbox effects",
     )?;
-    checked(sqlx::raw_sql("DROP TRIGGER brb_fail ON platform_catalog.flare_control_outbox; DROP FUNCTION platform_catalog.brb_fail()")
+    checked(sqlx::raw_sql("DROP TRIGGER brb_fail ON platform_iam.role_change_events; DROP FUNCTION platform_iam.brb_fail()")
         .execute(&admin).await, "BRB injector cleanup failed")?;
     pass("BRB006");
 
     let before = snapshot(&pool).await?;
     let mut blocker = checked(admin.begin().await, "BRB blocker unavailable")?;
+    // Holding the outbox makes the publication wait after the caller's write.
     checked(
-        sqlx::query("SELECT pg_advisory_xact_lock($1)")
-            .bind(0x464c4152455631_i64)
+        sqlx::query("LOCK TABLE platform_iam.role_change_events IN SHARE ROW EXCLUSIVE MODE")
             .execute(&mut *blocker)
             .await,
-        "BRB clock lock unavailable",
+        "BRB outbox lock unavailable",
     )?;
     let cancel_url = runtime_url.clone();
     let cancel_keys = keys.clone();
@@ -232,7 +244,7 @@ async fn run() -> Checked<()> {
         let mut fenced = RoleBundleTransaction::lock(&mut tx)
             .await
             .map_err(|_| sqlx::Error::Protocol("BRB lock".into()))?;
-        sqlx::query("WITH permission AS (INSERT INTO platform_iam.flare_iam_permissions(code,name,resource_type,visible) VALUES('im:brb:cancel','fixture','api',false) RETURNING id) INSERT INTO platform_iam.flare_iam_role_permissions(role_id,permission_id) SELECT r.id,p.id FROM platform_iam.flare_iam_roles r CROSS JOIN permission p WHERE r.builtin_key='platform_admin'")
+        sqlx::query("WITH permission AS (INSERT INTO platform_iam.flare_iam_permissions(code,name,resource_type,visible) VALUES('admin:brb:cancel','fixture','api',false) RETURNING id) INSERT INTO platform_iam.flare_iam_role_permissions(role_id,permission_id) SELECT r.id,p.id FROM platform_iam.flare_iam_roles r CROSS JOIN permission p WHERE r.builtin_key='platform_admin'")
             .execute(&mut **fenced.transaction()).await?;
         fenced
             .prepare(&cancel_keys, &Outbox, false)
@@ -244,7 +256,7 @@ async fn run() -> Checked<()> {
         loop {
             let pid: Option<i32> = sqlx::query_scalar(
                 "SELECT pid FROM pg_stat_activity WHERE datname=current_database()
-                AND application_name='brb-cancel' AND wait_event='advisory'",
+                AND application_name='brb-cancel' AND wait_event='relation'",
             )
             .fetch_optional(&admin)
             .await?;
@@ -301,8 +313,8 @@ async fn run() -> Checked<()> {
     )?;
     pass("BRB008");
     let sequence_before: i64 = checked(
-        sqlx::query_scalar("SELECT last_value FROM platform_catalog.flare_control_version_seq")
-            .fetch_one(&pool)
+        sqlx::query_scalar("SELECT last_value FROM platform_iam.role_change_version")
+            .fetch_one(&admin)
             .await,
         "BRB cap clock unavailable",
     )?;
@@ -311,8 +323,7 @@ async fn run() -> Checked<()> {
         RoleBundleTransaction::lock(&mut tx).await,
         "BRB cap lock failed",
     )?;
-    // Formal 0047 deliberately retains the old cross-schema FK until R4-5f.
-    // Satisfy it in this SAME disposable UOW; never remove a production guard.
+    // The roles belong to a real tenant created in this SAME disposable UOW.
     checked(
         sqlx::query(
             "INSERT INTO platform_catalog.tenants(id,code,name)
@@ -340,8 +351,8 @@ async fn run() -> Checked<()> {
     )?;
     checked(tx.rollback().await, "BRB cap rollback failed")?;
     let sequence_after: i64 = checked(
-        sqlx::query_scalar("SELECT last_value FROM platform_catalog.flare_control_version_seq")
-            .fetch_one(&pool)
+        sqlx::query_scalar("SELECT last_value FROM platform_iam.role_change_version")
+            .fetch_one(&admin)
             .await,
         "BRB cap clock recovery unavailable",
     )?;
