@@ -1,6 +1,6 @@
 {
   "fragments": {
-    "asset.json": "e5da6ffb6bd1a0b6c363d81cbe3d9a921606b6656bd374194d1d2364942bcd2b",
+    "asset.json": "e4ae64b671ad13f7cff6c4fa440e5a17ad05b02a205eebdda7db373f664ab566",
     "audit-events.json": "ea611445b7f5e51e04d2696225c094c55919c8ecdb7e9fc03bcc38f11594ea51",
     "common.json": "afeafee63361c85a3c3e8284462d4b663226491744c58d938914368de331bf10",
     "dictionary.json": "d6d1e48d3402ec118929574d0b4d4f6fda37ba315c2b4003fc52836a70aea472",
@@ -13,7 +13,7 @@
     "tenants.json": "6edd076ec847ef5f5952893be1f98f552625d20f460ecc033a5e7635efae8360"
   },
   "operations": 89,
-  "sha256": "a40016483809587bbd1460dffd5265dda0d5d353f8e7e968a45e2a8f9c51539b",
+  "sha256": "26ae9123c7a04a69cfe62f8bd6e1f214184ef1184e442cc31107bfcb6e7b8a25",
   "sources": {
     "contracts/admin/fragments/platform-routes.json": "906d06e9b4ed5e09ba19727c9b5fef960017697f3168fd66413b80416b4db7f3",
     "contracts/admin/permissions.catalog.json": "162c37467e52c9a6bfa8bd5a2e6b949a7ef6bf8830c5dd2b1ca5e27092605184",

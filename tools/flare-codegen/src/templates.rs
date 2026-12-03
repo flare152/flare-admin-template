@@ -168,7 +168,7 @@ fn contract(spec: &ModuleSpec, sources: &[String]) -> Result<String> {
                 "get": operation(format!("{entity} record detail"), json!([id]), reference("Record")),
                 "put": update,
                 "delete": operation(format!("Delete a {} record at its revision", spec.name), json!([
-                    id, parameter("query", "revision", false, "integer"),
+                    id, parameter("query", "revision", true, "integer"),
                 ]), json!({"type": "string", "const": "ok"})),
             },
         },

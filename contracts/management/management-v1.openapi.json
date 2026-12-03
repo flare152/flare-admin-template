@@ -7246,7 +7246,7 @@
           {
             "in": "query",
             "name": "revision",
-            "required": false,
+            "required": true,
             "schema": {
               "type": "integer"
             }
