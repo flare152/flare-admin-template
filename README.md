@@ -44,6 +44,21 @@ tools/flare-codegen/        模块生成器（随 P5 更新到新布局）
 scripts/                    setup、权限目录与契约构建、架构与 i18n 检查
 ```
 
+## 宿主如何接入
+
+模板自己零宿主代码就能运行：`server/src/bootstrap/wire/iam.rs` 的 `host()` 与 `AppState::tenants()` 接的都是下面的空实现。产品（例如 IM 控制台）把同一批上下文 crate 当库用，在自己的装配根换成自己的实现。端口方法都在调用方的事务里执行，拿到的是 kernel 的 `InTx`（不直接暴露 sqlx `Transaction`），只做本地数据库读写，不做远程调用。
+
+| 扩展点 | 默认 | 宿主提供自己的 |
+| --- | --- | --- |
+| 权限目录 `flare_admin_iam::api::PermissionCatalog` | 模板 server `include_str!` 自己的 `contracts/admin/permissions.catalog.json` | `PermissionCatalog::parse(include_str!(".../permissions.catalog.json"))?` 放进 `IamHost.catalog`；解析时一次校验（码、路由、内置角色、每角色上限） |
+| 租户资源 `flare_admin_kernel::api::resources::TenantResources` | `NoResources`：租户不拥有资源，会话不带资源 ID，带资源范围的审计事件一律拒绝 | 实现 `owned_by(tx, tenant)`（升序、去重、≤64）与 `owner(tx, resource)`，放进 `IamHost.resources`，并传给 `audit::api::Store::new(pool, resources)` |
+| 角色额外授权 `flare_admin_iam::api::RoleGrants` | `NoRoleGrants`：角色只有目录码 | 实现 `codes(tx, tenant, roles)`（并入租户范围的 `extended_authority`）与 `check_assignable(tx, role, assigner)`（委派分配角色前否决），放进 `IamHost.grants` |
+| 租户钩子 `flare_admin_tenancy::api::TenantHook` | `NoTenantHook` | 实现 `activity_changed(tx, tenant, active)`，在停用 / 恢复租户的同一事务里更新宿主自己的行；不建跨 schema 外键，用 `tenant_parent::lock_existing_tenant` 锁父行；作为 `tenancy::api::Postgres::new(..., hook)` 的最后一个参数 |
+| 人机验证与邮件 | 未配置 Cap / SMTP 时 `Captcha::default()`、不起邮件投递 | 宿主从自己的配置读出后传 `Captcha::new(CaptchaConfig { .. })`、`SmtpDelivery::new(SmtpConfig { .. })`；上下文 crate 不读环境变量 |
+| 初始模型 | `server/src/bootstrap/initial/schema.rs` 按依赖顺序拼接各上下文的 `api::SCHEMA` / `api::SEEDS` | 宿主把这些常量与自己上下文的 SQL 拼成自己的初始模型，不复制 |
+
+宿主还可以直接用的通用能力：`role_bindings::extended_authority`（目录码 + 宿主授权 + 资源）、`iam::api::Postgres::credential_authority`（`session:` / `pat:` 凭证存活 + 扩展权限，一个 REPEATABLE READ 快照）、`BoundStaffSessions::{command_assurance, recheck_command_assurance}`（新鲜 MFA 会话对单个命令的再认证，带审计）、`audit::api::transaction::record_change`（`<context>.<verb>` 变更证据）、`tenancy::api::Postgres::provision_tenant_in`（在调用方事务里建租户与所有者）、`Scope::of_resource`（只允许资源所属租户的员工）。
+
 ## 质量门禁
 
 ```sh
