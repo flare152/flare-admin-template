@@ -21,7 +21,7 @@ crates/<ctx>/infrastructure   PostgreSQL 读写仓储、适配器
 
 ## 路由与权限
 
-`server/src/interface/http/routes.rs` 是唯一路由表：方法、路径、处理函数、命令或查询、访问级别（匿名 / 会话 / 权限码）、标记（审计原因必填、幂等键、请求体上限）。它同时生成 axum 路由、guard 的权限判定和 `contracts/admin/fragments/platform-routes.json`；`scripts/permissions_catalog.py` 由快照生成权限目录，`scripts/management_contract.py` 校验每条路由都有契约。权限码由代码拥有，没有数据库里的菜单或路由策略。
+`server/src/interface/http/routes.rs` 是唯一路由表：IAM 行来自 `flare-admin-http` 的 `session_routes()` / `staff_routes()`，其余是模板自己的行；每行写方法、路径、处理函数、命令或查询、访问级别（匿名 / 会话 / 权限码）、标记（审计原因必填、幂等键、请求体上限、不缓存）。`flare_admin_http::router` 由它挂 axum 路由并把 guard 挂在各自的行上，`route_catalog` 由它导出 `contracts/admin/fragments/platform-routes.json`；`scripts/permissions_catalog.py` 由快照生成权限目录，`scripts/management_contract.py` 校验每条路由都有契约。权限码由代码拥有，没有数据库里的菜单或路由策略。
 
 ## 多租户与权限
 

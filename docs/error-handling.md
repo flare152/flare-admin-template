@@ -9,8 +9,9 @@
 | flare-admin-kernel::fault | FaultKind、稳定 message_key、公开 params；不依赖 HTTP 和数据库 |
 | 领域 / 应用 | 返回 Fault，禁止拼接面向用户的译文；以业务规则决定失败类型 |
 | 基础设施 | 将唯一约束、外键、服务异常转换为领域错误；内部细节仅安全记录 |
-| server/src/error.rs | 领域错误转换为 HTTP 状态；接口统一返回 ApiResult |
-| server/src/interface/http/guard/localization.rs | 翻译、参数插值、兼容旧错误、统一响应及 request_id |
+| flare-admin-http::error | 领域错误转换为 HTTP 状态；接口统一返回 ApiResult |
+| flare-admin-http::guard::localization | `Localizer`：翻译、参数插值、字段标签与宿主改写规则、统一响应及 request_id |
+| server/src/interface/http/localization.rs | 模板的语言包、字段标签与改写规则 |
 | api/errors.ts | AppError、normalizeError、errorMessage、notifyError |
 | api/http.ts | 认证恢复、响应解包、统一网络异常适配；不弹全局 toast |
 

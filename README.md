@@ -34,9 +34,10 @@ make web       # 前端 http://localhost:5188
 ```text
 crates/flare-admin-<ctx>/   一个上下文一个 crate：api.rs（对外面）、domain/、application/、infrastructure/、
                             resources/schema.sql（本上下文的初始模型，api::SCHEMA）
+crates/flare-admin-http/    通用 HTTP 层（库）：路由表类型与路由器、guard（会话、CSRF、权限、审计原因、幂等、
+                            客户端 IP）、响应本地化、员工会话与 IAM 路由
 server/                     可执行 crate flare-admin：interface/http/<ctx>/（薄处理函数 + DTO）、
-                            interface/http/routes.rs（唯一路由表）、guard/（会话、CSRF、权限、审计原因、幂等）、
-                            bootstrap/（配置、装配、初始化、数据库角色）
+                            interface/http/routes.rs（模板的路由表，含 IAM 行）、bootstrap/（配置、装配、初始化、数据库角色）
 contracts/admin/            由路由表导出的路由快照与权限目录
 contracts/management/       管理面 OpenAPI 契约（片段 + 构建产物 + 源码指纹）
 frontend/admin/             Vue 3 + Naive UI 管理前端
@@ -58,6 +59,15 @@ scripts/                    setup、权限目录与契约构建、架构与 i18n
 | 初始模型 | `server/src/bootstrap/initial/schema.rs` 按依赖顺序拼接各上下文的 `api::SCHEMA` / `api::SEEDS` | 宿主把这些常量与自己上下文的 SQL 拼成自己的初始模型，不复制 |
 
 宿主还可以直接用的通用能力：`role_bindings::extended_authority`（目录码 + 宿主授权 + 资源）、`iam::api::Postgres::credential_authority`（`session:` / `pat:` 凭证存活 + 扩展权限，一个 REPEATABLE READ 快照）、`BoundStaffSessions::{command_assurance, recheck_command_assurance_in}`（新鲜 MFA 会话对单个命令的再认证，带审计；复核在宿主的命令事务里执行并持有行锁到提交，`command_id` 由宿主去重）、`audit::api::transaction::record_change`（`<context>.<verb>` 变更证据）、`tenancy::api::Postgres::provision_tenant_in`（在调用方事务里建租户与所有者；会给调用方事务设 2 s 锁等待与 5 s 语句上限并取全局角色包锁，应在工作单元早期调用）。
+
+### HTTP 层：`flare-admin-http`
+
+通用 HTTP 层是库 crate `crates/flare-admin-http`：路由表类型、guard（宿主凭证 / 员工 cookie / 个人令牌、CSRF 双提交、权限、强制改密、审计原因、请求审计）、幂等命令、可信代理后的客户端 IP、响应本地化，以及员工会话与 IAM 路由。它只经 `api` 依赖 kernel、iam 与 audit，自己不执行 SQL。模板 server 只保留自己的非 IAM 路由模块、装配与 `main`。
+
+1. 宿主状态实现 `AdminHost`：`pool`、`staff_keys`、`trusted_proxies`、`deployment`、`captcha`、`iam_host` 是访问器；`login_settings(tenant)` 返回租户（`None` 为平台）的有效登录设置 JSON，即 `GET /auth/options` 里的 `settings`，必须带布尔 `captcha_enabled`，`site_name` / `site_name_i18n` 会抄进 `GET /me`（模板从 settings 上下文读出）。可选覆盖：`credential_sources`（默认空）、`request_correlation`（宿主信任的来源证明的请求 ID，默认 `Ok(None)` 即自己生成）、`replay_scope`（幂等重放时宿主自有路径参数的范围复核，默认 `None` 由库按 `{tenant_id}` 判定）。
+2. 路由：`routes! { METHOD "path" => handler, Command|Query, Anonymous|Session|Permission("code"), [flags]; }` 生成 `Vec<Route<S>>`，标记有 `AuditReasonRequired`、`Idempotent`、`BodyLimit(n)`、`NoStore`（凭证类响应，拒绝也带 `Cache-Control: no-store`）。宿主表 = `iam_routes()`（或分开的 `session_routes()` / `staff_routes()`，模板为保持已发布的路由顺序把自己的行夹在中间）+ 自己的行；要换掉某条 IAM 行就先过滤掉再列自己的。`router(&routes, write, read)` 挂载：查询行拿只读池上的状态，命令行、guard 与幂等拿写池上的状态，同一方法与路径出现两次即 panic。`route_catalog(&routes)` 导出 `contracts/admin/fragments/platform-routes.json` 的 `routes`（见 `server/tests/permission_route_catalog.rs`）。
+3. 宿主自己的凭证（例如网关签名的员工上下文）实现 `CredentialSource<S>::authenticate(&S, &HeaderMap)`，按顺序排在员工 cookie 与个人令牌之前：`None` 表示请求不带这种凭证，继续下一个；`Some(Err)` 直接拒绝；`Some(Ok(Authenticated { actor, credential: Credential::Host { credential_id, request_id } }))` 通过。之后 guard 照常做域名归属、权限与强制改密检查；`Host` 凭证不做 cookie CSRF（来源方已校验），`credential_id` 为 `session:<会话族>` 时可用于需要交互会话的操作，`request_id` 作为审计关联 ID。
+4. 本地化：`Localizer::new(catalogs, fallback)?`，`catalogs` 是 `{"<语言>": {"<键>": "<文案>"}}`，回退语言必须含 `guard::localization::REQUIRED_KEYS` 及所有会出现的错误键（从模板的 `server/resources/i18n/locales` 起步，把自己的键并进去）；`with_field_labels` 给 `error::required` 的字段名配标签，`with_rewrite` 把未登记的错误文本改写成带参数的登记键。最外层挂 `middleware::from_fn_with_state(localizer, guard::localization::response_language)`。
 
 ## 质量门禁
 

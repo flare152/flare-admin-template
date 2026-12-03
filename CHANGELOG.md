@@ -1,5 +1,16 @@
 # 变更记录
 
+## v0.2.2（未发布）
+
+通用 HTTP 层抽成库 crate `crates/flare-admin-http`，IM 控制台等宿主直接复用，不再各留一份副本。接入方式见 README「宿主如何接入」的 HTTP 层一节。
+
+- 新 crate 收纳 guard（凭证与域名归属、CSRF 双提交、权限、强制改密、审计原因、请求审计）、幂等命令、可信代理与客户端 IP、响应本地化、员工会话与 IAM 路由处理函数、路由表类型；只经 `api` 依赖 kernel、iam 与 audit，不执行 SQL。`check-architecture.py` 把它当库检查：依赖只限这三个 crate 的 `api`、不得出现 SQL、上下文 crate 不得依赖它（带自测）。
+- 公开面：`AdminHost`（宿主状态，`login_settings` 端口取代对 settings 上下文的直接依赖）、`CredentialSource<S>` 与 `Credential::Host`、`Route<S>` 与 `routes!`、`router(&routes, write, read)`、`route_catalog`、`iam_routes` / `session_routes` / `staff_routes`、`Actor`、`ApiError`、响应信封 `Envelope` / `ok`、`Localizer`、`StaffKeys`。
+- 一张路由表：模板表 = IAM 行 + 模板自己的行，guard 直接挂在各自的行上；`permissions_catalog.py`、`management_contract.py` 与路由快照同时读 crate 与 server 两处表行，生成的 `contracts/admin/*` 与管理契约除源码指纹（`source_files`、`x-source-files`、`.sources.json`）外不变。
+- 从 IM 控制台移植的通用能力：宿主凭证源（取代控制台写死的网关员工上下文分支，`credential_id` 为 `session:<会话族>` 时可做交互会话再认证）、宿主证明的请求关联 ID（`AdminHost::request_correlation`，与凭证携带的 ID 不一致即拒绝）、审计原因保留原始编码供转发（`AuditReason::require_encoded`）、幂等重放的宿主范围复核（`AdminHost::replay_scope`）、`guard::scope::audited` 给响应标注目标租户。
+- 行为变化：凭证类响应的 `no-store` 由路由标记 `Flag::NoStore` 声明，不再按控制台的应用凭证路径硬编码；本地化的字段标签与插件安装冲突改写移到模板 server，经 `Localizer::with_field_labels` / `with_rewrite` 注册；`StaffKeys` 的错误文本不再提环境变量名。
+- 删除无调用方的 RBAC 调用方提取器与旧响应类型（`guard/rbac/`）以及未用到的路由查找 `find`。
+
 ## v0.2.1（2026-12-03）
 
 宿主扩展点：模板零宿主代码可独立运行，IM 控制台等宿主通过下列端口接入，全部经各 crate 的 `api.rs` 暴露。接入方式见 README「宿主如何接入」。
