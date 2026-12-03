@@ -2,7 +2,7 @@ use crate::iam::browser::{self, StaffCredentialSource};
 use crate::{
     error::{ApiError, ApiResult, ok},
     guard::access::Actor,
-    host::AdminHost,
+    host::{AdminHost, LoginSettings},
 };
 use axum::{
     Json,
@@ -67,8 +67,8 @@ pub(crate) async fn profile_payload<S: AdminHost>(s: &S, a: &Actor) -> Result<Va
         .map_err(|_| ApiError::bad("error.profile.serialize"))?;
     profile["app_mode"] = json!(s.deployment().mode);
     let settings = s.login_settings(a.tenant_id.as_deref()).await?;
-    profile["site_name"] = settings["site_name"].clone();
-    profile["site_name_i18n"] = settings["site_name_i18n"].clone();
+    profile["site_name"] = json!(settings.site_name);
+    profile["site_name_i18n"] = json!(settings.site_name_i18n);
     Ok(profile)
 }
 pub async fn update_me<S: AdminHost>(
@@ -95,13 +95,6 @@ pub(crate) fn login_domains<S: AdminHost>(
         pool: s.pool().clone(),
     })
 }
-/// The host's `captcha_enabled` sign-in switch; a settings document without it is refused.
-fn captcha_enabled(settings: &Value) -> Result<bool, ApiError> {
-    settings["captcha_enabled"].as_bool().ok_or_else(|| {
-        tracing::error!("host sign-in settings carry no boolean captcha_enabled");
-        flare_admin_kernel::api::Error::Unavailable.into()
-    })
-}
 pub fn host(h: &HeaderMap) -> Result<String, ApiError> {
     let raw = h
         .get("host")
@@ -115,7 +108,7 @@ pub fn host(h: &HeaderMap) -> Result<String, ApiError> {
 pub(crate) async fn login_policy<S: AdminHost>(
     s: &S,
     h: &HeaderMap,
-) -> Result<(LoginPolicy, Value), ApiError> {
+) -> Result<(LoginPolicy, LoginSettings), ApiError> {
     let host = host(h)?;
     let allow_platform = s.deployment().mode == flare_admin_iam::api::AppMode::Multi
         && s.deployment().entry_hosts.contains(&host);
@@ -129,7 +122,7 @@ pub(crate) async fn login_policy<S: AdminHost>(
                     tenant_id: None,
                     tenant_code: None,
                     allow_platform: true,
-                    captcha_enabled: captcha_enabled(&effective)?,
+                    captcha_enabled: effective.captcha_enabled,
                 },
                 effective,
             ));
@@ -137,25 +130,23 @@ pub(crate) async fn login_policy<S: AdminHost>(
         Err(error) => return Err(error.into()),
     };
     let mut effective = s.login_settings(Some(&realm.tenant_id)).await?;
-    let mut captcha = captcha_enabled(&effective)?;
     // The shared entry must satisfy both accepted account scopes before credentials are checked.
     if allow_platform {
-        captcha |= captcha_enabled(&s.login_settings(None).await?)?;
-        effective["captcha_enabled"] = json!(captcha);
+        effective.captcha_enabled |= s.login_settings(None).await?.captcha_enabled;
     }
     Ok((
         LoginPolicy {
             tenant_id: Some(realm.tenant_id),
             tenant_code: Some(realm.tenant_code),
             allow_platform,
-            captcha_enabled: captcha,
+            captcha_enabled: effective.captcha_enabled,
         },
         effective,
     ))
 }
 pub async fn options<S: AdminHost>(State(s): State<S>, h: HeaderMap) -> Result<Response, ApiError> {
     let (_, effective) = login_policy(&s, &h).await?;
-    let captcha = s.captcha().public_options(captcha_enabled(&effective)?);
+    let captcha = s.captcha().public_options(effective.captcha_enabled);
     let mut response = ok(json!({
         "mode": s.deployment().mode,
         "settings": effective,

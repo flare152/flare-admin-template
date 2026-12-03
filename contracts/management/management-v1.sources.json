@@ -15,8 +15,8 @@
   "operations": 89,
   "sha256": "a40016483809587bbd1460dffd5265dda0d5d353f8e7e968a45e2a8f9c51539b",
   "sources": {
-    "contracts/admin/fragments/platform-routes.json": "51f2742efa97a1b30c1004797a8aec31c5baf170d99d72c7773b7d8095d8cf3a",
-    "contracts/admin/permissions.catalog.json": "858d3f120950b2ec510f429eed63a913f63dc861b1c518f1487b276a9d32619c",
+    "contracts/admin/fragments/platform-routes.json": "9ab3f13b5b7498ac4ebcfce7ffc38f9ba82c7473e401a4f5052392b1df1b7f6e",
+    "contracts/admin/permissions.catalog.json": "d1f5394be1e35088705501434dbeae79a2730cdcba94514a0fc94bdf9575d838",
     "crates/flare-admin-asset/src/application/queries.rs": "41566cc460035f0ab2a3cb570b06199d1790960f4dd219d2bd80c9845f1d355c",
     "crates/flare-admin-asset/src/domain.rs": "90ae08f5d96a87034c75ed639a962b026e1bf5ef930b4daf5fcc4b1b0e28ca0c",
     "crates/flare-admin-asset/src/infrastructure.rs": "8cb40d04c5e995742565e6acc95a5d6300eff07684fe16a2fbe0d595aa08bfa8",
@@ -36,7 +36,7 @@
     "crates/flare-admin-http/src/guard/audit_reason.rs": "3c119ba7c860d75a23570f042b9cf9e6c6d5eca89ee45aa1f1e4f8ece32ec231",
     "crates/flare-admin-http/src/guard/localization.rs": "bd769284a6cb51d3b0b8d0e06af76cd8afbfd87facbdd136626f27a704d76918",
     "crates/flare-admin-http/src/guard/scope.rs": "08e26315a3d05166dbb27e0ad6225220f506c29eb2d608fc4830c6f7c6062785",
-    "crates/flare-admin-http/src/iam/auth.rs": "46b344df3b6f227115200eec6a8c25b98cc02b05a97e6c9007adfd358ce4c9d9",
+    "crates/flare-admin-http/src/iam/auth.rs": "bf3818bf936cc57f740d036166cde7a07cf392d6cdf396a89874e216b70d4a99",
     "crates/flare-admin-http/src/iam/browser.rs": "616e2b4701146d7e4bfce50a716dc270ea46aecb052d3ad6f6842747d199962b",
     "crates/flare-admin-http/src/iam/jit.rs": "734eaedf9d48a647b897468c7ecf69da0efcd28ea9a5431a8e2d3bf894009afe",
     "crates/flare-admin-http/src/iam/mail.rs": "3f4f08b050eb1ca27d218ffdf87c02d7ee0cfed75d8de2beb9df86f4b938feff",
@@ -97,7 +97,7 @@
     "server/src/interface/http/notices/mod.rs": "3e92f624d4a185fc50b03e00892047c16305c2b39cf85e65de47f7dc95f3ac52",
     "server/src/interface/http/routes.rs": "16dda19448e8a714932a589a530559b764efc42234a13d2d803f0f6d1a28e0c4",
     "server/src/interface/http/settings/mod.rs": "83aa1764e06df43137de50d4a9d4ea535cfe7ec4803b6385a2cd7d7e1a151a58",
-    "server/src/lib.rs": "3c46974b446ecc43ed24cfc91ad17116d6b279356cfec21ff3d428da5b742d42"
+    "server/src/lib.rs": "76dcdd70242b82f2737952c82ff60f05752af741f1fe0abe1316e18634ca22f8"
   },
   "version": "1.0.0"
 }

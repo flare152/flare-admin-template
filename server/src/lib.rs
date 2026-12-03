@@ -56,13 +56,25 @@ impl flare_admin_http::AdminHost for AppState {
     async fn login_settings(
         &self,
         tenant: Option<&str>,
-    ) -> Result<serde_json::Value, flare_admin_http::ApiError> {
-        let effective = bootstrap::wire::kernel::settings(self)
-            .get(tenant)
-            .await?
-            .effective;
-        Ok(serde_json::json!(effective))
+    ) -> Result<flare_admin_http::LoginSettings, flare_admin_http::ApiError> {
+        sign_in_settings(
+            bootstrap::wire::kernel::settings(self)
+                .get(tenant)
+                .await?
+                .effective,
+        )
     }
+}
+
+/// The settings context's effective values as the HTTP layer's sign-in settings: the fields it
+/// reads are typed there, the rest of the sign-in page's fields travel in `extra`.
+fn sign_in_settings(
+    effective: flare_admin_settings::api::Effective,
+) -> Result<flare_admin_http::LoginSettings, flare_admin_http::ApiError> {
+    serde_json::from_value(serde_json::json!(effective)).map_err(|error| {
+        tracing::error!(%error, "sign-in settings do not fit LoginSettings");
+        flare_admin_kernel::api::Error::Unavailable.into()
+    })
 }
 
 /// Permission codes that never enter a tenant permission pool: platform-only menu roots, tenant
@@ -110,4 +122,23 @@ pub fn probes() -> Router<AppState> {
                 }
             }),
         )
+}
+
+#[cfg(test)]
+mod tests {
+    /// `GET /auth/options` publishes the settings unchanged and `/me` reads the typed fields.
+    #[test]
+    fn sign_in_settings_keep_every_effective_field() {
+        let effective = flare_admin_settings::api::Effective::default();
+        let expected = serde_json::json!(effective);
+        let settings = super::sign_in_settings(effective).unwrap();
+        assert_eq!(serde_json::json!(settings), expected);
+        assert_eq!(settings.site_name, expected["site_name"]);
+        assert_eq!(
+            serde_json::json!(settings.site_name_i18n),
+            expected["site_name_i18n"]
+        );
+        assert!(settings.extra.contains_key("login_title"));
+        assert!(!settings.extra.contains_key("captcha_enabled"));
+    }
 }

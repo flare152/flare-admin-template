@@ -7,9 +7,10 @@ use crate::{
 use axum::http::{HeaderMap, Method};
 use flare_admin_iam::api::{Actor, Captcha, Deployment, IamHost};
 use flare_admin_kernel::api::TenantId;
-use serde_json::Value;
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 use sqlx::PgPool;
-use std::{future::Future, sync::Arc};
+use std::{collections::BTreeMap, future::Future, sync::Arc};
 
 /// The host's request state. [`crate::router`] takes two values of it: one over the write pool
 /// for commands, the guard and idempotency, and one over the read-only pool for query routes, so
@@ -23,13 +24,11 @@ pub trait AdminHost: Clone + Send + Sync + 'static {
     fn captcha(&self) -> &Captcha;
     fn iam_host(&self) -> &IamHost;
 
-    /// The effective sign-in settings of a tenant (`None`: the platform's own), as the JSON
-    /// document `GET /auth/options` publishes under `settings`. It must carry a boolean
-    /// `captcha_enabled`; `site_name` and `site_name_i18n` are copied into `GET /me`.
+    /// The effective sign-in settings of a tenant (`None`: the platform's own).
     fn login_settings(
         &self,
         tenant: Option<&str>,
-    ) -> impl Future<Output = Result<Value, ApiError>> + Send;
+    ) -> impl Future<Output = Result<LoginSettings, ApiError>> + Send;
 
     /// Host credentials, tried in order before the staff cookie and the personal token.
     fn credential_sources(&self) -> &[Arc<dyn CredentialSource<Self>>] {
@@ -60,6 +59,20 @@ pub trait AdminHost: Clone + Send + Sync + 'static {
     ) -> impl Future<Output = Option<Result<Option<TenantId>, ApiError>>> + Send {
         async { None }
     }
+}
+
+/// A tenant's effective sign-in settings. `GET /auth/options` publishes the whole value under
+/// `settings` (the typed fields next to `extra`); sign-in, password mail and invitations read
+/// `captcha_enabled`; `GET /me` copies `site_name` and `site_name_i18n`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct LoginSettings {
+    pub captcha_enabled: bool,
+    pub site_name: String,
+    /// `site_name` per language tag.
+    pub site_name_i18n: BTreeMap<String, String>,
+    /// Further fields the sign-in page shows (titles, descriptions), published as they are.
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
 }
 
 /// A staff credential the host verifies itself (a signed context from its own gateway, say).
@@ -154,6 +167,27 @@ mod tests {
         assert_eq!(refused.status, StatusCode::UNAUTHORIZED);
         // Without the header both sources decline and the request carries no other credential.
         assert!(authenticate(&host, &headers(None)).await.is_err());
+    }
+
+    #[test]
+    fn login_settings_publish_typed_fields_next_to_the_extra_ones() {
+        let settings: crate::LoginSettings = serde_json::from_value(serde_json::json!({
+            "captcha_enabled": true, "site_name": "Admin", "site_name_i18n": {"en-US": "Admin"},
+            "login_title": "Sign in"
+        }))
+        .unwrap();
+        assert!(settings.captcha_enabled);
+        assert_eq!(settings.extra.len(), 1);
+        assert_eq!(
+            serde_json::json!(settings),
+            serde_json::json!({"captcha_enabled": true, "site_name": "Admin",
+                "site_name_i18n": {"en-US": "Admin"}, "login_title": "Sign in"})
+        );
+        // The fields the guard reads are required, never inferred.
+        assert!(
+            serde_json::from_value::<crate::LoginSettings>(serde_json::json!({"site_name": "x"}))
+                .is_err()
+        );
     }
 
     #[test]

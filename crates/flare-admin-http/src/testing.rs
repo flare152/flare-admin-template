@@ -4,7 +4,7 @@
 use crate::{
     error::ApiError,
     guard::client_ip::TrustedProxies,
-    host::{AdminHost, CredentialSource},
+    host::{AdminHost, CredentialSource, LoginSettings},
     iam::session::{Authenticated, Credential, StaffKeys},
 };
 use axum::http::{HeaderMap, Method};
@@ -12,7 +12,6 @@ use flare_admin_iam::api::{
     Actor, AppMode, Captcha, Deployment, IamHost, NoRoleGrants, PermissionCatalog,
 };
 use flare_admin_kernel::api::{TenantId, resources::NoResources};
-use serde_json::{Value, json};
 use std::sync::Arc;
 
 pub const ENTRY: &str = "admin.example";
@@ -85,8 +84,11 @@ impl AdminHost for FakeHost {
     fn iam_host(&self) -> &IamHost {
         &self.iam
     }
-    async fn login_settings(&self, _tenant: Option<&str>) -> Result<Value, ApiError> {
-        Ok(json!({"captcha_enabled": false, "site_name": "Fixture"}))
+    async fn login_settings(&self, _tenant: Option<&str>) -> Result<LoginSettings, ApiError> {
+        Ok(LoginSettings {
+            site_name: "Fixture".into(),
+            ..Default::default()
+        })
     }
     fn credential_sources(&self) -> &[Arc<dyn CredentialSource<Self>>] {
         &self.sources

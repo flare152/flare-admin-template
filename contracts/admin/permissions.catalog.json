@@ -966,7 +966,7 @@
     "crates/flare-admin-http/src/iam/mod.rs": "41d4ede92e0440ec0385e1f5f0075fdc7d57e5da1f9f2f58002454330c21c1d5",
     "crates/flare-admin-http/src/route.rs": "38f918e40979d79f09c8efb578080b4a35f761cc3b0d74ac5851766da3c86a54",
     "server/src/interface/http/routes.rs": "16dda19448e8a714932a589a530559b764efc42234a13d2d803f0f6d1a28e0c4",
-    "server/src/lib.rs": "3c46974b446ecc43ed24cfc91ad17116d6b279356cfec21ff3d428da5b742d42"
+    "server/src/lib.rs": "76dcdd70242b82f2737952c82ff60f05752af741f1fe0abe1316e18634ca22f8"
   },
   "version": 1
 }

@@ -15,7 +15,7 @@ pub mod route;
 pub use error::{ApiError, ApiResult, Envelope, ok};
 pub use flare_admin_iam::api::Actor;
 pub use guard::localization::Localizer;
-pub use host::{AdminHost, CredentialSource};
+pub use host::{AdminHost, CredentialSource, LoginSettings};
 pub use iam::session::{Authenticated, Credential, StaffKeys};
 pub use iam::{iam_routes, session_routes, staff_routes};
 pub use route::{Access, Flag, Kind, Route, route_catalog, router};
