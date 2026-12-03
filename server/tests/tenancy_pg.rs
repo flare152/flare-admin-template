@@ -125,6 +125,14 @@ async fn tenant_provisioning_and_hook_follow_the_callers_transaction() {
         .provision_tenant_in(&mut InTx::new(&mut tx), &actor, input("tn-rolled"))
         .await
         .unwrap();
+    // The caller's transaction now runs under the tenancy limits.
+    let (lock, statement): (String, String) = sqlx::query_as(
+        "SELECT current_setting('lock_timeout'),current_setting('statement_timeout')",
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .unwrap();
+    assert_eq!((lock.as_str(), statement.as_str()), ("2s", "5s"));
     tx.rollback().await.unwrap();
     assert!(!exists(&pool, "tn-rolled").await);
     let mut tx = pool.begin().await.unwrap();

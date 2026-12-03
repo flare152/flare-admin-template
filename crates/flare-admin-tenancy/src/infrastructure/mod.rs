@@ -52,6 +52,10 @@ impl Postgres {
     /// the tenant together with its own writes (an onboarding unit of work). The same
     /// authorization, IAM provisioning, role-bundle intent and audit as `create_tenant`, without
     /// its request-key replay: the caller's command owns idempotency. The caller commits.
+    ///
+    /// It takes IAM's global role-bundle lock, held until the caller commits, and caps the
+    /// rest of the caller's transaction at a 2 s lock wait and a 5 s statement (or the
+    /// stricter limits already set). Call it early in the unit of work, before slow work.
     pub async fn provision_tenant_in(
         &self,
         tx: &mut InTx<'_>,
@@ -62,8 +66,10 @@ impl Postgres {
         let (code, name) = (code(&input.code)?, name(&input.name)?);
         let owner = prepare_owner(input.owner).await?;
         let tx = tx.transaction();
-        authorize_creation(tx, actor).await?;
-        let (tenant_id, _) = self.provision(tx, actor, code, name, owner).await?;
+        limit(tx).await?;
+        let mut fence = RoleBundleTransaction::lock(tx).await?;
+        authorize_creation(&mut fence, actor).await?;
+        let (tenant_id, _) = self.provision(fence, actor, code, name, owner).await?;
         tenant(tx, &tenant_id).await
     }
 
@@ -71,7 +77,7 @@ impl Postgres {
     /// role-bundle intent and records the audit effects, all in `tx`.
     async fn provision(
         &self,
-        tx: &mut Transaction<'static, Pg>,
+        mut fence: RoleBundleTransaction<'_, 'static>,
         actor: &Actor,
         code: &str,
         name: &str,
@@ -79,7 +85,6 @@ impl Postgres {
     ) -> Result<(String, String)> {
         let tenant_id = flare_admin_kernel::snowflake::global_next_id_string()?;
         let owner_id = owner.id.clone();
-        let mut fence = RoleBundleTransaction::lock(tx).await?;
         sqlx::query(
             "INSERT INTO platform_catalog.tenants(id,code,name,settings) VALUES($1,$2,$3,'{}')",
         )
@@ -97,15 +102,12 @@ impl Postgres {
         )
         .await?;
         staff.verify_in_tx(fence.transaction()).await?;
-        fence
-            .prepare_persisted(&self.keys, self.outbox.as_ref(), true)
-            .await?;
         for (aggregate, id, action) in [
             ("tenant", tenant_id.as_str(), "created"),
             ("employee", owner_id.as_str(), "initial_owner_created"),
         ] {
             flare_admin_audit::api::transaction::record(
-                tx,
+                fence.transaction(),
                 &actor.id,
                 Some(&tenant_id),
                 None,
@@ -115,12 +117,14 @@ impl Postgres {
             )
             .await?;
         }
+        fence
+            .prepare_persisted(&self.keys, self.outbox.as_ref(), true)
+            .await?;
         Ok((tenant_id, owner_id))
     }
     async fn tx(&self) -> Result<Transaction<'static, Pg>> {
         let mut tx = self.pool.begin().await.map_err(storage)?;
-        sqlx::query("SELECT set_config('lock_timeout',LEAST(COALESCE(NULLIF((SELECT setting::bigint FROM pg_settings WHERE name='lock_timeout'),0),2000),2000)::text||'ms',true),set_config('statement_timeout',LEAST(COALESCE(NULLIF((SELECT setting::bigint FROM pg_settings WHERE name='statement_timeout'),0),5000),5000)::text||'ms',true)")
-            .execute(&mut *tx).await.map_err(storage)?;
+        limit(&mut tx).await?;
         Ok(tx)
     }
 }
@@ -165,21 +169,22 @@ impl TenantRepository for Postgres {
         let password = input.owner.password.clone();
         let owner = prepare_owner(input.owner).await?;
         let mut tx = self.tx().await?;
-        authorize_creation(&mut tx, actor).await?;
+        let mut fence = RoleBundleTransaction::lock(&mut tx).await?;
+        authorize_creation(&mut fence, actor).await?;
         if let Some(row) = sqlx::query("SELECT tenant_id,owner_id,input,created_by FROM platform_catalog.tenant_creations WHERE request_key=$1")
-            .bind(key).fetch_optional(&mut *tx).await.map_err(storage)?
+            .bind(key).fetch_optional(&mut **fence.transaction()).await.map_err(storage)?
         {
             if row.get::<Value, _>("input") != fingerprint
                 || row.get::<String, _>("created_by") != actor.id
-                || !flare_admin_iam::api::owner_password_matches(&mut tx, &row.get::<String, _>("owner_id"), &password).await?
+                || !flare_admin_iam::api::owner_password_matches(fence.transaction(), &row.get::<String, _>("owner_id"), &password).await?
             {
                 return Err(Error::Conflict("idempotency key already used with another request".into()));
             }
-            let value = tenant(&mut tx, &row.get::<String, _>("tenant_id")).await?;
+            let value = tenant(fence.transaction(), &row.get::<String, _>("tenant_id")).await?;
             tx.commit().await.map_err(storage)?;
             return Ok(value);
         }
-        let (tenant_id, owner_id) = self.provision(&mut tx, actor, code, name, owner).await?;
+        let (tenant_id, owner_id) = self.provision(fence, actor, code, name, owner).await?;
         sqlx::query("INSERT INTO platform_catalog.tenant_creations(request_key,tenant_id,owner_id,input,created_by) VALUES($1,$2,$3,$4,$5)")
             .bind(key).bind(&tenant_id).bind(&owner_id).bind(fingerprint).bind(&actor.id)
             .execute(&mut *tx).await.map_err(write_error)?;
@@ -256,9 +261,19 @@ impl TenantRepository for Postgres {
     }
 }
 
+/// This context's transaction limits: at most a 2 s lock wait and a 5 s statement, never
+/// loosening stricter inherited ones; `set_config(.., true)` keeps them local to `tx`.
+async fn limit(tx: &mut Transaction<'_, Pg>) -> Result<()> {
+    sqlx::query("SELECT set_config('lock_timeout',LEAST(COALESCE(NULLIF((SELECT setting::bigint FROM pg_settings WHERE name='lock_timeout'),0),2000),2000)::text||'ms',true),set_config('statement_timeout',LEAST(COALESCE(NULLIF((SELECT setting::bigint FROM pg_settings WHERE name='statement_timeout'),0),5000),5000)::text||'ms',true)")
+        .execute(&mut **tx).await.map_err(storage)?;
+    Ok(())
+}
+
 /// Platform staff holding the creation permission, under the IAM publisher fence.
-async fn authorize_creation(tx: &mut Transaction<'static, Pg>, actor: &Actor) -> Result<()> {
-    let mut fence = RoleBundleTransaction::lock(tx).await?;
+async fn authorize_creation(
+    fence: &mut RoleBundleTransaction<'_, 'static>,
+    actor: &Actor,
+) -> Result<()> {
     authorize(fence.transaction(), actor, None, TENANTS_CREATE).await?;
     if actor.tenant_id.is_some() {
         return Err(Error::Forbidden);
