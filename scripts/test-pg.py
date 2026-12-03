@@ -190,11 +190,13 @@ def suites(platform, bare, scratch):
                 "PLATFORM_CONTEXT_TEST_OWNER": owner,
                 "PLATFORM_CONTEXT_TEST_DATABASE_OWNER": migrator}
 
-    def tenancy():
-        database, owner, migrator, runtime = context("tn")
-        return {"PLATFORM_CONTEXT_TEST_DATABASE_URL": platform.url(runtime, database),
-                "PLATFORM_CONTEXT_TEST_OWNER": owner,
-                "PLATFORM_CONTEXT_TEST_DATABASE_OWNER": migrator}
+    def runtime_context(lane):
+        def fixture():
+            database, owner, migrator, runtime = context(lane)
+            return {"PLATFORM_CONTEXT_TEST_DATABASE_URL": platform.url(runtime, database),
+                    "PLATFORM_CONTEXT_TEST_OWNER": owner,
+                    "PLATFORM_CONTEXT_TEST_DATABASE_OWNER": migrator}
+        return fixture
 
     def settings(lane, epoch):
         def fixture():
@@ -223,7 +225,7 @@ def suites(platform, bare, scratch):
     yield "initial_schema", initial, ["-p", "flare-admin", "--lib", "bootstrap::initial::schema"]
     yield "audit_postgres", audit, ["-p", "flare-admin-audit", "--test", "audit_postgres"]
     yield "kernel_scheduler_pg", scheduler, [*server, "kernel_scheduler_pg"]
-    yield "tenancy_pg", tenancy, [*server, "tenancy_pg"]
+    yield "tenancy_pg", runtime_context("tn"), [*server, "tenancy_pg"]
     for lane, epoch, case in (("sad_basic", "initial", "basic"),
                               ("sad_basic", "fk_removed_fixture", "basic"),
                               ("sad_cancel", "initial", "cancel")):
@@ -237,6 +239,9 @@ def suites(platform, bare, scratch):
            [*server, "staff_mfa_business_pg"])
     for name in ("permission_catalog_pg", "role_bundle_borrowed_pg", "role_bindings_target_pg"):
         yield name, catalog, [*server, name]
+    # Context CRUD suites: the asset example and every module flare-codegen generates.
+    yield "asset_pg", runtime_context("cr"), ["-p", "flare-admin-asset", "--test", "asset_pg"]
+    # flare-codegen registers each generated context's CRUD suite above this line.
 
 
 def main():

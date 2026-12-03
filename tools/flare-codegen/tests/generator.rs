@@ -87,6 +87,14 @@ fn registers_the_context_in_every_shared_file() {
     );
     has("server/src/interface/http/mod.rs", "pub mod test_asset;");
     has(
+        "scripts/test-pg.py",
+        "    yield \"test_asset_pg\", runtime_context(\"cr\"), [\"-p\", \"flare-admin-test-asset\", \"--test\", \"test_asset_pg\"]\n    # flare-codegen registers",
+    );
+    has(
+        "crates/flare-admin-test-asset/tests/test_asset_pg.rs",
+        "#[ignore = \"requires the disposable context database from scripts/test-pg.py\"]",
+    );
+    has(
         "server/src/interface/http/routes.rs",
         "DELETE \"/api/v1/admin/system/test-assets/{id}\" => crate::interface::http::test_asset::delete, Command, Permission(\"admin:test-assets:delete\"), [];",
     );

@@ -9,3 +9,6 @@ flare-admin-kernel = { path = "../flare-admin-kernel" }
 async-trait.workspace = true
 serde.workspace = true
 sqlx.workspace = true
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt"] }

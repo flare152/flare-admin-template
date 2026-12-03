@@ -376,6 +376,10 @@ pub fn files(spec: &ModuleSpec) -> Result<BTreeMap<String, String>> {
             format!("{base}/src/infrastructure.rs"),
             include_str!("../templates/infrastructure.rs.tpl"),
         ),
+        (
+            format!("{base}/tests/{snake}_pg.rs"),
+            include_str!("../templates/pg.rs.tpl"),
+        ),
         (http.clone(), include_str!("../templates/http.rs.tpl")),
         (
             format!("frontend/admin/src/api/{name}.ts"),

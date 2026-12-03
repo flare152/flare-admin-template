@@ -799,6 +799,7 @@ dependencies = [
  "flare-admin-kernel",
  "serde",
  "sqlx",
+ "tokio",
 ]
 
 [[package]]

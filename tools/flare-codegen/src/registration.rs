@@ -4,7 +4,7 @@ use crate::{Error, Result, domain::ModuleSpec};
 use std::collections::BTreeMap;
 
 /// Shared host files the generator reads and edits; the snapshot keeps their text.
-pub const SHARED: [&str; 12] = [
+pub const SHARED: [&str; 13] = [
     "Cargo.toml",
     "server/Cargo.toml",
     "server/src/interface/http/mod.rs",
@@ -17,6 +17,7 @@ pub const SHARED: [&str; 12] = [
     "frontend/admin/src/router/index.ts",
     "frontend/admin/src/i18n/index.ts",
     "frontend/admin/src/i18n/config.json",
+    "scripts/test-pg.py",
 ];
 /// Read only, for conflict checks: the IAM route table.
 pub const IAM_ROUTES: &str = "crates/flare-admin-http/src/iam/mod.rs";
@@ -319,6 +320,24 @@ pub fn edits(
         &format!("\n            \"{owner}\","),
     )?;
     put(path, text);
+
+    let path = "scripts/test-pg.py";
+    let text = source(path)?;
+    let at = unique(
+        text,
+        path,
+        "    # flare-codegen registers each generated context's CRUD suite above this line.\n",
+    )?;
+    put(
+        path,
+        insert(
+            text,
+            at,
+            &format!(
+                "    yield \"{snake}_pg\", runtime_context(\"cr\"), [\"-p\", \"{crate_name}\", \"--test\", \"{snake}_pg\"]\n"
+            ),
+        ),
+    );
 
     let path = "frontend/admin/src/router/menu.ts";
     let entry = format!(

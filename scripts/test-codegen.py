@@ -6,8 +6,9 @@ In the copy it runs the user's post-generate steps (`cargo check --workspace` to
 in Cargo.lock, `make contract`) and then the gates: cargo check / clippy -D warnings / fmt, the
 generated crate's and the server's tests, the architecture, i18n, permission catalog and
 Management contract checks, and the frontend format check, i18n test, `npm test` and
-`npm run build`. `--pg` also runs the initial-schema and runtime-pool PostgreSQL suites through
-scripts/test-pg.py (private clusters on 19886/19887, never 5432/5433, no containers).
+`npm run build`. `--pg` also runs the initial-schema, runtime-pool and the generated context's
+CRUD PostgreSQL suites through scripts/test-pg.py (private clusters on 19886/19887, never
+5432/5433, no containers).
 
 The frontend reuses this template's node_modules through a symlink; Cargo builds into a
 temporary CARGO_TARGET_DIR. The copy and its target are deleted on exit, also on failure.
@@ -85,7 +86,8 @@ def main():
         ]
         if pg:
             steps += [(["python3", "scripts/test-pg.py", "initial_schema"], project),
-                      (["python3", "scripts/test-pg.py", "pools"], project)]
+                      (["python3", "scripts/test-pg.py", "pools"], project),
+                      (["python3", "scripts/test-pg.py", "article_pg"], project)]
         for command, cwd in steps:
             run(command, cwd, env)
         print(f"PASS: {SPEC} generated into a template copy and passed {len(steps) - 3} gates")
