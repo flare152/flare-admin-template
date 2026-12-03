@@ -12,6 +12,61 @@ pub struct Config {
     pub bind: SocketAddr,
     pub trusted_proxies: crate::interface::http::guard::client_ip::TrustedProxies,
     pub deployment: flare_admin_iam::api::Deployment,
+    /// Cap human verification (`CAP_*`); unconfigured when neither key is set.
+    pub captcha: flare_admin_iam::api::Captcha,
+    /// The staff-mail SMTP relay (`FLARE_STAFF_SMTP_*`), when one is configured.
+    pub smtp: Option<flare_admin_iam::api::SmtpConfig>,
+}
+
+/// Reads one non-empty variable.
+fn var(name: &str) -> Option<String> {
+    env::var(name).ok().filter(|value| !value.is_empty())
+}
+
+/// Missing Cap keys are supported while policies are off. A partial configuration fails
+/// startup instead of hiding a typo. Errors name variables, never values.
+fn captcha(read: impl Fn(&str) -> Option<String>) -> anyhow::Result<flare_admin_iam::api::Captcha> {
+    let (site_key, secret) = (read("CAP_SITE_KEY"), read("CAP_SECRET_KEY"));
+    if site_key.is_none() && secret.is_none() {
+        return Ok(flare_admin_iam::api::Captcha::default());
+    }
+    let need = |value: Option<String>, name: &str| {
+        value.ok_or_else(|| anyhow::anyhow!("missing Cap configuration: {name}"))
+    };
+    flare_admin_iam::api::Captcha::new(flare_admin_iam::api::CaptchaConfig {
+        internal_url: need(read("CAP_INTERNAL_URL"), "CAP_INTERNAL_URL")?,
+        public_url: need(read("CAP_PUBLIC_URL"), "CAP_PUBLIC_URL")?,
+        site_key: need(site_key, "CAP_SITE_KEY")?,
+        secret: zeroize::Zeroizing::new(need(secret, "CAP_SECRET_KEY")?),
+    })
+}
+
+/// The SMTP relay when `FLARE_STAFF_SMTP_HOST` is set; the port defaults to 587 and the
+/// username and password come together or not at all.
+fn smtp(
+    read: impl Fn(&str) -> Option<String>,
+) -> anyhow::Result<Option<flare_admin_iam::api::SmtpConfig>> {
+    let Some(host) = read("FLARE_STAFF_SMTP_HOST") else {
+        return Ok(None);
+    };
+    let invalid = || anyhow::anyhow!("staff SMTP configuration is invalid");
+    let credentials = match (
+        read("FLARE_STAFF_SMTP_USERNAME"),
+        read("FLARE_STAFF_SMTP_PASSWORD"),
+    ) {
+        (Some(user), Some(password)) => Some((user, zeroize::Zeroizing::new(password))),
+        (None, None) => None,
+        _ => return Err(invalid()),
+    };
+    Ok(Some(flare_admin_iam::api::SmtpConfig {
+        host,
+        port: match read("FLARE_STAFF_SMTP_PORT") {
+            Some(port) => port.parse().map_err(|_| invalid())?,
+            None => 587,
+        },
+        from: read("FLARE_STAFF_SMTP_FROM").ok_or_else(invalid)?,
+        credentials,
+    }))
 }
 
 pub(crate) fn signing_key(
@@ -134,6 +189,8 @@ impl Config {
             "APP_ENTRY_HOSTS must contain an application host"
         );
         Ok(Self {
+            captcha: captcha(var)?,
+            smtp: smtp(var)?,
             deployment: flare_admin_iam::api::Deployment {
                 mode,
                 entry_hosts,
@@ -155,6 +212,60 @@ impl Config {
 
 #[cfg(test)]
 mod tests {
+    fn reader(pairs: &'static [(&'static str, &'static str)]) -> impl Fn(&str) -> Option<String> {
+        move |name| {
+            pairs
+                .iter()
+                .find(|(key, _)| *key == name)
+                .map(|(_, value)| value.to_string())
+        }
+    }
+
+    #[test]
+    fn captcha_is_unconfigured_without_keys_and_partial_configuration_fails() {
+        assert!(super::captcha(reader(&[])).is_ok());
+        let Err(partial) = super::captcha(reader(&[("CAP_SITE_KEY", "site")])) else {
+            panic!("a partial Cap configuration must fail");
+        };
+        assert!(partial.to_string().contains("CAP_INTERNAL_URL"));
+        assert!(
+            super::captcha(reader(&[
+                ("CAP_SITE_KEY", "site"),
+                ("CAP_SECRET_KEY", "secret"),
+                ("CAP_INTERNAL_URL", "http://127.0.0.1:3000"),
+                ("CAP_PUBLIC_URL", "https://cap.example"),
+            ]))
+            .is_ok()
+        );
+    }
+
+    #[test]
+    fn smtp_reads_its_relay_and_requires_paired_credentials() {
+        assert!(super::smtp(reader(&[])).unwrap().is_none());
+        let relay = super::smtp(reader(&[
+            ("FLARE_STAFF_SMTP_HOST", "smtp.example"),
+            ("FLARE_STAFF_SMTP_FROM", "ops@example.com"),
+        ]))
+        .unwrap()
+        .unwrap();
+        assert_eq!((relay.port, relay.credentials.is_none()), (587, true));
+        assert!(
+            super::smtp(reader(&[
+                ("FLARE_STAFF_SMTP_HOST", "smtp.example"),
+                ("FLARE_STAFF_SMTP_FROM", "ops@example.com"),
+                ("FLARE_STAFF_SMTP_USERNAME", "ops"),
+            ]))
+            .is_err()
+        );
+        assert!(
+            super::smtp(reader(&[
+                ("FLARE_STAFF_SMTP_HOST", "smtp.example"),
+                ("FLARE_STAFF_SMTP_FROM", "ops@example.com"),
+                ("FLARE_STAFF_SMTP_PORT", "x"),
+            ]))
+            .is_err()
+        );
+    }
     #[test]
     fn iam_keys_accept_pem_or_base64_and_reject_bad_kid() {
         use ed25519_dalek::{SigningKey, pkcs8::EncodePrivateKey};

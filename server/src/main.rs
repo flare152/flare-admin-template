@@ -64,7 +64,7 @@ async fn main() -> anyhow::Result<()> {
     let Command::Serve(role) = command else {
         unreachable!()
     };
-    let config = Config::load()?;
+    let mut config = Config::load()?;
     tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
         .init();
@@ -86,7 +86,7 @@ async fn main() -> anyhow::Result<()> {
     let state = AppState {
         trusted_proxies: config.trusted_proxies,
         deployment: config.deployment,
-        captcha: flare_admin_iam::api::Captcha::from_env()?,
+        captcha: config.captcha.clone(),
         tasks: scheduler::registry(pool.clone(), config.iam_keys.clone())?,
         pool,
         staff_keys: config.staff_keys.clone(),
@@ -104,7 +104,11 @@ async fn main() -> anyhow::Result<()> {
         if background.staff_keys.mail.is_some() {
             let mail = flare_admin::interface::http::iam::mail::owner(&background)
                 .map_err(|_| anyhow::anyhow!("staff mail owner unavailable"))?;
-            let delivery = flare_admin_iam::api::SmtpDelivery::from_env()
+            let relay = config
+                .smtp
+                .take()
+                .ok_or_else(|| anyhow::anyhow!("staff mail requires FLARE_STAFF_SMTP_HOST"))?;
+            let delivery = flare_admin_iam::api::SmtpDelivery::new(relay)
                 .map_err(|_| anyhow::anyhow!("staff SMTP configuration is invalid"))?;
             let stop = stop_rx.clone();
             services.spawn(async move {

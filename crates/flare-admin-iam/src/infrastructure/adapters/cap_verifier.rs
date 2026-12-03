@@ -69,29 +69,6 @@ impl CapVerifier {
         Self { configured: None }
     }
 
-    /// Missing profile keys are supported while policies are off. Partial or
-    /// malformed explicit configuration fails startup instead of hiding a typo.
-    pub fn from_env() -> Result<Self, CapConfigurationError> {
-        let [internal_name, public_name, site_name, secret_name] = [
-            "CAP_INTERNAL_URL",
-            "CAP_PUBLIC_URL",
-            "CAP_SITE_KEY",
-            "CAP_SECRET_KEY",
-        ];
-        let read = |name| std::env::var(name).ok().filter(|value| !value.is_empty());
-        let site_key = read(site_name);
-        let secret_key = read(secret_name);
-        if site_key.is_none() && secret_key.is_none() {
-            return Ok(Self::unconfigured());
-        }
-        Self::new(
-            &read(internal_name).ok_or(CapConfigurationError::Missing(internal_name))?,
-            &read(public_name).ok_or(CapConfigurationError::Missing(public_name))?,
-            &site_key.ok_or(CapConfigurationError::Missing(site_name))?,
-            &secret_key.ok_or(CapConfigurationError::Missing(secret_name))?,
-        )
-    }
-
     /// URLs are deployment-owned; they must never come from an auth request.
     pub fn new(
         internal_url: &str,

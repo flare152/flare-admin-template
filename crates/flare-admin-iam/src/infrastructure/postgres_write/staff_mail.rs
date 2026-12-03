@@ -2,7 +2,7 @@
 mod delivery;
 mod owner;
 use super::role_bundle::{IamKeys, ProjectionOutbox};
-pub use delivery::{MailDelivery, SmtpDelivery};
+pub use delivery::{MailDelivery, SmtpConfig, SmtpDelivery};
 use flare_admin_kernel::{Error, Result, crypto::SealingKey};
 use sqlx::PgPool;
 use std::{collections::BTreeMap, sync::Arc};

@@ -3,6 +3,16 @@ use super::cap_verifier::{CapVerifier, HumanVerificationError, HumanVerification
 use crate::domain::ports::CaptchaProvider;
 use async_trait::async_trait;
 use flare_admin_kernel::{Error, Result};
+use zeroize::Zeroizing;
+
+/// A configured Cap deployment. The host reads it from its own configuration; the URLs are
+/// deployment-owned and never come from a request.
+pub struct CaptchaConfig {
+    pub internal_url: String,
+    pub public_url: String,
+    pub site_key: String,
+    pub secret: Zeroizing<String>,
+}
 
 #[derive(Clone)]
 pub struct Captcha {
@@ -18,9 +28,16 @@ impl Default for Captcha {
 }
 
 impl Captcha {
-    pub fn from_env() -> anyhow::Result<Self> {
+    /// A configured verifier; `Captcha::default()` is the unconfigured one, under which a
+    /// required policy fails closed.
+    pub fn new(config: CaptchaConfig) -> anyhow::Result<Self> {
         Ok(Self {
-            verifier: CapVerifier::from_env()?,
+            verifier: CapVerifier::new(
+                &config.internal_url,
+                &config.public_url,
+                &config.site_key,
+                &config.secret,
+            )?,
         })
     }
 

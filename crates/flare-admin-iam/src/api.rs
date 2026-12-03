@@ -52,7 +52,7 @@ pub use crate::domain::ports::RoleBundlePublisher;
 pub use crate::domain::read_repo::IdentityReadModel;
 pub use crate::domain::write_repo::StaffSessionStore;
 pub use crate::infrastructure::Postgres;
-pub use crate::infrastructure::adapters::captcha_http::Captcha;
+pub use crate::infrastructure::adapters::captcha_http::{Captcha, CaptchaConfig};
 pub use crate::infrastructure::adapters::mfa_cipher_aes::MfaCipher;
 pub use crate::infrastructure::postgres_read::staff_presentation::referenced_scoped_staff;
 pub use crate::infrastructure::postgres_write::bound_staff_sessions::BoundStaffSessions;
@@ -82,6 +82,7 @@ pub use crate::infrastructure::postgres_write::role_bundle::ProjectionOutbox;
 pub use crate::infrastructure::postgres_write::role_bundle::RoleBundleTransaction;
 pub use crate::infrastructure::postgres_write::role_change_outbox::RoleChangeOutbox;
 pub use crate::infrastructure::postgres_write::staff_mail::MailConfig;
+pub use crate::infrastructure::postgres_write::staff_mail::SmtpConfig;
 pub use crate::infrastructure::postgres_write::staff_mail::SmtpDelivery;
 pub use crate::infrastructure::postgres_write::staff_mail::StaffMail;
 pub use crate::infrastructure::postgres_write::staff_management::{

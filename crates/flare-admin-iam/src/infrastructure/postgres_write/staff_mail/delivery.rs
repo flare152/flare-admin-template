@@ -13,41 +13,38 @@ pub trait MailDelivery: Send + Sync {
     /// Never include recipient/body/provider responses in diagnostics.
     async fn send(&self, to: &str, subject: &str, body: &str, message_id: &str) -> Result<()>;
 }
+/// The SMTP relay staff mail is delivered through.
+pub struct SmtpConfig {
+    pub host: String,
+    pub port: u16,
+    pub from: String,
+    /// Username and password, set together or not at all.
+    pub credentials: Option<(String, zeroize::Zeroizing<String>)>,
+}
 pub struct SmtpDelivery {
     transport: AsyncSmtpTransport<Tokio1Executor>,
     from: lettre::message::Mailbox,
 }
 impl SmtpDelivery {
-    pub fn from_env() -> Result<Self> {
-        let host = std::env::var("FLARE_STAFF_SMTP_HOST").map_err(|_| Error::Unavailable)?;
-        let from = std::env::var("FLARE_STAFF_SMTP_FROM")
-            .map_err(|_| Error::Unavailable)?
-            .parse()
-            .map_err(|_| Error::Unavailable)?;
+    /// A STARTTLS relay. The host reads the settings from its own configuration.
+    pub fn new(config: SmtpConfig) -> Result<Self> {
+        let host = config.host;
         if host.is_empty() || host.len() > 253 || host.chars().any(char::is_control) {
             return Err(Error::Unavailable);
         }
-        let port = match std::env::var("FLARE_STAFF_SMTP_PORT") {
-            Ok(v) => v.parse::<u16>().map_err(|_| Error::Unavailable)?,
-            Err(std::env::VarError::NotPresent) => 587,
-            Err(_) => return Err(Error::Unavailable),
-        };
-        if port == 0 {
+        if config.port == 0 {
             return Err(Error::Unavailable);
         }
+        let from = config.from.parse().map_err(|_| Error::Unavailable)?;
         let mut transport = AsyncSmtpTransport::<Tokio1Executor>::starttls_relay(&host)
             .map_err(|_| Error::Unavailable)?
-            .port(port)
+            .port(config.port)
             .timeout(Some(Duration::from_secs(10)));
-        match (
-            std::env::var("FLARE_STAFF_SMTP_USERNAME"),
-            std::env::var("FLARE_STAFF_SMTP_PASSWORD"),
-        ) {
-            (Ok(user), Ok(password)) if !user.is_empty() && !password.is_empty() => {
-                transport = transport.credentials(Credentials::new(user, password));
+        if let Some((user, password)) = config.credentials {
+            if user.is_empty() || password.is_empty() {
+                return Err(Error::Unavailable);
             }
-            (Err(std::env::VarError::NotPresent), Err(std::env::VarError::NotPresent)) => {}
-            _ => return Err(Error::Unavailable),
+            transport = transport.credentials(Credentials::new(user, password.to_string()));
         }
         Ok(Self {
             transport: transport.build(),
@@ -204,5 +201,31 @@ impl StaffMail {
             };
             tokio::select! {_ = stop.changed()=>return Ok(()),_ = tokio::time::sleep(delay)=>{}}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn relay(port: u16, credentials: Option<(&str, &str)>) -> SmtpConfig {
+        SmtpConfig {
+            host: "smtp.example".into(),
+            port,
+            from: "ops@example.com".into(),
+            credentials: credentials
+                .map(|(user, password)| (user.into(), zeroize::Zeroizing::new(password.into()))),
+        }
+    }
+
+    #[tokio::test]
+    async fn a_relay_is_built_from_its_config_and_rejects_invalid_settings() {
+        assert!(SmtpDelivery::new(relay(587, None)).is_ok());
+        assert!(SmtpDelivery::new(relay(465, Some(("ops", "secret")))).is_ok());
+        assert!(SmtpDelivery::new(relay(0, None)).is_err());
+        assert!(SmtpDelivery::new(relay(587, Some(("", "secret")))).is_err());
+        let mut bad_from = relay(587, None);
+        bad_from.from = "not an address".into();
+        assert!(SmtpDelivery::new(bad_from).is_err());
     }
 }
