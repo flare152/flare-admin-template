@@ -1,4 +1,5 @@
 //! One fresh initial model. No old migration ledger/adoption or automatic DDL in serve.
+use flare_admin_iam::api::PermissionCatalog;
 use flare_admin_kernel::api::persistence::initial_schema as version;
 use sha2::{Digest, Sha256};
 use sqlx::{PgConnection, PgPool, Postgres, Transaction, pool::PoolConnection};
@@ -13,15 +14,18 @@ pub fn digest() -> String {
     format!("{:x}", value.finalize())
 }
 
-pub async fn validate(pool: &PgPool) -> anyhow::Result<()> {
+pub async fn validate(pool: &PgPool, catalog: &PermissionCatalog) -> anyhow::Result<()> {
     let mut connection = pool
         .acquire()
         .await
         .map_err(|_| anyhow::anyhow!("Platform initialization check unavailable"))?;
-    validate_connection(&mut connection).await
+    validate_connection(&mut connection, catalog).await
 }
 
-async fn validate_connection(connection: &mut PgConnection) -> anyhow::Result<()> {
+async fn validate_connection(
+    connection: &mut PgConnection,
+    catalog: &PermissionCatalog,
+) -> anyhow::Result<()> {
     let actual = version::digest(connection)
         .await
         .map_err(|_| anyhow::anyhow!("Platform requires its explicit fresh initializer"))?
@@ -30,25 +34,32 @@ async fn validate_connection(connection: &mut PgConnection) -> anyhow::Result<()
         actual == digest(),
         "Platform initial schema differs from this build"
     );
-    flare_admin_iam::api::permission_catalog::validate(connection)
+    flare_admin_iam::api::permission_catalog::validate(connection, catalog)
         .await
         .map_err(|_| anyhow::anyhow!("Platform initial permission catalog differs"))
 }
 
 /// Returns true only for the creating transaction; exact completed replay is read-only.
 /// On a failed/unknown commit callers may retry: never truncate, reset or adopt data.
-pub async fn initialize(mut connection: PoolConnection<Postgres>) -> anyhow::Result<bool> {
+pub async fn initialize(
+    mut connection: PoolConnection<Postgres>,
+    catalog: &PermissionCatalog,
+) -> anyhow::Result<bool> {
     connection.close_on_drop();
-    initialize_connection(&mut connection, SQL).await
+    initialize_connection(&mut connection, SQL, catalog).await
 }
 
-async fn initialize_connection(connection: &mut PgConnection, sql: &str) -> anyhow::Result<bool> {
+async fn initialize_connection(
+    connection: &mut PgConnection,
+    sql: &str,
+    catalog: &PermissionCatalog,
+) -> anyhow::Result<bool> {
     use sqlx::Connection;
     let mut tx = connection
         .begin()
         .await
         .map_err(|_| anyhow::anyhow!("Platform initializer transaction unavailable"))?;
-    let outcome = initialize_transaction(&mut tx, sql).await;
+    let outcome = initialize_transaction(&mut tx, sql, catalog).await;
     match outcome {
         Ok(created) => {
             tx.commit().await.map_err(|_| {
@@ -68,6 +79,7 @@ async fn initialize_connection(connection: &mut PgConnection, sql: &str) -> anyh
 async fn initialize_transaction(
     tx: &mut Transaction<'_, Postgres>,
     sql: &str,
+    catalog: &PermissionCatalog,
 ) -> anyhow::Result<bool> {
     // One bounded, atomic target initialization; does not run historical migrations.
     sqlx::raw_sql("SET LOCAL lock_timeout='2s'; SET LOCAL statement_timeout='30s';")
@@ -104,8 +116,8 @@ async fn initialize_transaction(
             base == digest(),
             "Platform initial schema differs from this build"
         );
-        flare_admin_iam::api::permission_catalog::sync_in_transaction(tx).await?;
-        validate_connection(tx).await?;
+        flare_admin_iam::api::permission_catalog::sync_in_transaction(tx, catalog).await?;
+        validate_connection(tx, catalog).await?;
         return Ok(false);
     }
     let empty: bool = sqlx::query_scalar(
@@ -126,7 +138,7 @@ async fn initialize_transaction(
     sqlx::raw_sql(SEEDS).execute(&mut **tx).await.map_err(|_| {
         anyhow::anyhow!("Platform initial system seeds failed; transaction rolled back")
     })?;
-    flare_admin_iam::api::permission_catalog::sync_in_transaction(tx)
+    flare_admin_iam::api::permission_catalog::sync_in_transaction(tx, catalog)
         .await
         .map_err(|_| {
             anyhow::anyhow!("Platform initial permission catalog failed; transaction rolled back")
@@ -164,6 +176,8 @@ mod tests {
     #[ignore = "requires a fresh owned local initial-schema PG cluster"]
     async fn fresh_schema_atomic_bootstrap_and_runtime_purposes() {
         use flare_admin_iam::api::{IamKeys, initialization};
+        let host = crate::bootstrap::wire::iam::host().unwrap();
+        let catalog = &*host.catalog;
         let url = std::env::var("FLARE_INITIAL_TEST_URL").expect("fresh owned fixture required");
         let admin = PgPool::connect(&url).await.unwrap();
         let database:String=sqlx::query_scalar("SELECT current_database() WHERE current_database() LIKE 'flare_initial_test_%' AND shobj_description((SELECT oid FROM pg_database WHERE datname=current_database()),'pg_database')='flare-initial-owned/v1'")
@@ -173,12 +187,20 @@ mod tests {
         base.set_username("platform_migrate").unwrap();
         base.set_password(None).unwrap();
         let migrator = PgPool::connect(base.as_str()).await.unwrap();
-        assert!(initialize(admin.acquire().await.unwrap()).await.is_err());
+        assert!(
+            initialize(admin.acquire().await.unwrap(), catalog)
+                .await
+                .is_err()
+        );
         sqlx::query("CREATE TABLE public.keep_me(value integer)")
             .execute(&migrator)
             .await
             .unwrap();
-        assert!(initialize(migrator.acquire().await.unwrap()).await.is_err());
+        assert!(
+            initialize(migrator.acquire().await.unwrap(), catalog)
+                .await
+                .is_err()
+        );
         sqlx::query("INSERT INTO public.keep_me VALUES(7)")
             .execute(&migrator)
             .await
@@ -196,7 +218,7 @@ mod tests {
             .unwrap();
         let bad = format!("{SQL}\nSELECT 1/0;");
         assert!(
-            initialize_connection(&mut migrator.acquire().await.unwrap(), &bad)
+            initialize_connection(&mut migrator.acquire().await.unwrap(), &bad, catalog)
                 .await
                 .is_err()
         );
@@ -208,8 +230,16 @@ mod tests {
             absent,
             "DDL must roll back together, not leave a half initial model"
         );
-        assert!(initialize(migrator.acquire().await.unwrap()).await.unwrap());
-        assert!(!initialize(migrator.acquire().await.unwrap()).await.unwrap());
+        assert!(
+            initialize(migrator.acquire().await.unwrap(), catalog)
+                .await
+                .unwrap()
+        );
+        assert!(
+            !initialize(migrator.acquire().await.unwrap(), catalog)
+                .await
+                .unwrap()
+        );
         assert_eq!(
             sqlx::query_scalar::<_, i64>("SELECT count(*) FROM platform_iam.id_leases")
                 .fetch_one(&migrator)
@@ -244,6 +274,7 @@ mod tests {
         assert!(
             initialization::initialize(
                 &migrator,
+                catalog,
                 "initial_owner",
                 "owned-initial-password",
                 &keys,
@@ -270,6 +301,7 @@ mod tests {
             .execute(&migrator).await.unwrap();
         let owner = initialization::initialize(
             &migrator,
+            catalog,
             "initial_owner",
             "owned-initial-password",
             &keys,
@@ -280,6 +312,7 @@ mod tests {
         assert!(owner.created && owner.must_change_password);
         let replay = initialization::initialize(
             &migrator,
+            catalog,
             "initial_owner",
             "owned-initial-password",
             &keys,
@@ -312,7 +345,7 @@ mod tests {
         )
         .await
         .unwrap();
-        validate(&pools.primary).await.unwrap();
+        validate(&pools.primary, catalog).await.unwrap();
         let cross_context_keys: i64 = sqlx::query_scalar("SELECT count(*) FROM pg_constraint c JOIN pg_class child ON child.oid=c.conrelid JOIN pg_namespace n ON n.oid=child.relnamespace JOIN pg_class parent ON parent.oid=c.confrelid WHERE c.contype='f' AND n.nspname LIKE 'platform_%' AND child.relnamespace<>parent.relnamespace")
             .fetch_one(&migrator).await.unwrap();
         assert_eq!(
@@ -326,13 +359,15 @@ mod tests {
             "runtime functions have no anonymous entry point"
         );
 
-        validate(pools.worker.as_ref().unwrap()).await.unwrap();
+        validate(pools.worker.as_ref().unwrap(), catalog)
+            .await
+            .unwrap();
         let checked = initialization::require_initialized(&pools.primary)
             .await
             .unwrap();
         assert_eq!(checked.admin_id, owner.admin_id);
         assert!(
-            initialize(pools.primary.acquire().await.unwrap())
+            initialize(pools.primary.acquire().await.unwrap(), catalog)
                 .await
                 .is_err()
         );

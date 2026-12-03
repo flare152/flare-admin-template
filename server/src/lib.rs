@@ -15,6 +15,8 @@ pub struct AppState {
     pub tasks: flare_admin_kernel::api::scheduler::application::Registry,
     /// Cookie staff session keys (`FLARE_IAM_SIGNING_KEY`): the only staff login.
     pub staff_keys: Arc<interface::http::iam::session::StaffKeys>,
+    /// What this host injects into IAM (its permission catalog and extension ports).
+    pub iam: flare_admin_iam::api::IamHost,
 }
 impl AppState {
     pub fn tenants(&self) -> flare_admin_tenancy::api::Postgres {
@@ -22,6 +24,7 @@ impl AppState {
             self.pool.clone(),
             self.staff_keys.projection_keys.clone(),
             Arc::new(flare_admin_iam::api::RoleChangeOutbox),
+            self.iam.clone(),
         )
     }
     pub fn notices(&self) -> flare_admin_notices::api::Postgres {
@@ -32,7 +35,7 @@ impl AppState {
 }
 
 /// Permission codes that never enter a tenant permission pool: platform-only menu roots, tenant
-/// creation and platform notices.
+/// creation and platform notices. They become the catalog's `platform_only_roots`.
 pub const PLATFORM_ONLY_PERMISSION_CODES: &[&str] = &[
     flare_admin_tenancy::api::TENANTS_CREATE,
     "platform",
@@ -41,7 +44,6 @@ pub const PLATFORM_ONLY_PERMISSION_CODES: &[&str] = &[
 
 /// The Management API: the route table plus the unrouted probes. Queries run on `reader`.
 pub fn router(state: AppState, reader: PgPool) -> Router {
-    flare_admin_iam::api::register_tenant_pool_forbidden_codes(PLATFORM_ONLY_PERMISSION_CODES);
     let read = AppState {
         pool: reader,
         ..state.clone()

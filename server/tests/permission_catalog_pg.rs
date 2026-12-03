@@ -6,6 +6,10 @@ use std::time::{Duration, Instant};
 
 type Checked<T> = Result<T, &'static str>;
 
+/// The template's catalog, shared by the spawned synchronizers.
+static IAM: std::sync::LazyLock<flare_admin_iam::api::IamHost> =
+    std::sync::LazyLock::new(|| flare_admin::bootstrap::wire::iam::host().unwrap());
+
 fn checked<T, E>(result: Result<T, E>, id: &'static str) -> Checked<T> {
     result.map_err(|_| id)
 }
@@ -42,7 +46,7 @@ async fn execute(connection: &mut PgConnection, sql: &str) -> Checked<()> {
     Ok(())
 }
 async fn synchronize(pool: &PgPool) -> anyhow::Result<()> {
-    permission_catalog::sync(pool.acquire().await?).await
+    permission_catalog::sync(pool.acquire().await?, &IAM.catalog).await
 }
 async fn run() -> Checked<()> {
     let admin_url = checked(
@@ -104,11 +108,11 @@ async fn run() -> Checked<()> {
     )?;
     require(same == database, "CDIR runtime wrong database")?;
     checked(
-        permission_catalog::validate(&mut admin).await,
+        permission_catalog::validate(&mut admin, &IAM.catalog).await,
         "CDIR initial admin validation failed",
     )?;
     checked(
-        permission_catalog::validate(&mut runtime).await,
+        permission_catalog::validate(&mut runtime, &IAM.catalog).await,
         "CDIR initial runtime validation failed",
     )?;
     pass("CDIR001");
@@ -160,7 +164,9 @@ async fn run() -> Checked<()> {
     )
     .await?;
     require(
-        permission_catalog::validate(&mut runtime).await.is_err(),
+        permission_catalog::validate(&mut runtime, &IAM.catalog)
+            .await
+            .is_err(),
         "CDIR stale receipt accepted",
     )?;
     let stale = snapshot(&mut admin).await?;
@@ -208,7 +214,9 @@ async fn run() -> Checked<()> {
         "CDIR fixture code rename failed",
     )?;
     require(
-        permission_catalog::validate(&mut runtime).await.is_err(),
+        permission_catalog::validate(&mut runtime, &IAM.catalog)
+            .await
+            .is_err(),
         "CDIR missing code accepted",
     )?;
     pass("CDIR006");
@@ -273,7 +281,7 @@ async fn run() -> Checked<()> {
             .await,
         "CDIR cancel PID unavailable",
     )?;
-    let cancel_task = tokio::spawn(permission_catalog::sync(cancel_connection));
+    let cancel_task = tokio::spawn(permission_catalog::sync(cancel_connection, &IAM.catalog));
     checked(
         tokio::time::timeout(Duration::from_secs(5), async {
             loop {
@@ -331,7 +339,11 @@ async fn run() -> Checked<()> {
     .await?;
     let started = Instant::now();
     let result = checked(
-        tokio::time::timeout(Duration::from_secs(3), permission_catalog::sync(stricter)).await,
+        tokio::time::timeout(
+            Duration::from_secs(3),
+            permission_catalog::sync(stricter, &IAM.catalog),
+        )
+        .await,
         "CDIR inherited lock wait unbounded",
     )?;
     require(
@@ -355,7 +367,7 @@ async fn run() -> Checked<()> {
     checked(block_tx.rollback().await, "CDIR blocker rollback failed")?;
     checked(synchronize(&pool).await, "CDIR recovery sync failed")?;
     checked(
-        permission_catalog::validate(&mut runtime).await,
+        permission_catalog::validate(&mut runtime, &IAM.catalog).await,
         "CDIR recovered runtime failed",
     )?;
     pass("CDIR010");
@@ -381,7 +393,7 @@ async fn run() -> Checked<()> {
     )
     .await?;
     require(
-        flare_admin::bootstrap::initial::schema::validate(&pool)
+        flare_admin::bootstrap::initial::schema::validate(&pool, &IAM.catalog)
             .await
             .is_err(),
         "CDIR serving must reject a stale directory",
@@ -403,7 +415,7 @@ async fn run() -> Checked<()> {
     pool.close().await;
     runtime_pool.close().await;
     checked(
-        permission_catalog::validate(&mut runtime).await,
+        permission_catalog::validate(&mut runtime, &IAM.catalog).await,
         "CDIR automatic receipt invalid",
     )?;
     let permissions_after: String = checked(

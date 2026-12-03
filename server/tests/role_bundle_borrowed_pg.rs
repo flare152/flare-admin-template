@@ -1,7 +1,6 @@
 //! Real formal-PG UOW checks. The driver supplies an owned nonce DB/runtime login.
 //! Uses the production Catalog adapter, never a fake outbox or a receiver ACK.
 use flare_admin_iam::api::RoleChangeOutbox as Outbox;
-use flare_admin_iam::api::permission_catalog;
 use flare_admin_iam::api::{IamKeys, RoleBundleTransaction, role_bundle};
 use sqlx::{Connection, PgConnection, PgPool};
 use std::collections::BTreeSet;
@@ -73,11 +72,12 @@ async fn run() -> Checked<()> {
             .await,
         "BRB directory unavailable",
     )?;
-    let universe = checked(
-        permission_catalog::facts_for_codes(codes.clone()),
-        "BRB classification unavailable",
+    let host = checked(
+        flare_admin::bootstrap::wire::iam::host(),
+        "BRB catalog unavailable",
     )?;
-    let selected = checked(permission_catalog::builtin_roles(), "BRB rules unavailable")?;
+    let universe = host.catalog.facts_for_codes(codes.clone());
+    let selected = host.catalog.builtin_roles();
     let grants = checked(
         selected.select("platform_admin", &universe, &BTreeSet::new()),
         "BRB rules invalid",

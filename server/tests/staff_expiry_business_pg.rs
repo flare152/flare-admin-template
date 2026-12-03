@@ -38,6 +38,7 @@ async fn http_sessions(
         },
         captcha: flare_admin_iam::api::Captcha::default(),
         tasks: Default::default(),
+        iam: flare_admin::bootstrap::wire::iam::host().unwrap(),
         staff_keys: keys.clone(),
     };
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
@@ -391,6 +392,7 @@ async fn staff_crud(
         },
         captcha: flare_admin_iam::api::Captcha::default(),
         tasks: Default::default(),
+        iam: flare_admin::bootstrap::wire::iam::host().unwrap(),
         staff_keys: keys.clone(),
     };
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;

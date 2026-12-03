@@ -2,7 +2,7 @@
 //! detached follow-ups. Cross-context adapters live in `infrastructure::adapters`.
 
 pub(crate) mod audit;
-pub(crate) mod iam;
+pub mod iam;
 pub(crate) mod kernel;
 pub mod pools;
 pub mod scheduler;

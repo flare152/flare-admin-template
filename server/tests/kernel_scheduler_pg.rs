@@ -372,9 +372,12 @@ async fn run() {
     );
     assert!(!superuser && !createdb && !createrole && api && worker && search == "public");
     assert!(
-        flare_admin::bootstrap::initial::schema::validate(&pool)
-            .await
-            .is_ok(),
+        flare_admin::bootstrap::initial::schema::validate(
+            &pool,
+            &flare_admin::bootstrap::wire::iam::host().unwrap().catalog
+        )
+        .await
+        .is_ok(),
         "KJPG requires this build's initial model"
     );
     // The tenant reference crosses contexts, so it is checked by the adapters, not a foreign key.
@@ -1212,9 +1215,12 @@ async fn run() {
     .await);
     assert!(remaining == 0);
     assert!(
-        flare_admin::bootstrap::initial::schema::validate(&pool)
-            .await
-            .is_ok(),
+        flare_admin::bootstrap::initial::schema::validate(
+            &pool,
+            &flare_admin::bootstrap::wire::iam::host().unwrap().catalog
+        )
+        .await
+        .is_ok(),
         "KJPG requires this build's initial model"
     );
     peer.close().await;

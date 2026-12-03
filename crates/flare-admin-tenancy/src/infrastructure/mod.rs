@@ -11,7 +11,7 @@ use crate::domain::read_repo::TenantReadModel;
 use crate::domain::write_repo::TenantRepository;
 use async_trait::async_trait;
 use flare_admin_iam::api::{
-    Actor, BindingScope, IamKeys, ProjectionOutbox, RoleBundleTransaction,
+    Actor, BindingScope, IamHost, IamKeys, ProjectionOutbox, RoleBundleTransaction,
     TenantInitialAdminPayload, TenantProvisioner, prepare_initial_admin, staff_authority,
 };
 use flare_admin_kernel::{Error, Result};
@@ -26,10 +26,21 @@ pub struct Postgres {
     pool: PgPool,
     keys: IamKeys,
     outbox: Arc<dyn ProjectionOutbox>,
+    iam: IamHost,
 }
 impl Postgres {
-    pub fn new(pool: PgPool, keys: IamKeys, outbox: Arc<dyn ProjectionOutbox>) -> Self {
-        Self { pool, keys, outbox }
+    pub fn new(
+        pool: PgPool,
+        keys: IamKeys,
+        outbox: Arc<dyn ProjectionOutbox>,
+        iam: IamHost,
+    ) -> Self {
+        Self {
+            pool,
+            keys,
+            outbox,
+            iam,
+        }
     }
     async fn tx(&self) -> Result<Transaction<'static, Pg>> {
         let mut tx = self.pool.begin().await.map_err(storage)?;
@@ -118,7 +129,13 @@ impl TenantRepository for Postgres {
         .execute(&mut **fence.transaction())
         .await
         .map_err(write_error)?;
-        let staff = TenantProvisioner::provision_in_tx(&mut fence, &tenant_id, Some(owner)).await?;
+        let staff = TenantProvisioner::provision_in_tx(
+            &mut fence,
+            &self.iam.catalog,
+            &tenant_id,
+            Some(owner),
+        )
+        .await?;
         staff.verify_in_tx(fence.transaction()).await?;
         sqlx::query("INSERT INTO platform_catalog.tenant_creations(request_key,tenant_id,owner_id,input,created_by) VALUES($1,$2,$3,$4,$5)")
             .bind(key).bind(&tenant_id).bind(&owner_id).bind(fingerprint).bind(&actor.id)

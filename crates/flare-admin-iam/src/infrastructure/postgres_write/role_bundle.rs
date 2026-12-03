@@ -30,7 +30,7 @@ pub trait ProjectionOutbox: Send + Sync {
 pub const MAX_REVOKED_SESSION_JTI: i64 = 4096;
 /// Receiver bounds; refuse before allocating/persisting an unusable intent.
 pub const MAX_ROLE_GRANTS: usize = 4096;
-pub const MAX_PERMISSIONS_PER_ROLE: usize = 1024;
+pub use crate::domain::aggregate::rbac::permission_catalog::MAX_PERMISSIONS_PER_ROLE;
 /// Transaction-scoped advisory lock ("FLARERB1") serializing compile + publish.
 const ROLE_BUNDLE_PUBLISH_LOCK: i64 = 0x464c_4152_4552_4231;
 

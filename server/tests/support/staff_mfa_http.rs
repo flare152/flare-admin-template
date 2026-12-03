@@ -98,6 +98,7 @@ pub(super) fn state(
             entry_hosts: vec!["console.localhost".into()],
         },
         captcha: flare_admin_iam::api::Captcha::default(),
+        iam: flare_admin::bootstrap::wire::iam::host().unwrap(),
         tasks: Default::default(),
         staff_keys: Arc::new(keys),
     })

@@ -57,7 +57,7 @@ async fn query_context(
     let actor = access::authenticate(s, h).await?.actor;
     let scope = target_scope(&actor, q)?;
     Ok((
-        StaffManagementQueryHandler::new(s.pool.clone()),
+        StaffManagementQueryHandler::new(s.pool.clone(), s.iam.clone()),
         actor,
         scope,
     ))

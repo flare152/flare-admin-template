@@ -1,5 +1,6 @@
 //! Target staff binding store. Explicit caller-owned, publisher-fenced UOW only.
 //! Exact permission grants only; navigation hierarchy never grants authority.
+use crate::domain::aggregate::rbac::permission_catalog::PermissionCatalog;
 use crate::domain::aggregate::rbac::role_binding::BindingScope;
 use crate::domain::{
     Actor, aggregate::staff_authority::StaffAuthority, credential_change_required,
@@ -364,11 +365,14 @@ pub async fn revoke(
 /// Default grants for NEW target-model platform/owner/viewer roles only. Existing
 /// tenant_admin/im_* grants survive untouched. Called by the one-shot migrator or
 /// the future TenantProvisioner in its fenced UOW, never a runtime auto-repair.
-pub async fn seed_new_defaults(fenced: &mut RoleBundleTransaction<'_, '_>) -> Result<()> {
+pub async fn seed_new_defaults(
+    fenced: &mut RoleBundleTransaction<'_, '_>,
+    catalog: &PermissionCatalog,
+) -> Result<()> {
     // The fresh initial model has no prototype role INSERTs. Explicit bootstrap
     // owns this publisher-fenced transaction; create code-owned platform roles
     // here, without a fixed employee ID, automatic login or implicit binding.
-    let rules = super::permission_catalog::builtin_roles().map_err(|_| Error::Unavailable)?;
+    let rules = catalog.builtin_roles();
     for rule in rules.rules().filter(|rule| {
         rule.scope_type == crate::domain::aggregate::rbac::builtin_roles::ScopeType::Platform
     }) {
@@ -387,15 +391,13 @@ pub async fn seed_new_defaults(fenced: &mut RoleBundleTransaction<'_, '_>) -> Re
         sqlx::query("INSERT INTO platform_iam.flare_iam_roles(scope_type,code,name,builtin_key) VALUES('platform',$1,$2,$1)")
             .bind(&rule.key).bind(&rule.name).execute(&mut **fenced.transaction()).await.map_err(|_|Error::Unavailable)?;
     }
-    super::tenant_provisioner::complete_existing_roles(fenced).await?;
+    super::tenant_provisioner::complete_existing_roles(fenced, catalog).await?;
     let codes: Vec<String> =
         sqlx::query_scalar("SELECT code FROM platform_iam.flare_iam_permissions ORDER BY code")
             .fetch_all(&mut **fenced.transaction())
             .await
             .map_err(|_| Error::Unavailable)?;
-    let facts =
-        super::permission_catalog::facts_for_codes(codes).map_err(|_| Error::Unavailable)?;
-    let rules = super::permission_catalog::builtin_roles().map_err(|_| Error::Unavailable)?;
+    let facts = catalog.facts_for_codes(codes);
     let roles=sqlx::query("SELECT id,tenant_id,builtin_key FROM platform_iam.flare_iam_roles
         WHERE builtin_key IS NOT NULL AND (scope_type='platform' OR builtin_key IN ('tenant_owner','viewer')) ORDER BY id FOR UPDATE")
         .fetch_all(&mut **fenced.transaction()).await.map_err(|_|Error::Unavailable)?;
@@ -520,13 +522,5 @@ mod tests {
         let full = role_grant(grant(MAX_PERMISSIONS_PER_ROLE)).unwrap();
         assert_eq!(full.permissions.len(), MAX_PERMISSIONS_PER_ROLE);
         assert!(role_grant(grant(MAX_PERMISSIONS_PER_ROLE + 1)).is_err());
-    }
-
-    /// The directory fits within one role.
-    #[test]
-    fn the_permission_directory_fits_in_a_role() {
-        assert!(
-            super::super::permission_catalog::entries().unwrap().len() <= MAX_PERMISSIONS_PER_ROLE
-        );
     }
 }

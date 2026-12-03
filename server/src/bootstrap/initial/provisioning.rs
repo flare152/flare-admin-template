@@ -28,7 +28,11 @@ pub async fn bootstrap(pool: &sqlx::PgPool) -> anyhow::Result<BootstrapReport> {
     })
 }
 
-pub async fn provision(pool: &sqlx::PgPool, mode: Mode) -> anyhow::Result<BootstrapReport> {
+pub async fn provision(
+    pool: &sqlx::PgPool,
+    iam: &flare_admin_iam::api::IamHost,
+    mode: Mode,
+) -> anyhow::Result<BootstrapReport> {
     if mode == Mode::Serve {
         return bootstrap(pool).await;
     }
@@ -55,6 +59,7 @@ pub async fn provision(pool: &sqlx::PgPool, mode: Mode) -> anyhow::Result<Bootst
     )?;
     let administrator = initialization::initialize(
         pool,
+        &iam.catalog,
         &username,
         &password,
         &keys.projection_keys,

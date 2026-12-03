@@ -111,10 +111,10 @@ async fn business(pool: &PgPool, mode: u8) -> Check<()> {
         "MFA ID lease fixture",
     )?;
     checked(
-        flare_admin_iam::api::permission_catalog::sync(checked(
-            pool.acquire().await,
-            "MFA acquire",
-        )?)
+        flare_admin_iam::api::permission_catalog::sync(
+            checked(pool.acquire().await, "MFA acquire")?,
+            &flare_admin::bootstrap::wire::iam::host().unwrap().catalog,
+        )
         .await,
         "MFA permission fixture",
     )?;
@@ -135,6 +135,7 @@ async fn business(pool: &PgPool, mode: u8) -> Check<()> {
     let initialized = checked(
         initialization::initialize(
             pool,
+            &flare_admin::bootstrap::wire::iam::host().unwrap().catalog,
             "mfa_owner",
             "owned-bootstrap-password",
             &keys.projection_keys,

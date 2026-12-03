@@ -27,7 +27,9 @@ pub use crate::domain::aggregate::login_domains::normalize_host;
 pub use crate::domain::aggregate::mfa::MFA_FRESHNESS_MS;
 pub use crate::domain::aggregate::rbac::builtin_roles::PermissionFacts;
 pub use crate::domain::aggregate::rbac::builtin_roles::ScopeType;
-pub use crate::domain::aggregate::rbac::register_tenant_pool_forbidden_codes;
+pub use crate::domain::aggregate::rbac::permission_catalog::{
+    Entry as PermissionEntry, PermissionCatalog,
+};
 pub use crate::domain::aggregate::rbac::role_binding::BindingScope;
 pub use crate::domain::aggregate::rbac::tenant_permission_pool_forbidden_code;
 pub use crate::domain::aggregate::refresh_lifetime::RefreshLifetime;
@@ -44,6 +46,7 @@ pub use crate::domain::aggregate::staff_session::StaffSessionVerifier;
 pub use crate::domain::aggregate::staff_session::VerifiedStaffSession;
 pub use crate::domain::fingerprint;
 pub use crate::domain::ports::CaptchaProvider;
+pub use crate::domain::ports::IamHost;
 pub use crate::domain::ports::RetentionPort;
 pub use crate::domain::ports::RoleBundlePublisher;
 pub use crate::domain::read_repo::IdentityReadModel;
@@ -103,10 +106,6 @@ pub mod login_domains {
 }
 
 pub mod permission_catalog {
-    pub use crate::infrastructure::postgres_write::rbac::pg::permission_catalog::DOCUMENT;
-    pub use crate::infrastructure::postgres_write::rbac::pg::permission_catalog::builtin_roles;
-    pub use crate::infrastructure::postgres_write::rbac::pg::permission_catalog::entries;
-    pub use crate::infrastructure::postgres_write::rbac::pg::permission_catalog::facts_for_codes;
     pub use crate::infrastructure::postgres_write::rbac::pg::permission_catalog::sync;
     pub use crate::infrastructure::postgres_write::rbac::pg::permission_catalog::sync_in_transaction;
     pub use crate::infrastructure::postgres_write::rbac::pg::permission_catalog::validate;

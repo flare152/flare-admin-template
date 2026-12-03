@@ -125,6 +125,7 @@ async fn run() -> Check<()> {
                 .acquire()
                 .await
                 .map_err(|_| "BIND catalog connection")?,
+            &flare_admin::bootstrap::wire::iam::host().unwrap().catalog,
         )
         .await,
         "BIND permission directory fixture",
@@ -172,7 +173,11 @@ async fn run() -> Check<()> {
         "BIND seed fence failed",
     )?;
     check(
-        store::seed_new_defaults(&mut fenced).await,
+        store::seed_new_defaults(
+            &mut fenced,
+            &flare_admin::bootstrap::wire::iam::host().unwrap().catalog,
+        )
+        .await,
         "BIND defaults failed",
     )?;
     check(

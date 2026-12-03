@@ -169,9 +169,12 @@ pub async fn run(pool: &PgPool, keys: &StaffKeys, owner_id: &str) -> Check<()> {
         "MFR004 target binding reset",
     )?;
     let after = checked(
-        StaffManagementQueryHandler::new(pool.clone())
-            .employee(&owner, &scope, target_id)
-            .await,
+        StaffManagementQueryHandler::new(
+            pool.clone(),
+            flare_admin::bootstrap::wire::iam::host().unwrap(),
+        )
+        .employee(&owner, &scope, target_id)
+        .await,
         "reset target state",
     )?;
     require(

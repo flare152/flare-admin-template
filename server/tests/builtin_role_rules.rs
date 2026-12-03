@@ -1,11 +1,11 @@
 //! Executed equivalence against the existing policy, not a copied expected matcher.
+use flare_admin::bootstrap::wire::iam::{PERMISSION_CATALOG, host};
 use flare_admin_iam::api::PermissionFacts;
-use flare_admin_iam::api::permission_catalog;
 use std::collections::{BTreeMap, BTreeSet};
 
 #[test]
 fn builtin_platform_admin_covers_catalog_without_near_miss_expansion() {
-    let document: serde_json::Value = serde_json::from_str(permission_catalog::DOCUMENT).unwrap();
+    let document: serde_json::Value = serde_json::from_str(PERMISSION_CATALOG).unwrap();
     let mut universe: BTreeMap<String, PermissionFacts> = document["permissions"]
         .as_array()
         .unwrap()
@@ -46,8 +46,10 @@ fn builtin_platform_admin_covers_catalog_without_near_miss_expansion() {
             universe.insert(code, PermissionFacts::default());
         }
     }
-    let actual = permission_catalog::builtin_roles()
-        .unwrap()
+    let host = host().unwrap();
+    let actual = host
+        .catalog
+        .builtin_roles()
         .select("platform_admin", &universe, &BTreeSet::new())
         .unwrap();
     for permission in document["permissions"].as_array().unwrap() {
@@ -67,8 +69,9 @@ fn builtin_platform_admin_covers_catalog_without_near_miss_expansion() {
 
 #[test]
 fn builtin_role_matrix_keeps_sensitive_writes_and_tenant_scope_separate() {
-    let roles = permission_catalog::builtin_roles().unwrap();
-    let document: serde_json::Value = serde_json::from_str(permission_catalog::DOCUMENT).unwrap();
+    let host = host().unwrap();
+    let roles = host.catalog.builtin_roles();
+    let document: serde_json::Value = serde_json::from_str(PERMISSION_CATALOG).unwrap();
     let universe: BTreeMap<String, PermissionFacts> = document["permissions"]
         .as_array()
         .unwrap()

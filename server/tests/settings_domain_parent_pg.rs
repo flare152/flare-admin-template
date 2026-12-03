@@ -197,7 +197,11 @@ async fn guard(p: &PgPool, f: &Fixture, owner: &str, epoch: &str) -> Checked<()>
     need(actual == epoch, "SAD_EPOCH_SHAPE")?;
     // The database is this build's initial model, installed by the initializer.
     checked(
-        flare_admin::bootstrap::initial::schema::validate(p).await,
+        flare_admin::bootstrap::initial::schema::validate(
+            p,
+            &flare_admin::bootstrap::wire::iam::host().unwrap().catalog,
+        )
+        .await,
         "SAD_INITIAL_MODEL",
     )
 }

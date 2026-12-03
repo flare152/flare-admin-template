@@ -1,11 +1,11 @@
 //! Target-model tenant staff initialization in the caller's fenced UOW.
 //! No pool, transaction boundary, password hashing, Catalog DML or legacy seeds.
 //! Explicitly selected by the coordinated target composition, never table fallback.
-use super::permission_catalog;
 use crate::application::handlers::command::rbac::dto::{
     PreparedTenantInitialAdmin, TenantAdminUserDto,
 };
 use crate::domain::aggregate::rbac::builtin_roles::{BuiltinRoles, PermissionFacts, ScopeType};
+use crate::domain::aggregate::rbac::permission_catalog::PermissionCatalog;
 use crate::domain::aggregate::rbac::role_binding::BindingScope;
 use crate::infrastructure::postgres_write::role_bundle::RoleBundleTransaction;
 use flare_admin_kernel::{Error, Result};
@@ -13,9 +13,10 @@ use serde_json::Value;
 use sqlx::{Postgres, Row, Transaction};
 use std::collections::{BTreeMap, BTreeSet};
 
-async fn rules(
+async fn facts(
     tx: &mut Transaction<'_, Postgres>,
-) -> Result<(BuiltinRoles, BTreeMap<String, PermissionFacts>)> {
+    catalog: &PermissionCatalog,
+) -> Result<BTreeMap<String, PermissionFacts>> {
     let codes: Vec<String> = sqlx::query_scalar(
         "SELECT code FROM platform_iam.flare_iam_permissions ORDER BY code LIMIT 8193 FOR SHARE",
     )
@@ -27,10 +28,7 @@ async fn rules(
             "permission directory exceeds role initialization limit",
         ));
     }
-    Ok((
-        permission_catalog::builtin_roles().map_err(|_| Error::Unavailable)?,
-        permission_catalog::facts_for_codes(codes).map_err(|_| Error::Unavailable)?,
-    ))
+    Ok(catalog.facts_for_codes(codes))
 }
 
 async fn ensure_roles(
@@ -86,8 +84,14 @@ async fn ensure_roles(
 /// Migrator-only completion of previously missing tenant builtins. Existing
 /// roles/grants/bindings are untouched, including deliberately empty/custom grants.
 /// New roles have no bindings, so this cannot expand an existing subject's access.
-pub async fn complete_existing_roles(fenced: &mut RoleBundleTransaction<'_, '_>) -> Result<()> {
-    let (rules, facts) = rules(fenced.transaction()).await?;
+pub async fn complete_existing_roles(
+    fenced: &mut RoleBundleTransaction<'_, '_>,
+    catalog: &PermissionCatalog,
+) -> Result<()> {
+    let (rules, facts) = (
+        catalog.builtin_roles(),
+        facts(fenced.transaction(), catalog).await?,
+    );
     let tenants: Vec<String> =
         sqlx::query_scalar("SELECT id FROM platform_catalog_read.tenants ORDER BY id LIMIT 4097")
             .fetch_all(&mut **fenced.transaction())
@@ -101,7 +105,7 @@ pub async fn complete_existing_roles(fenced: &mut RoleBundleTransaction<'_, '_>)
     for tenant in tenants {
         let pool: BTreeSet<String> = sqlx::query_scalar("SELECT p.code FROM platform_iam.tenant_permissions tp JOIN platform_iam.flare_iam_permissions p ON p.id=tp.permission_id WHERE tp.tenant_id=$1")
             .bind(&tenant).fetch_all(&mut **fenced.transaction()).await.map_err(|_| Error::Unavailable)?.into_iter().collect();
-        if ensure_roles(fenced.transaction(), &tenant, &rules, &facts, &pool).await? {
+        if ensure_roles(fenced.transaction(), &tenant, rules, &facts, &pool).await? {
             fenced.binding_changed();
         }
     }
@@ -185,6 +189,7 @@ impl TenantProvisioner {
     /// only the verified application command may enter this internal composer.
     pub async fn provision_in_tx(
         fenced: &mut RoleBundleTransaction<'_, '_>,
+        catalog: &PermissionCatalog,
         tenant: &str,
         admin: Option<PreparedTenantInitialAdmin>,
     ) -> Result<ProvisionedTenantStaff> {
@@ -223,7 +228,10 @@ impl TenantProvisioner {
                 "tenant IAM must be fresh; initialization is not repair".into(),
             ));
         }
-        let (rules, facts) = rules(fenced.transaction()).await?;
+        let (rules, facts) = (
+            catalog.builtin_roles(),
+            facts(fenced.transaction(), catalog).await?,
+        );
         let pool: BTreeSet<String> = facts
             .iter()
             .filter(|(code, fact)| {
@@ -241,7 +249,7 @@ impl TenantProvisioner {
         .execute(&mut **fenced.transaction())
         .await
         .map_err(|_| Error::Unavailable)?;
-        ensure_roles(fenced.transaction(), tenant, &rules, &facts, &pool).await?;
+        ensure_roles(fenced.transaction(), tenant, rules, &facts, &pool).await?;
         let mut administrators = Vec::new();
         if let Some(a) = admin {
             sqlx::query("INSERT INTO platform_iam.flare_iam_employees(id,tenant_id,username,password_hash,display_name,phone,email,attrs,is_active)

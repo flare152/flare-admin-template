@@ -26,19 +26,20 @@ async fn main() -> anyhow::Result<()> {
         );
         return Ok(());
     }
+    let iam = flare_admin::bootstrap::wire::iam::host()?;
     if command == Command::Bootstrap {
         dotenvy::dotenv().ok();
         let pool = sqlx::postgres::PgPoolOptions::new()
             .max_connections(1)
             .connect_with(runtime_connect_options(&std::env::var("DATABASE_URL")?)?)
             .await?;
-        schema::validate(&pool).await?;
+        schema::validate(&pool, &iam.catalog).await?;
         let _id_lease = flare_admin_iam::api::initialize(pool.clone()).await?;
         // An explicit administrative bootstrap also follows the directory synchronizer.
         // A matching directory is a SELECT-only no-op, not a second seed or implicit grant.
         let connection = pool.acquire().await?;
-        flare_admin_iam::api::permission_catalog::sync(connection).await?;
-        let report = provisioning::provision(&pool, provisioning::Mode::Command).await;
+        flare_admin_iam::api::permission_catalog::sync(connection, &iam.catalog).await?;
+        let report = provisioning::provision(&pool, &iam, provisioning::Mode::Command).await;
         pool.close().await;
         println!("{}", report?.to_json());
         return Ok(());
@@ -51,7 +52,7 @@ async fn main() -> anyhow::Result<()> {
             .await
             .map_err(|_| anyhow::anyhow!("Platform initializer database unavailable"))?;
         let connection = pool.acquire().await?;
-        let result = schema::initialize(connection).await;
+        let result = schema::initialize(connection, &iam.catalog).await;
         pool.close().await;
         let created = result?;
         println!(
@@ -79,7 +80,7 @@ async fn main() -> anyhow::Result<()> {
     )
     .await?;
     let pool = pools.primary.clone();
-    schema::validate(&pool).await?;
+    schema::validate(&pool, &iam.catalog).await?;
     let _id_lease = flare_admin_iam::api::initialize(pool.clone()).await?;
     bootstrap(&pool).await?;
     let state = AppState {
@@ -89,6 +90,7 @@ async fn main() -> anyhow::Result<()> {
         tasks: scheduler::registry(pool.clone(), config.iam_keys.clone())?,
         pool,
         staff_keys: config.staff_keys.clone(),
+        iam,
     };
     let mut background = state.clone();
     if let Some(worker_pool) = &pools.worker {

@@ -2,6 +2,16 @@
 use async_trait::async_trait;
 use flare_admin_kernel::Result;
 use serde_json::Value;
+use std::sync::Arc;
+
+use super::aggregate::rbac::permission_catalog::PermissionCatalog;
+
+/// What the host injects into IAM: its permission catalog. The host builds it once at startup
+/// and passes clones to every IAM handler that reads the catalog.
+#[derive(Clone)]
+pub struct IamHost {
+    pub catalog: Arc<PermissionCatalog>,
+}
 
 #[async_trait]
 pub trait CaptchaProvider: Send + Sync {

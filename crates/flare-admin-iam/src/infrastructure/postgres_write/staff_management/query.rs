@@ -3,6 +3,7 @@ use super::{
     Actor, BindingScope, EMPLOYEE_JSON, ROLE_JSON, check_authority, employee, map_error,
     role_bindings, set_transaction_limits, staff_scope,
 };
+use crate::domain::ports::IamHost;
 use flare_admin_kernel::{Error, Result};
 use serde_json::Value;
 use sqlx::{PgPool, Postgres, Transaction};
@@ -11,11 +12,12 @@ use std::collections::BTreeSet;
 #[derive(Clone)]
 pub struct StaffManagementQueryHandler {
     pool: PgPool,
+    host: IamHost,
 }
 
 impl StaffManagementQueryHandler {
-    pub fn new(pool: PgPool) -> Self {
-        Self { pool }
+    pub fn new(pool: PgPool, host: IamHost) -> Self {
+        Self { pool, host }
     }
 
     async fn authorized_transaction(
@@ -67,9 +69,11 @@ impl StaffManagementQueryHandler {
         } else {
             BTreeSet::new()
         };
-        let entries = super::super::rbac::pg::permission_catalog::entries()
-            .map_err(|_| Error::Unavailable)?
-            .into_iter()
+        let entries = self
+            .host
+            .catalog
+            .entries()
+            .iter()
             .filter(|entry| {
                 scope == &BindingScope::Platform
                     || (!entry.platform_only && pool.contains(&entry.code))

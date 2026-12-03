@@ -23,6 +23,7 @@ pub async fn create(pool: &PgPool) -> anyhow::Result<()> {
     sqlx::raw_sql(flare_admin::bootstrap::initial::db_roles::SQL)
         .execute(pool)
         .await?;
+    let host = flare_admin::bootstrap::wire::iam::host()?;
     let mut tx = pool.begin().await?;
     for sql in [
         flare_admin::bootstrap::initial::schema::SQL,
@@ -30,9 +31,9 @@ pub async fn create(pool: &PgPool) -> anyhow::Result<()> {
     ] {
         sqlx::raw_sql(sql).execute(&mut *tx).await?;
     }
-    flare_admin_iam::api::permission_catalog::sync_in_transaction(&mut tx).await?;
+    flare_admin_iam::api::permission_catalog::sync_in_transaction(&mut tx, &host.catalog).await?;
     let mut fence = flare_admin_iam::api::RoleBundleTransaction::lock(&mut tx).await?;
-    flare_admin_iam::api::role_bindings::seed_new_defaults(&mut fence).await?;
+    flare_admin_iam::api::role_bindings::seed_new_defaults(&mut fence, &host.catalog).await?;
     tx.commit().await?;
     Ok(())
 }

@@ -1,11 +1,9 @@
 pub mod builtin_roles;
+pub mod permission_catalog;
 pub mod role_binding;
 pub mod tenant_pool_policy;
 
-pub use tenant_pool_policy::{
-    register_tenant_pool_forbidden_codes, tenant_permission_pool_forbidden_code,
-    tenant_pool_forbidden_codes,
-};
+pub use tenant_pool_policy::tenant_permission_pool_forbidden_code;
 
 use flare_admin_iam::IamCoreError;
 
