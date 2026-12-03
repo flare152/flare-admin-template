@@ -9,7 +9,7 @@ use super::idempotency::OwnedCommandKey;
 use super::map_error;
 use crate::{Error, Result};
 use serde::Serialize;
-use sqlx::{PgPool, Postgres, Transaction};
+use sqlx::{PgConnection, PgPool, Postgres, Transaction};
 use std::future::Future;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -161,13 +161,17 @@ pub async fn stage_response(
 
 /// The open transaction of a unit of work as application ports receive it: a port runs its reads
 /// and writes inside the caller's transaction without the port naming the driver. Only adapters
-/// reach the transaction itself.
-pub struct InTx<'a>(&'a mut Transaction<'static, Postgres>);
-impl<'a> InTx<'a> {
-    pub fn new(tx: &'a mut Transaction<'static, Postgres>) -> Self {
+/// reach the connection itself.
+///
+/// It is built only from an open transaction, of any depth: a savepoint opened with
+/// `tx.begin()` serves as well as the outer transaction, and its rollback takes the port's
+/// writes with it.
+pub struct InTx<'t>(&'t mut PgConnection);
+impl<'t> InTx<'t> {
+    pub fn of(tx: &'t mut Transaction<'_, Postgres>) -> Self {
         Self(tx)
     }
-    pub fn transaction(&mut self) -> &mut Transaction<'static, Postgres> {
+    pub fn connection(&mut self) -> &mut PgConnection {
         self.0
     }
 }

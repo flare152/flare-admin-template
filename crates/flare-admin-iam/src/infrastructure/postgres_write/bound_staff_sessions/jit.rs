@@ -52,14 +52,14 @@ async fn view(tx: &mut Transaction<'_, Postgres>, id: &str) -> Result<Value> {
     .map_err(|_| Error::Unavailable)
 }
 async fn audit(
-    tx: &mut Transaction<'static, Postgres>,
+    tx: &mut Transaction<'_, Postgres>,
     actor: &Actor,
     scope: &BindingScope,
     id: &str,
     action: &str,
 ) -> Result<()> {
     flare_admin_audit::api::transaction::record(
-        tx,
+        &mut flare_admin_kernel::InTx::of(tx),
         &actor.id,
         (scope.kind() == "tenant").then_some(scope.id()),
         None,

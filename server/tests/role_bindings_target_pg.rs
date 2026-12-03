@@ -1378,7 +1378,7 @@ impl TenantResources for Owned {
             "SELECT EXISTS(SELECT 1 FROM platform_catalog_read.tenants WHERE id=$1)",
         )
         .bind(tenant)
-        .fetch_one(&mut **tx.transaction())
+        .fetch_one(tx.connection())
         .await
         .map_err(|_| Error::Unavailable)?;
         Ok(if known && tenant == "2101" {
@@ -1425,7 +1425,7 @@ impl RoleGrants for ExtraGrants {
             "SELECT EXISTS(SELECT 1 FROM platform_iam.flare_iam_roles WHERE id=$1)",
         )
         .bind(role)
-        .fetch_one(&mut **tx.transaction())
+        .fetch_one(tx.connection())
         .await
         .map_err(|_| Error::Unavailable)?;
         if exists && !assigner.role_ids.is_empty() {

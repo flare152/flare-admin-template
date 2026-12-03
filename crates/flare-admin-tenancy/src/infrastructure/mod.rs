@@ -65,19 +65,25 @@ impl Postgres {
         input.validate()?;
         let (code, name) = (code(&input.code)?, name(&input.name)?);
         let owner = prepare_owner(input.owner).await?;
-        let tx = tx.transaction();
-        limit(tx).await?;
-        let mut fence = RoleBundleTransaction::lock(tx).await?;
+        // A savepoint in the caller's transaction: released into it on success, rolled back
+        // on its own on failure, so the caller's transaction stays usable either way.
+        let mut tx = sqlx::Connection::begin(tx.connection())
+            .await
+            .map_err(storage)?;
+        limit(&mut tx).await?;
+        let mut fence = RoleBundleTransaction::lock(&mut tx).await?;
         authorize_creation(&mut fence, actor).await?;
         let (tenant_id, _) = self.provision(fence, actor, code, name, owner).await?;
-        tenant(tx, &tenant_id).await
+        let value = tenant(&mut tx, &tenant_id).await?;
+        tx.commit().await.map_err(storage)?;
+        Ok(value)
     }
 
     /// Inserts the tenant, provisions its IAM (owner and built-in roles), stages the
     /// role-bundle intent and records the audit effects, all in `tx`.
     async fn provision(
         &self,
-        mut fence: RoleBundleTransaction<'_, 'static>,
+        mut fence: RoleBundleTransaction<'_, '_>,
         actor: &Actor,
         code: &str,
         name: &str,
@@ -107,7 +113,7 @@ impl Postgres {
             ("employee", owner_id.as_str(), "initial_owner_created"),
         ] {
             flare_admin_audit::api::transaction::record(
-                fence.transaction(),
+                &mut InTx::of(fence.transaction()),
                 &actor.id,
                 Some(&tenant_id),
                 None,
@@ -236,7 +242,7 @@ impl TenantRepository for Postgres {
                 .prepare_persisted(&self.keys, self.outbox.as_ref(), true)
                 .await?;
             self.hook
-                .activity_changed(&mut InTx::new(&mut tx), tenant_id, next)
+                .activity_changed(&mut InTx::of(&mut tx), tenant_id, next)
                 .await?;
         }
         let result = tenant(&mut tx, tenant_id).await?;
@@ -247,7 +253,7 @@ impl TenantRepository for Postgres {
             _ => "updated",
         };
         flare_admin_audit::api::transaction::record(
-            &mut tx,
+            &mut InTx::of(&mut tx),
             &actor.id,
             Some(tenant_id),
             None,
@@ -271,7 +277,7 @@ async fn limit(tx: &mut Transaction<'_, Pg>) -> Result<()> {
 
 /// Platform staff holding the creation permission, under the IAM publisher fence.
 async fn authorize_creation(
-    fence: &mut RoleBundleTransaction<'_, 'static>,
+    fence: &mut RoleBundleTransaction<'_, '_>,
     actor: &Actor,
 ) -> Result<()> {
     authorize(fence.transaction(), actor, None, TENANTS_CREATE).await?;

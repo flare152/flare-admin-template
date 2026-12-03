@@ -3,11 +3,12 @@
 use super::super::postgres_write::events::{ResourceScope, Store};
 use super::super::postgres_write::transaction::owned_by;
 use crate::domain::events::Event;
+use flare_admin_kernel::InTx;
 use flare_admin_kernel::{
     Error, Result,
     scheduler::domain::{Claim, JobOwner},
 };
-use sqlx::{Postgres, Transaction};
+use sqlx::{PgConnection, Postgres, Transaction};
 use std::future::Future;
 
 tokio::task_local! { static RUN: Claim; }
@@ -25,9 +26,9 @@ fn claim_tenant(claim: &Claim) -> Option<String> {
         JobOwner::Tenant(id) => Some(id.as_str().into()),
     }
 }
-async fn at(tx: &mut Transaction<'_, Postgres>) -> Result<i64> {
+async fn at(tx: &mut PgConnection) -> Result<i64> {
     sqlx::query_scalar("SELECT public.ms_now()")
-        .fetch_one(&mut **tx)
+        .fetch_one(tx)
         .await
         .map_err(|_| Error::Unavailable)
 }
@@ -64,20 +65,16 @@ impl flare_admin_kernel::scheduler::infrastructure::run_evidence::RunEvidence fo
         insert(tx, &event, None).await
     }
 }
-async fn insert(
-    tx: &mut Transaction<'_, Postgres>,
-    event: &Event,
-    owner: Option<&str>,
-) -> Result<()> {
+async fn insert(tx: &mut PgConnection, event: &Event, owner: Option<&str>) -> Result<()> {
     let payload = serde_json::to_vec(event).map_err(|_| Error::Unavailable)?;
     Event::parse(&payload, &format!("flare.audit.v1.{}", event.scope()))?;
-    Store::ingest_in(tx, event, event.tenant_id(), false, owner).await?;
+    Store::ingest_in(tx, event, event.tenant_id(), owner).await?;
     Ok(())
 }
 /// The running job's effect. A resource-scoped effect is recorded only when the host port
 /// names `tenant` as the resource's owner.
 pub async fn effect(
-    tx: &mut Transaction<'static, Postgres>,
+    tx: &mut InTx<'_>,
     tenant: Option<&str>,
     resource: Option<ResourceScope<'_>>,
     aggregate: &str,
@@ -88,7 +85,7 @@ pub async fn effect(
     let owner = owned_by(tx, resource.as_ref(), tenant).await?;
     let resource = resource.as_ref().map(|r| r.id);
     effect_resolved(
-        tx,
+        tx.connection(),
         tenant,
         resource,
         owner.as_deref(),
@@ -103,7 +100,7 @@ pub async fn effect(
 /// [`effect`] once a resource's owner was read through the port.
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn effect_resolved(
-    tx: &mut Transaction<'_, Postgres>,
+    tx: &mut PgConnection,
     tenant: Option<&str>,
     resource: Option<&str>,
     owner: Option<&str>,

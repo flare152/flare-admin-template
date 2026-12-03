@@ -2,8 +2,8 @@
 //! borrow the business transaction; no detached publication or second commit.
 use super::events::{ResourceScope, Store, resource_owner};
 use crate::domain::events::Event;
-use flare_admin_kernel::{Error, Result};
-use sqlx::{Postgres, Transaction};
+use flare_admin_kernel::{Error, InTx, Result};
+use sqlx::{PgConnection, Postgres, Transaction};
 use std::future::Future;
 
 #[derive(Clone)]
@@ -54,7 +54,7 @@ pub async fn break_glass_login(
     };
     let bytes = serde_json::to_vec(&event).map_err(|_| Error::Unavailable)?;
     Event::parse(&bytes, "flare.audit.v1.platform")?;
-    Store::ingest_in(tx, &event, None, false, None).await?;
+    Store::ingest_in(tx, &event, None, None).await?;
     Ok(())
 }
 /// Password/MFA challenges have no authenticated HTTP actor yet. Correlate the
@@ -152,7 +152,7 @@ async fn identity_aggregate_effect(
     };
     let bytes = serde_json::to_vec(&event).map_err(|_| Error::Unavailable)?;
     Event::parse(&bytes, "flare.audit.v1.platform")?;
-    Store::ingest_in(tx, &event, tenant, false, None).await?;
+    Store::ingest_in(tx, &event, tenant, None).await?;
     Ok(())
 }
 /// Actual worker lease identity, not the recipient, an invented API Key or a
@@ -184,7 +184,7 @@ pub async fn staff_mail_delivery(
     };
     let bytes = serde_json::to_vec(&event).map_err(|_| Error::Unavailable)?;
     Event::parse(&bytes, "flare.audit.v1.platform")?;
-    Store::ingest_in(tx, &event, tenant, false, None).await?;
+    Store::ingest_in(tx, &event, tenant, None).await?;
     Ok(())
 }
 impl WriteContext {
@@ -199,7 +199,7 @@ impl WriteContext {
 /// Only mutation paths call this, after their actual change and before COMMIT.
 /// Replay/no-op branches deliberately do not create another committed effect.
 pub async fn record_current(
-    tx: &mut Transaction<'static, Postgres>,
+    tx: &mut InTx<'_>,
     tenant: Option<&str>,
     resource: Option<ResourceScope<'_>>,
     aggregate: &str,
@@ -215,7 +215,7 @@ pub async fn record_current(
 /// A staff request's effect (or, outside one, the running job's). A resource-scoped effect
 /// is recorded only when the host port names `tenant` as the resource's owner.
 pub async fn record(
-    tx: &mut Transaction<'static, Postgres>,
+    tx: &mut InTx<'_>,
     actor: &str,
     tenant: Option<&str>,
     resource: Option<ResourceScope<'_>>,
@@ -226,7 +226,7 @@ pub async fn record(
     let owner = owned_by(tx, resource.as_ref(), tenant).await?;
     let resource = resource.as_ref().map(|r| r.id);
     record_resolved(
-        tx,
+        tx.connection(),
         actor,
         tenant,
         resource,
@@ -241,7 +241,7 @@ pub async fn record(
 /// [`record`] once a resource's owner was read through the port (`None` when platform-scoped).
 #[allow(clippy::too_many_arguments)]
 async fn record_resolved(
-    tx: &mut Transaction<'_, Postgres>,
+    tx: &mut PgConnection,
     actor: &str,
     tenant: Option<&str>,
     resource: Option<&str>,
@@ -272,7 +272,7 @@ async fn record_resolved(
         return Err(Error::Forbidden);
     }
     let at_ms = sqlx::query_scalar("SELECT public.ms_now()")
-        .fetch_one(&mut **tx)
+        .fetch_one(&mut *tx)
         .await
         .map_err(|_| Error::Unavailable)?;
     let event = staff_effect(&context, at_ms, resource, aggregate, id, action);
@@ -280,13 +280,13 @@ async fn record_resolved(
     // password, token, role bundle or arbitrary domain object into audit JSON.
     let payload = serde_json::to_vec(&event).map_err(|_| Error::Unavailable)?;
     Event::parse(&payload, &format!("flare.audit.v1.{}", event.scope()))?;
-    Store::ingest_in(tx, &event, tenant, false, owner).await?;
+    Store::ingest_in(tx, &event, tenant, owner).await?;
     Ok(())
 }
 
 /// The port's owner of a resource-scoped write, which must be the tenant the writer acts in.
 pub(crate) async fn owned_by(
-    tx: &mut Transaction<'static, Postgres>,
+    tx: &mut InTx<'_>,
     resource: Option<&ResourceScope<'_>>,
     tenant: Option<&str>,
 ) -> Result<Option<String>> {
@@ -343,11 +343,7 @@ pub struct Change<'a> {
 /// Records `change` inside the caller's transaction. A staff request is attributed to its
 /// actor; outside one (a worker) each record stands alone, because a retried change set repeats
 /// the same action on the same aggregate.
-pub async fn record_change(
-    tx: &mut Transaction<'static, Postgres>,
-    change: Change<'_>,
-    context: &str,
-) -> Result<()> {
+pub async fn record_change(tx: &mut InTx<'_>, change: Change<'_>, context: &str) -> Result<()> {
     if !change
         .action
         .strip_prefix(context)
@@ -356,8 +352,9 @@ pub async fn record_change(
         return Err(Error::bad("change action must belong to its context"));
     }
     let owner = resource_owner(tx, change.resource.as_ref()).await?;
+    let tx = tx.connection();
     let at_ms: i64 = sqlx::query_scalar("SELECT public.ms_now()")
-        .fetch_one(&mut **tx)
+        .fetch_one(&mut *tx)
         .await
         .map_err(|_| Error::Unavailable)?;
     let (request_id, source, actor_id, permission) = match WriteContext::capture() {
@@ -393,7 +390,7 @@ pub async fn record_change(
     };
     let payload = serde_json::to_vec(&event).map_err(|_| Error::Unavailable)?;
     Event::parse(&payload, &format!("flare.audit.v1.{}", event.scope()))?;
-    Store::ingest_in(tx, &event, owner.as_deref(), false, owner.as_deref()).await?;
+    Store::ingest_in(tx, &event, owner.as_deref(), owner.as_deref()).await?;
     Ok(())
 }
 

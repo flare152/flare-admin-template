@@ -887,6 +887,7 @@ async fn filter_requests(pool: PgPool) {
     }
     resource_scoped_events(&pool, &store).await;
     recorded_changes(&pool).await;
+    savepoint_changes(&pool).await;
     named("FILTER001");
 }
 
@@ -919,7 +920,8 @@ async fn recorded_changes(pool: &PgPool) {
         permission: None,
         reason: None,
     };
-    let mut tx = fixed(pool.begin().await, "CHG-begin");
+    let mut outer = fixed(pool.begin().await, "CHG-begin");
+    let mut tx = InTx::of(&mut outer);
     fixed(
         record_change(&mut tx, change("signing.rotated", None), "signing").await,
         "CHG-worker",
@@ -973,7 +975,7 @@ async fn recorded_changes(pool: &PgPool) {
             "{stated:?}"
         );
     }
-    fixed(tx.commit().await, "CHG-commit");
+    fixed(outer.commit().await, "CHG-commit");
     let rows: Vec<(String, Option<String>, Option<String>, Value)> = fixed(
         sqlx::query_as(
             "SELECT request_id,tenant_id::text,resource_id::text,payload FROM platform_audit.management_events
@@ -998,6 +1000,68 @@ async fn recorded_changes(pool: &PgPool) {
     named("CHG001");
 }
 
+/// `record_change` inside a savepoint: the record joins the outer transaction when the
+/// savepoint is released, and goes with the savepoint when it is rolled back.
+async fn savepoint_changes(pool: &PgPool) {
+    use flare_admin_audit::infrastructure::postgres_write::{
+        events::ResourceScope,
+        transaction::{Change, record_change},
+    };
+    static OWNERS: OneResource = OneResource;
+    let change = |aggregate_id: &'static str| Change {
+        action: "signing.rotated",
+        aggregate: "change_set",
+        aggregate_id,
+        reason: None,
+        summary: "items=1",
+        affected: 1,
+        resource: Some(ResourceScope {
+            id: "res-1",
+            owners: &OWNERS,
+        }),
+    };
+    let count = |aggregate_id: &'static str| async move {
+        let n: i64 = fixed(
+            sqlx::query_scalar(
+                "SELECT count(*) FROM platform_audit.management_events
+                 WHERE payload->>'event'='flare.audit.access_change.v1'
+                   AND payload->>'aggregate_id'=$1 AND tenant_id::text=$2",
+            )
+            .bind(aggregate_id)
+            .bind(FILTER_TENANT)
+            .fetch_one(pool)
+            .await,
+            "SAVEPOINT-count",
+        );
+        n
+    };
+    for (aggregate_id, release) in [("cs-kept", true), ("cs-dropped", false)] {
+        let mut outer = fixed(pool.begin().await, "SAVEPOINT-begin");
+        let mut savepoint = fixed(sqlx::Acquire::begin(&mut outer).await, "SAVEPOINT-open");
+        fixed(
+            record_change(
+                &mut InTx::of(&mut savepoint),
+                change(aggregate_id),
+                "signing",
+            )
+            .await,
+            "SAVEPOINT-record",
+        );
+        if release {
+            fixed(savepoint.commit().await, "SAVEPOINT-release");
+        } else {
+            fixed(savepoint.rollback().await, "SAVEPOINT-rollback");
+        }
+        fixed(outer.commit().await, "SAVEPOINT-commit");
+        assert_eq!(
+            count(aggregate_id).await,
+            i64::from(release),
+            "{aggregate_id}"
+        );
+    }
+    named("CHG002");
+}
+
 /// The host owns one resource, `res-1`, under the fixture tenant.
 struct OneResource;
 #[async_trait::async_trait]
@@ -1020,7 +1084,7 @@ impl TenantResources for OneResource {
     ) -> flare_admin_kernel::Result<Option<String>> {
         // Read through the caller's transaction, as a real adapter does.
         let one: i32 = sqlx::query_scalar("SELECT 1")
-            .fetch_one(&mut **tx.transaction())
+            .fetch_one(tx.connection())
             .await
             .map_err(|_| Error::Unavailable)?;
         Ok((one == 1 && resource == "res-1").then(|| FILTER_TENANT.into()))

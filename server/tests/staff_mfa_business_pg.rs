@@ -384,7 +384,7 @@ async fn business(pool: &PgPool, mode: u8) -> Check<()> {
     checked(
         owner
             .recheck_command_assurance_in(
-                &mut InTx::new(&mut command),
+                &mut InTx::of(&mut command),
                 &id,
                 None,
                 &rotated.sid,
@@ -413,7 +413,7 @@ async fn business(pool: &PgPool, mode: u8) -> Check<()> {
     require(
         owner
             .recheck_command_assurance_in(
-                &mut InTx::new(&mut command),
+                &mut InTx::of(&mut command),
                 &id,
                 None,
                 &rotated.sid,

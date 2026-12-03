@@ -266,7 +266,7 @@ impl StaffSessionStore for Postgres {
         if let Some(row) = &row {
             let tenant: Option<String> = row.get("scope_tenant_id");
             flare_admin_audit::api::transaction::record(
-                &mut tx,
+                &mut flare_admin_kernel::InTx::of(&mut tx),
                 user_id,
                 tenant.as_deref(),
                 None,
@@ -396,7 +396,7 @@ impl Postgres {
         .await
         .map_err(map_error)?;
         flare_admin_audit::api::transaction::record(
-            &mut tx,
+            &mut flare_admin_kernel::InTx::of(&mut tx),
             &a.id,
             a.tenant_id.as_deref(),
             None,

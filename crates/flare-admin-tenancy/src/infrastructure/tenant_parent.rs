@@ -9,7 +9,7 @@
 //! This protects parent existence against DELETE/key-changing UPDATE only. It
 //! does not freeze is_active, runtime status, mapping, or Live/Test key mode.
 
-use sqlx::{Postgres, Transaction};
+use sqlx::PgConnection;
 
 /// Fixed categories, deliberately without SQL/driver/input diagnostics.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -20,12 +20,12 @@ pub enum TenantParentError {
 }
 
 pub async fn lock_existing_tenant(
-    tx: &mut Transaction<'_, Postgres>,
+    tx: &mut PgConnection,
     tenant_id: &str,
 ) -> Result<(), TenantParentError> {
     let isolation: String =
         sqlx::query_scalar("SELECT pg_catalog.current_setting('transaction_isolation')")
-            .fetch_one(&mut **tx)
+            .fetch_one(&mut *tx)
             .await
             .map_err(|_| TenantParentError::Unavailable)?;
     if isolation != "read committed" {
@@ -37,7 +37,7 @@ pub async fn lock_existing_tenant(
     let parent: Option<String> =
         sqlx::query_scalar("SELECT id FROM platform_catalog.tenants WHERE id=$1 FOR KEY SHARE")
             .bind(tenant_id)
-            .fetch_optional(&mut **tx)
+            .fetch_optional(&mut *tx)
             .await
             .map_err(|_| TenantParentError::Unavailable)?;
     if parent.is_none() {

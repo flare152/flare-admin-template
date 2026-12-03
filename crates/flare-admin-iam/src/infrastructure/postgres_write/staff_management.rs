@@ -70,7 +70,7 @@ impl StaffManagementCommandHandler {
         // Creating an unbound employee grants nothing; role assignment is a separate explicit command.
         let value = employee(&mut tx, scope, &id).await?;
         flare_admin_audit::api::transaction::record(
-            &mut tx,
+            &mut flare_admin_kernel::InTx::of(&mut tx),
             &actor.id,
             (scope.kind() == "tenant").then_some(scope.id()),
             None,
@@ -121,7 +121,7 @@ impl StaffManagementCommandHandler {
         }
         let value = employee(&mut tx, scope, id).await?;
         flare_admin_audit::api::transaction::record(
-            &mut tx,
+            &mut flare_admin_kernel::InTx::of(&mut tx),
             &actor.id,
             (scope.kind() == "tenant").then_some(scope.id()),
             None,
@@ -161,7 +161,7 @@ impl StaffManagementCommandHandler {
         revoke_credentials(fence.transaction(), id, true).await?;
         self.finish(fence, true).await?;
         flare_admin_audit::api::transaction::record(
-            &mut tx,
+            &mut flare_admin_kernel::InTx::of(&mut tx),
             &actor.id,
             (scope.kind() == "tenant").then_some(scope.id()),
             None,
@@ -221,7 +221,7 @@ impl StaffManagementCommandHandler {
             revoke_credentials(fence.transaction(), id, true).await?;
             self.finish(fence, true).await?;
             flare_admin_audit::api::transaction::record(
-                &mut tx,
+                &mut flare_admin_kernel::InTx::of(&mut tx),
                 &actor.id,
                 (scope.kind() == "tenant").then_some(scope.id()),
                 None,
@@ -265,7 +265,7 @@ impl StaffManagementCommandHandler {
             .map_err(map_error)?;
         self.finish(fence, true).await?;
         flare_admin_audit::api::transaction::record(
-            &mut tx,
+            &mut flare_admin_kernel::InTx::of(&mut tx),
             &actor.id,
             (scope.kind() == "tenant").then_some(scope.id()),
             None,
@@ -321,7 +321,7 @@ impl StaffManagementCommandHandler {
         .map_err(map_error)?;
         self.finish(fence, false).await?;
         flare_admin_audit::api::transaction::record(
-            &mut tx,
+            &mut flare_admin_kernel::InTx::of(&mut tx),
             &actor.id,
             (scope.kind() == "tenant").then_some(scope.id()),
             None,
@@ -417,7 +417,7 @@ impl StaffManagementCommandHandler {
         }
         self.finish(fence, true).await?;
         flare_admin_audit::api::transaction::record(
-            &mut tx,
+            &mut flare_admin_kernel::InTx::of(&mut tx),
             &actor.id,
             (scope.kind() == "tenant").then_some(scope.id()),
             None,
@@ -464,7 +464,7 @@ impl StaffManagementCommandHandler {
         self.finish(fence, false).await?;
         if changed {
             flare_admin_audit::api::transaction::record(
-                &mut tx,
+                &mut flare_admin_kernel::InTx::of(&mut tx),
                 &actor.id,
                 (scope.kind() == "tenant").then_some(scope.id()),
                 None,

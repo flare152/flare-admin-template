@@ -20,7 +20,7 @@ struct Recorder {
 #[async_trait::async_trait]
 impl TenantHook for Recorder {
     async fn activity_changed(&self, tx: &mut InTx<'_>, tenant: &str, active: bool) -> Result<()> {
-        tenant_parent::lock_existing_tenant(tx.transaction(), tenant)
+        tenant_parent::lock_existing_tenant(tx.connection(), tenant)
             .await
             .map_err(|_| Error::Unavailable)?;
         if self.refuse {
@@ -122,7 +122,7 @@ async fn tenant_provisioning_and_hook_follow_the_callers_transaction() {
     // The caller's transaction owns the outcome: a rollback leaves nothing behind.
     let mut tx = pool.begin().await.unwrap();
     tenants
-        .provision_tenant_in(&mut InTx::new(&mut tx), &actor, input("tn-rolled"))
+        .provision_tenant_in(&mut InTx::of(&mut tx), &actor, input("tn-rolled"))
         .await
         .unwrap();
     // The caller's transaction now runs under the tenancy limits.
@@ -137,7 +137,7 @@ async fn tenant_provisioning_and_hook_follow_the_callers_transaction() {
     assert!(!exists(&pool, "tn-rolled").await);
     let mut tx = pool.begin().await.unwrap();
     let created: Value = tenants
-        .provision_tenant_in(&mut InTx::new(&mut tx), &actor, input("tn-kept"))
+        .provision_tenant_in(&mut InTx::of(&mut tx), &actor, input("tn-kept"))
         .await
         .unwrap();
     tx.commit().await.unwrap();
@@ -157,7 +157,7 @@ async fn tenant_provisioning_and_hook_follow_the_callers_transaction() {
     let mut tx = pool.begin().await.unwrap();
     assert!(matches!(
         tenants
-            .provision_tenant_in(&mut InTx::new(&mut tx), &tenant_staff, input("tn-denied"))
+            .provision_tenant_in(&mut InTx::of(&mut tx), &tenant_staff, input("tn-denied"))
             .await,
         Err(Error::Forbidden)
     ));

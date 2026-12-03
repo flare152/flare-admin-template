@@ -5,7 +5,7 @@ use flare_admin_kernel::{Error, Result};
 use flare_admin_kernel::{InTx, resources::TenantResources};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use sqlx::{PgPool, Postgres, Row, Transaction};
+use sqlx::{PgConnection, PgPool, Row};
 use std::sync::Arc;
 
 /// This consumer's row in the kernel consumer health table.
@@ -55,14 +55,14 @@ pub struct ResourceScope<'a> {
 /// The tenant that owns `scope`'s resource, read through the host port in `tx`; `None` for a
 /// platform-scoped write. An unknown resource is refused.
 pub(crate) async fn resource_owner(
-    tx: &mut Transaction<'static, Postgres>,
+    tx: &mut InTx<'_>,
     scope: Option<&ResourceScope<'_>>,
 ) -> Result<Option<String>> {
     let Some(scope) = scope else {
         return Ok(None);
     };
     let id = flare_admin_kernel::resources::resource_id(scope.id)?;
-    let owner = scope.owners.owner(&mut InTx::new(tx), id).await?;
+    let owner = scope.owners.owner(tx, id).await?;
     owner
         .map(Some)
         .ok_or_else(|| Error::bad("audit resource is unknown"))
@@ -109,20 +109,22 @@ impl Store {
         let owner = match resource(event) {
             Some(resource) => {
                 self.resources
-                    .owner(&mut InTx::new(&mut tx), resource)
+                    .owner(&mut InTx::of(&mut tx), resource)
                     .await?
             }
             None => None,
         };
-        let inserted = Self::ingest_in(&mut tx, event, None, true, owner.as_deref()).await?;
+        let inserted = Self::ingest_in(&mut tx, event, None, owner.as_deref()).await?;
+        if inserted {
+            flare_admin_kernel::persistence::consumer_health::recorded(&mut tx, CONSUMER).await?;
+        }
         tx.commit().await.map_err(storage)?;
         Ok(inserted)
     }
     pub(crate) async fn ingest_in(
-        tx: &mut Transaction<'_, Postgres>,
+        tx: &mut PgConnection,
         event: &Event,
         target_tenant: Option<&str>,
-        consumer: bool,
         resource_owner: Option<&str>,
     ) -> Result<bool> {
         let resource = resource(event);
@@ -149,12 +151,12 @@ impl Store {
         let actor = event.actor_id();
         let payload = serde_json::to_value(event).map_err(|_| Error::Unavailable)?;
         sqlx::query("INSERT INTO platform_audit.management_requests(request_id,tenant_id,resource_id,actor_id,first_at) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING")
-            .bind(event.request_id()).bind(&tenant).bind(resource).bind(actor).bind(event.at_ms()).execute(&mut **tx).await.map_err(storage)?;
+            .bind(event.request_id()).bind(&tenant).bind(resource).bind(actor).bind(event.at_ms()).execute(&mut *tx).await.map_err(storage)?;
         let row = sqlx::query(
             "SELECT tenant_id,actor_id FROM platform_audit.management_requests WHERE request_id=$1",
         )
         .bind(event.request_id())
-        .fetch_one(&mut **tx)
+        .fetch_one(&mut *tx)
         .await
         .map_err(storage)?;
         if row
@@ -171,17 +173,14 @@ impl Store {
             return Err(Error::bad("audit correlation identity mismatch"));
         }
         let inserted=sqlx::query("INSERT INTO platform_audit.management_events(request_id,event_key,phase,source,payload,resource_id,tenant_id,actor_id,at_ms) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT DO NOTHING")
-            .bind(event.request_id()).bind(event.key()).bind(event.phase()).bind(event.source()).bind(&payload).bind(resource).bind(&tenant).bind(actor).bind(event.at_ms()).execute(&mut **tx).await.map_err(storage)?.rows_affected()>0;
+            .bind(event.request_id()).bind(event.key()).bind(event.phase()).bind(event.source()).bind(&payload).bind(resource).bind(&tenant).bind(actor).bind(event.at_ms()).execute(&mut *tx).await.map_err(storage)?.rows_affected()>0;
         if !inserted {
-            let previous:Value=sqlx::query_scalar("SELECT payload FROM platform_audit.management_events WHERE request_id=$1 AND event_key=$2").bind(event.request_id()).bind(event.key()).fetch_one(&mut **tx).await.map_err(storage)?;
+            let previous:Value=sqlx::query_scalar("SELECT payload FROM platform_audit.management_events WHERE request_id=$1 AND event_key=$2").bind(event.request_id()).bind(event.key()).fetch_one(&mut *tx).await.map_err(storage)?;
             if previous != payload {
                 return Err(Error::bad("audit event key reused with altered evidence"));
             }
         }
         // Audit rows are append-only: the request summary is read from its events.
-        if inserted && consumer {
-            flare_admin_kernel::persistence::consumer_health::recorded(tx, CONSUMER).await?;
-        }
         Ok(inserted)
     }
     pub async fn rejected(&self) -> Result<()> {

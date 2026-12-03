@@ -60,22 +60,29 @@ impl BoundStaffSessions {
         command_id: &str,
         expected: &CommandAssurance,
     ) -> Result<CommandAssurance> {
-        assure(
-            tx.transaction(),
+        // A savepoint released into the host's transaction: the locks and evidence stay
+        // there until the host commits; a refused recheck rolls back only its own work.
+        let mut tx = sqlx::Connection::begin(tx.connection())
+            .await
+            .map_err(|_| Error::Unavailable)?;
+        let facts = assure(
+            &mut tx,
             subject,
             tenant,
             sid,
             command_id,
             Stage::Recheck(expected),
         )
-        .await
+        .await?;
+        tx.commit().await.map_err(|_| Error::Unavailable)?;
+        Ok(facts)
     }
 }
 
 /// Locks and reads the interactive session and its enabled MFA credential, checks freshness
 /// (and, on recheck, that nothing changed since issue), and records the audit effect in `tx`.
 async fn assure(
-    tx: &mut Transaction<'static, Postgres>,
+    tx: &mut Transaction<'_, Postgres>,
     subject: &str,
     tenant: Option<&str>,
     sid: &str,

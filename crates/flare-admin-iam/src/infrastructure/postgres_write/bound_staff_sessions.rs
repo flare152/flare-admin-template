@@ -465,7 +465,7 @@ impl BoundStaffSessions {
                 .await?;
         }
         flare_admin_audit::api::transaction::record(
-            &mut tx,
+            &mut flare_admin_kernel::InTx::of(&mut tx),
             &actor.id,
             home.as_deref(),
             None,
@@ -617,7 +617,7 @@ fn home_scope(home: Option<&str>) -> Result<BindingScope> {
 
 /// The home-scope authority a session or delegation is issued from.
 async fn current(
-    tx: &mut Transaction<'static, Postgres>,
+    tx: &mut Transaction<'_, Postgres>,
     host: &IamHost,
     subject: &str,
     home: Option<&str>,

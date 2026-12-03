@@ -69,14 +69,14 @@ pub async fn staff_authority(
 /// host grants its roles (`IamHost::grants`). Sessions, delegations and HTTP authentication
 /// read this; IAM's own permission checks read [`staff_authority`], catalog codes only.
 pub async fn extended_authority(
-    tx: &mut Transaction<'static, Postgres>,
+    tx: &mut Transaction<'_, Postgres>,
     host: &IamHost,
     subject: &str,
     scope: &BindingScope,
 ) -> Result<StaffAuthority> {
     let mut authority = staff_authority(tx, subject, scope).await?;
     if let BindingScope::Tenant(tenant) = scope {
-        let mut tx = InTx::new(tx);
+        let mut tx = InTx::of(tx);
         authority.resource_ids =
             resources::owned_by(host.resources.as_ref(), &mut tx, tenant).await?;
         let extra = host
@@ -261,7 +261,7 @@ async fn require_delegable_role(
     authority: &StaffAuthority,
 ) -> Result<()> {
     host.grants
-        .check_assignable(&mut InTx::new(fenced.transaction()), role, authority)
+        .check_assignable(&mut InTx::of(fenced.transaction()), role, authority)
         .await?;
     // No delegated expansion through custom roles. Explicit platform-admin
     // governance is preserved; other managers cannot mint a stronger role.

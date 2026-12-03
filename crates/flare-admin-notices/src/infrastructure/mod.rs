@@ -6,7 +6,7 @@ use crate::{
 use async_trait::async_trait;
 use flare_admin_kernel::persistence::map_error;
 use flare_admin_kernel::{
-    Error, Page, Result,
+    Error, InTx, Page, Result,
     fault::{Fault, FaultKind},
 };
 use serde_json::{Value, json};
@@ -108,12 +108,13 @@ impl AnnouncementRepository for Postgres {
     }
 }
 async fn audit_in(
-    tx: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     audience: &Audience,
     id: &str,
     action: &str,
 ) -> Result<()> {
     use flare_admin_audit::api::{jobs, transaction};
+    let tx = &mut InTx::of(tx);
     if transaction::WriteContext::capture().is_some() {
         // Global management action, not permission for each recipient to inspect
         // the complete audience or platform employee's request.
