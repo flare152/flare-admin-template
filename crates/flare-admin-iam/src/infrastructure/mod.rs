@@ -85,7 +85,7 @@ impl IdentityReadModel for Postgres {
         Ok(self.authority(id, tenant.as_deref()).await?.actor(id))
     }
     async fn profile(&self, a: &Actor) -> Result<Value> {
-        // A platform employee may hold a real binding in an tenant while
+        // A platform employee may hold a real binding in a tenant while
         // keeping a NULL home realm. Resolve the selected scope through the same
         // authority reader, not by mistaking the selected tenant for home.
         let scope = a

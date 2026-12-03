@@ -108,7 +108,7 @@ pub enum Event {
         action: String,
         outcome: String,
         /// The operator's stated reason for the request (`x-audit-reason`, decoded), such as why
-        /// an tenant was suspended or a role deleted. Absent when none was stated, so an
+        /// a tenant was suspended or a role deleted. Absent when none was stated, so an
         /// effect without one keeps its earlier exact evidence.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         reason: Option<String>,

@@ -52,7 +52,7 @@ fn generate() -> flare_codegen::Result<()> {
 }
 ```
 
-代码组织遵循 domain / application / infrastructure：领域定义验证 schema，QueryHandler 只读取项目快照并生成计划，CommandHandler 使用写端口应用计划。写入时检查预览快照是否过期，使用文件锁串行生成，拒绝覆盖现有模块和符号链接输出；格式化在暂存目录完成，普通写入错误执行回滚。
+代码结构遵循 domain / application / infrastructure：领域定义验证 schema，QueryHandler 只读取项目快照并生成计划，CommandHandler 使用写端口应用计划。写入时检查预览快照是否过期，使用文件锁串行生成，拒绝覆盖现有模块和符号链接输出；格式化在暂存目录完成，普通写入错误执行回滚。
 
 当前生成的是租户内单表 CRUD，不是任意现有数据库反向生成器。复杂聚合、关系表及状态机仍应手工建模。生成后正常维护源代码；不能用重新生成覆盖已有业务修改。
 

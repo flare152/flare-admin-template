@@ -74,7 +74,7 @@ mod tests {
     fn tenant_binding_matches_role_not_an_untrusted_scope_hint() {
         let s = BindingScope::tenant("1").unwrap();
         assert!(s.validate_target("tenant", Some("1"), Some("1")).is_ok());
-        // A platform employee can legitimately own an tenant. Scope remains explicit.
+        // A platform employee can legitimately own a tenant. Scope remains explicit.
         assert!(s.validate_target("tenant", Some("1"), None).is_ok());
         assert!(s.validate_target("tenant", Some("2"), Some("1")).is_err());
         assert!(s.validate_target("tenant", Some("1"), Some("2")).is_err());
