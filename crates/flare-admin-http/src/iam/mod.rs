@@ -72,3 +72,31 @@ pub fn staff_routes<S: AdminHost>() -> Vec<Route<S>> {
         PUT "/api/v1/admin/rbac/roles/{id}/permissions" => crate::iam::management::set_permissions::<S>, Command, Permission("admin:rbac:roles:assign"), [];
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::testing::FakeHost;
+
+    fn rows(routes: Vec<crate::Route<FakeHost>>) -> Vec<String> {
+        routes
+            .iter()
+            .map(|r| {
+                format!(
+                    "{} {} {:?} {:?} {:?}",
+                    r.method, r.path, r.kind, r.access, r.flags
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn iam_routes_are_session_routes_then_staff_routes() {
+        let iam = rows(super::iam_routes());
+        let mut halves = rows(super::session_routes());
+        halves.extend(rows(super::staff_routes()));
+        assert_eq!(iam, halves);
+        assert_eq!(iam.len(), 44);
+        assert!(iam[0].starts_with("POST /api/v1/admin/auth/session "));
+        assert!(iam[24].starts_with("GET /api/v1/admin/me/permissions "));
+    }
+}

@@ -119,8 +119,10 @@ mod tests {
 
     #[tokio::test]
     async fn a_source_that_authenticates_supplies_the_actor_and_credential() {
-        let host = FakeHost::new(vec![Arc::new(Declining), Arc::new(Accepting)]);
+        let declining = Arc::new(Declining::default());
+        let host = FakeHost::new(vec![declining.clone(), Arc::new(Accepting)]);
         let authenticated = authenticate(&host, &headers(Some("staff"))).await.unwrap();
+        assert_eq!(declining.asked(), 1, "the earlier source was asked first");
         assert_eq!(authenticated.actor.id, "101");
         let Credential::Host {
             credential_id,
@@ -138,35 +140,46 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn sources_that_decline_fall_through_to_the_staff_cookie_and_token() {
-        let host = FakeHost::new(vec![Arc::new(Declining), Arc::new(Accepting)]);
-        // No source recognizes the request and it carries no cookie or token.
-        let refused = authenticate(&host, &headers(None)).await.err().unwrap();
-        assert_eq!(refused.status, StatusCode::UNAUTHORIZED);
-        // A malformed staff cookie still reaches the cookie parser after every source declined.
+    async fn sources_that_decline_fall_through_to_the_personal_token() {
+        let (first, second) = (
+            Arc::new(Declining::default()),
+            Arc::new(Declining::default()),
+        );
+        let host = FakeHost::new(vec![first.clone(), second.clone()]);
+        // The token branch is the only one that reads the database: with the pool closed, a
+        // well-formed personal token answers 503, which no source and no cookie check gives.
+        crate::AdminHost::pool(&host).close().await;
         let mut h = headers(None);
         h.insert(
-            "cookie",
-            "__Host-flare_staff=a; __Host-flare_staff=b"
-                .parse()
-                .unwrap(),
+            "authorization",
+            "Bearer flare_pat_unverifiable".parse().unwrap(),
         );
-        assert_eq!(
-            authenticate(&host, &h).await.err().unwrap().status,
-            StatusCode::UNAUTHORIZED
-        );
+        let refused = authenticate(&host, &h).await.err().unwrap();
+        assert_eq!(refused.status, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!((first.asked(), second.asked()), (1, 1));
+        // Nothing to present after every source declined: the anonymous refusal.
+        let refused = authenticate(&host, &headers(None)).await.err().unwrap();
+        assert_eq!(refused.status, StatusCode::UNAUTHORIZED);
+        assert_eq!((first.asked(), second.asked()), (2, 2));
     }
 
     #[tokio::test]
     async fn a_source_that_rejects_ends_authentication() {
-        let host = FakeHost::new(vec![Arc::new(Rejecting), Arc::new(Accepting)]);
+        let later = Arc::new(Declining::default());
+        let host = FakeHost::new(vec![
+            Arc::new(Rejecting),
+            later.clone(),
+            Arc::new(Accepting),
+        ]);
         let refused = authenticate(&host, &headers(Some("staff")))
             .await
             .err()
             .unwrap();
         assert_eq!(refused.status, StatusCode::UNAUTHORIZED);
-        // Without the header both sources decline and the request carries no other credential.
+        assert_eq!(later.asked(), 0, "a refusal asks no later source");
+        // Without the header every source declines and the request carries no other credential.
         assert!(authenticate(&host, &headers(None)).await.is_err());
+        assert_eq!(later.asked(), 1);
     }
 
     #[test]

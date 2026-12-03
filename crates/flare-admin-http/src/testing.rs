@@ -141,8 +141,14 @@ impl CredentialSource<FakeHost> for Accepting {
     }
 }
 
-/// Never recognizes a request.
-pub struct Declining;
+/// Never recognizes a request; counts how often it was asked.
+#[derive(Default)]
+pub struct Declining(pub std::sync::atomic::AtomicUsize);
+impl Declining {
+    pub fn asked(&self) -> usize {
+        self.0.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
 #[async_trait::async_trait]
 impl CredentialSource<FakeHost> for Declining {
     async fn authenticate(
@@ -150,6 +156,7 @@ impl CredentialSource<FakeHost> for Declining {
         _host: &FakeHost,
         _headers: &HeaderMap,
     ) -> Option<Result<Authenticated, ApiError>> {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         None
     }
 }

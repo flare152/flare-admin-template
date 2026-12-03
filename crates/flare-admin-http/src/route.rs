@@ -221,12 +221,11 @@ mod tests {
     }
 
     #[test]
-    fn route_catalog_of_an_unguarded_or_anonymous_table_is_empty() {
-        let rows: Vec<_> = table()
-            .into_iter()
-            .filter(|route| !route.guarded() || route.access == Access::Anonymous)
-            .collect();
-        assert_eq!(rows.len(), 3);
+    fn route_catalog_of_only_anonymous_or_unguarded_rows_is_empty() {
+        let rows: Vec<Route<()>> = crate::routes! {
+            POST "/api/v1/admin/auth/session" => handler, Command, Anonymous, [];
+            GET "/health/extra" => handler, Query, Permission("admin:x"), [];
+        };
         assert_eq!(route_catalog(&rows), json!([]));
     }
 
