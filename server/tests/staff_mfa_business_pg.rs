@@ -7,6 +7,7 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use flare_admin_iam::api::{
     BoundStaffSessions, LoginChallenge, LoginOutcome, MfaCipher, Postgres, initialization,
 };
+use flare_admin_kernel::api::InTx;
 use hmac::{Hmac, Mac};
 use sha2::Sha256;
 use sqlx::{PgPool, Row};
@@ -372,15 +373,48 @@ async fn business(pool: &PgPool, mode: u8) -> Check<()> {
             && assured.credential_revision().parse::<i64>().is_ok(),
         "MFP040 assurance carries the verified credential",
     )?;
+    // The recheck runs in the host's command transaction and keeps the session and credential
+    // rows locked until it commits: a concurrent MFA change waits for the command.
+    let mut command = checked(pool.begin().await, "MFA host command transaction")?;
     checked(
         owner
-            .recheck_command_assurance(&id, None, &rotated.sid, "cmd-1", &assured)
+            .recheck_command_assurance_in(
+                &mut InTx::new(&mut command),
+                &id,
+                None,
+                &rotated.sid,
+                "cmd-1",
+                &assured,
+            )
             .await,
         "MFA command recheck",
     )?;
+    let reset = tokio::spawn({
+        let (pool, id) = (pool.clone(), id.clone());
+        async move {
+            sqlx::query(
+                "UPDATE platform_iam.flare_staff_mfa_credentials SET enabled_at=enabled_at WHERE user_id=$1",
+            )
+            .bind(id)
+            .execute(&pool)
+            .await
+        }
+    });
+    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    require(
+        !reset.is_finished(),
+        "MFP044 an MFA change waits for the assured command",
+    )?;
     require(
         owner
-            .recheck_command_assurance(&id, None, &rotated.sid, "cmd-2", &assured)
+            .recheck_command_assurance_in(
+                &mut InTx::new(&mut command),
+                &id,
+                None,
+                &rotated.sid,
+                "cmd-2",
+                &assured,
+            )
             .await
             .is_err()
             && owner
@@ -388,6 +422,11 @@ async fn business(pool: &PgPool, mode: u8) -> Check<()> {
                 .await
                 .is_err(),
         "MFP041 assurance bound to its command",
+    )?;
+    checked(command.commit().await, "MFA host command commit")?;
+    checked(
+        checked(reset.await, "MFA change task")?,
+        "MFA change after the command",
     )?;
     let evidence: i64 = checked(
         sqlx::query_scalar(
