@@ -130,9 +130,7 @@ impl BoundStaffSessions {
         if mfa::enabled_in_tx(fence.transaction(), subject).await? {
             return Err(Error::Unauthorized);
         }
-        fence
-            .prepare_persisted(&self.host, &self.keys, false)
-            .await?;
+        fence.prepare(&self.host, &self.keys, false).await?;
         let authority = current(&mut tx, &self.host, subject, home.as_deref()).await?;
         let issued = self
             .issue_login_in_tx(&mut tx, subject, authority, attempt_key, None)
@@ -264,9 +262,7 @@ impl BoundStaffSessions {
         .execute(&mut **fence.transaction())
         .await
         .map_err(|_| Error::Unavailable)?;
-        fence
-            .prepare_persisted(&self.host, &self.keys, false)
-            .await?;
+        fence.prepare(&self.host, &self.keys, false).await?;
         let authority = current(&mut tx, &self.host, &subject, home.as_deref()).await?;
         let issued = self.sign(
             &subject,
@@ -328,9 +324,7 @@ impl BoundStaffSessions {
             SELECT access_jti,access_expires_at FROM ended WHERE access_expires_at>public.ms_now()
             ON CONFLICT DO NOTHING RETURNING jti) SELECT count(*) FROM ended")
             .bind(sid).bind(subject).fetch_one(&mut **fence.transaction()).await.map_err(|_| Error::Unavailable)?;
-        fence
-            .prepare_persisted(&self.host, &self.keys, false)
-            .await?;
+        fence.prepare(&self.host, &self.keys, false).await?;
         if changed > 0 {
             let tenant: Option<String> = sqlx::query_scalar(
                 "SELECT tenant_id FROM platform_iam.flare_iam_employees WHERE id=$1",
@@ -457,9 +451,7 @@ impl BoundStaffSessions {
                 .bind(&actor.id).execute(&mut **fence.transaction()).await.map_err(|_| Error::Unavailable)?;
             sqlx::query("UPDATE platform_iam.flare_auth_personal_tokens SET revoked_at=COALESCE(revoked_at,public.ms_now()) WHERE user_id=$1")
                 .bind(&actor.id).execute(&mut **fence.transaction()).await.map_err(|_| Error::Unavailable)?;
-            fence
-                .prepare_persisted(&self.host, &self.keys, false)
-                .await?;
+            fence.prepare(&self.host, &self.keys, false).await?;
         }
         flare_admin_audit::api::transaction::record(
             &mut flare_admin_kernel::InTx::of(&mut tx),

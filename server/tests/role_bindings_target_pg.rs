@@ -186,7 +186,7 @@ async fn run() -> Check<()> {
         "BIND defaults failed",
     )?;
     check(
-        fenced.prepare_persisted(&host(), &keys, false).await,
+        fenced.prepare(&host(), &keys, false).await,
         "BIND initial intent failed",
     )?;
     check(tx.commit().await, "BIND seed commit failed")?;
@@ -442,7 +442,7 @@ async fn run() -> Check<()> {
         "BIND grant did not change",
     )?;
     let intent = check(
-        fenced.prepare_persisted(&host(), &keys, false).await,
+        fenced.prepare(&host(), &keys, false).await,
         "BIND grant intent failed",
     )?;
     require(
@@ -482,7 +482,7 @@ async fn run() -> Check<()> {
     )?;
     require(
         !check(
-            fenced.prepare_persisted(&host(), &keys, false).await,
+            fenced.prepare(&host(), &keys, false).await,
             "BIND replay intent failed",
         )?
         .changed(),
@@ -515,7 +515,7 @@ async fn run() -> Check<()> {
         "BIND revoke no change",
     )?;
     check(
-        fenced.prepare_persisted(&host(), &keys, false).await,
+        fenced.prepare(&host(), &keys, false).await,
         "BIND revoke intent failed",
     )?;
     check(tx.commit().await, "BIND revoke commit failed")?;
@@ -556,10 +556,7 @@ async fn run() -> Check<()> {
         "BIND failure grant failed",
     )?;
     require(
-        fenced
-            .prepare_persisted(&host(), &keys, false)
-            .await
-            .is_err(),
+        fenced.prepare(&host(), &keys, false).await.is_err(),
         "BIND outbox fault hidden",
     )?;
     check(tx.rollback().await, "BIND failure rollback failed")?;
@@ -591,7 +588,7 @@ async fn run() -> Check<()> {
         "BIND expiry fence failed",
     )?;
     let intent = check(
-        fenced.prepare_persisted(&host(), &keys, true).await,
+        fenced.prepare(&host(), &keys, true).await,
         "BIND expiry intent failed",
     )?;
     check(tx.commit().await, "BIND expiry commit failed")?;
@@ -658,7 +655,7 @@ async fn run() -> Check<()> {
         "BIND timed grant failed",
     )?;
     check(
-        fenced.prepare_persisted(&host(), &keys, false).await,
+        fenced.prepare(&host(), &keys, false).await,
         "BIND timed intent failed",
     )?;
     check(tx.commit().await, "BIND timed commit failed")?;
@@ -711,7 +708,7 @@ async fn run() -> Check<()> {
         .await
         .map_err(|_| sqlx::Error::Protocol("BIND grant".into()))?;
         fenced
-            .prepare_persisted(&host(), &cancel_keys, false)
+            .prepare(&host(), &cancel_keys, false)
             .await
             .map_err(|_| sqlx::Error::Protocol("BIND prepare".into()))?;
         tx.commit().await
@@ -775,7 +772,7 @@ async fn run() -> Check<()> {
         "BIND shared-role initial grant failed",
     )?;
     check(
-        fenced.prepare_persisted(&host(), &keys, false).await,
+        fenced.prepare(&host(), &keys, false).await,
         "BIND shared-role initial intent failed",
     )?;
     check(tx.commit().await, "BIND shared-role initial commit failed")?;
@@ -806,7 +803,7 @@ async fn run() -> Check<()> {
         "BIND shared-role grant was not a change",
     )?;
     let intent = check(
-        fenced.prepare_persisted(&host(), &keys, false).await,
+        fenced.prepare(&host(), &keys, false).await,
         "BIND shared-role second intent failed",
     )?;
     require(
@@ -1036,7 +1033,7 @@ async fn run() -> Check<()> {
         "BIND locked credential change failed",
     )?;
     check(
-        fence.prepare_persisted(&host(), &keys, false).await,
+        fence.prepare(&host(), &keys, false).await,
         "BIND credential revocation intent failed",
     )?;
     check(
@@ -1107,7 +1104,7 @@ async fn run() -> Check<()> {
     )
     .await?;
     check(
-        fence.prepare_persisted(&host(), &keys, false).await,
+        fence.prepare(&host(), &keys, false).await,
         "BIND realm intent failed",
     )?;
     check(blocked.commit().await, "BIND realm commit failed")?;
@@ -1144,7 +1141,7 @@ async fn run() -> Check<()> {
         "BIND realm fixture viewer restore failed",
     )?;
     check(
-        fence.prepare_persisted(&host(), &keys, false).await,
+        fence.prepare(&host(), &keys, false).await,
         "BIND realm fixture intent failed",
     )?;
     check(
@@ -1185,7 +1182,7 @@ async fn run() -> Check<()> {
         "BIND withdrawal was not a change",
     )?;
     check(
-        fence.prepare_persisted(&host(), &keys, false).await,
+        fence.prepare(&host(), &keys, false).await,
         "BIND withdrawal intent failed",
     )?;
     check(blocked.commit().await, "BIND withdrawal commit failed")?;
@@ -1216,7 +1213,7 @@ async fn run() -> Check<()> {
         "BIND restore viewer",
     )?;
     check(
-        fence.prepare_persisted(&host(), &keys, false).await,
+        fence.prepare(&host(), &keys, false).await,
         "BIND restore publication",
     )?;
     check(restored.commit().await, "BIND restore commit")?;
@@ -1285,7 +1282,7 @@ async fn run() -> Check<()> {
         "BIND expiry wait failed",
     )?;
     check(
-        fence.prepare_persisted(&host(), &keys, false).await,
+        fence.prepare(&host(), &keys, false).await,
         "BIND expiry intent failed",
     )?;
     check(blocked.commit().await, "BIND expiry commit failed")?;

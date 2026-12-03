@@ -114,7 +114,7 @@ impl Postgres {
             )
             .await?;
         }
-        fence.prepare_persisted(&self.iam, &self.keys, true).await?;
+        fence.prepare(&self.iam, &self.keys, true).await?;
         Ok((tenant_id, owner_id))
     }
     async fn tx(&self) -> Result<Transaction<'static, Pg>> {
@@ -227,7 +227,7 @@ impl TenantRepository for Postgres {
         }
         if let Some(next) = input.is_active.filter(|next| *next != active) {
             flare_admin_iam::api::revoke_tenant_access(fence.transaction(), tenant_id).await?;
-            fence.prepare_persisted(&self.iam, &self.keys, true).await?;
+            fence.prepare(&self.iam, &self.keys, true).await?;
             self.hook
                 .activity_changed(&mut InTx::of(&mut tx), tenant_id, next)
                 .await?;

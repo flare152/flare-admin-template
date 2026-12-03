@@ -238,9 +238,7 @@ impl BoundStaffSessions {
                 return Err(Error::Conflict("JIT binding not created".into()));
             }
             expiry = Some(deadline);
-            fence
-                .prepare_persisted(&self.host, &self.keys, false)
-                .await?;
+            fence.prepare(&self.host, &self.keys, false).await?;
         }
         sqlx::query("UPDATE platform_iam.staff_jit_requests SET status=$2,decided_by=$3,decided_at=$4,decision_reason=$5,binding_expires_at=$6 WHERE id=$1")
             .bind(id).bind(if input.approve{"approved"}else{"rejected"}).bind(&actor.id).bind(now).bind(input.reason.trim()).bind(expiry).execute(&mut *tx).await.map_err(|_|Error::Unavailable)?;

@@ -458,7 +458,7 @@ async fn run() -> Checked<()> {
     checked(sqlx::query("WITH permission AS (INSERT INTO platform_iam.flare_iam_permissions(code,name,resource_type,visible) VALUES('admin:brb:hosted','fixture','api',false) RETURNING id) INSERT INTO platform_iam.flare_iam_role_permissions(role_id,permission_id) SELECT r.id,p.id FROM platform_iam.flare_iam_roles r CROSS JOIN permission p WHERE r.builtin_key='platform_admin'")
         .execute(&mut **fenced.transaction()).await, "BRB host outbox write failed")?;
     let prepared = checked(
-        fenced.prepare_persisted(&hosted, &keys, false).await,
+        fenced.prepare(&hosted, &keys, false).await,
         "BRB host outbox prepare failed",
     )?;
     let in_tx: i64 = checked(

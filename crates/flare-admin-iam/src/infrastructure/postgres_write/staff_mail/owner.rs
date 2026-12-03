@@ -306,9 +306,7 @@ impl StaffMail {
         // All older invitation/recovery links and pending deliveries are invalidated.
         sqlx::query("UPDATE platform_iam.staff_mail_tokens SET consumed_at=COALESCE(consumed_at,public.ms_now()) WHERE subject_id=$1").bind(&subject).execute(&mut **fence.transaction()).await.map_err(|_|Error::Unavailable)?;
         sqlx::query("UPDATE platform_iam.staff_mail_outbox SET status='cancelled',payload=NULL,lease_id=NULL,lease_until=NULL WHERE subject_id=$1 AND status='pending'").bind(&subject).execute(&mut **fence.transaction()).await.map_err(|_|Error::Unavailable)?;
-        fence
-            .prepare_persisted(&self.host, &self.keys, true)
-            .await?;
+        fence.prepare(&self.host, &self.keys, true).await?;
         audit(
             &mut tx,
             &subject,

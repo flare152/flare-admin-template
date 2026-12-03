@@ -202,28 +202,6 @@ impl<'borrow, 'connection> RoleBundleTransaction<'borrow, 'connection> {
         )
         .await
     }
-
-    /// Target-model path, activated only with the coordinated R4-3c schema and
-    /// writer/session cutover. No absent-table fallback to synthetic identities.
-    pub async fn prepare_persisted(
-        self,
-        host: &IamHost,
-        keys: &IamKeys,
-        force: bool,
-    ) -> Result<PreparedPublication> {
-        let bundle =
-            crate::infrastructure::postgres_write::rbac::pg::role_bindings::compile_bundle(
-                self.tx, host, keys,
-            )
-            .await?;
-        prepare_locked(
-            self.tx,
-            bundle,
-            host.outbox.as_ref(),
-            force || self.bindings_changed,
-        )
-        .await
-    }
 }
 
 async fn prepare_locked(
@@ -283,7 +261,7 @@ pub async fn publish(pool: &PgPool, host: &IamHost, keys: &IamKeys, force: bool)
     let mut tx = pool.begin().await.map_err(map_error)?;
     let prepared = RoleBundleTransaction::lock(&mut tx)
         .await?
-        .prepare_persisted(host, keys, force)
+        .prepare(host, keys, force)
         .await?;
     if !prepared.changed {
         tx.rollback().await.map_err(map_error)?;

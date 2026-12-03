@@ -99,7 +99,7 @@ pub async fn initialize(
             "initial administrator requires exactly one real platform role".into(),
         ));
     }
-    fence.prepare_persisted(host, keys, true).await?;
+    fence.prepare(host, keys, true).await?;
     tx.commit().await.map_err(|_| Error::Unavailable)?;
     Ok(InitializedAdministrator {
         admin_id: id,

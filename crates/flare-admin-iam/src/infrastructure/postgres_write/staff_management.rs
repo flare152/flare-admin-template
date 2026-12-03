@@ -32,9 +32,7 @@ impl StaffManagementCommandHandler {
         Ok(tx)
     }
     async fn finish(&self, fence: RoleBundleTransaction<'_, '_>, force: bool) -> Result<()> {
-        fence
-            .prepare_persisted(&self.host, &self.keys, force)
-            .await?;
+        fence.prepare(&self.host, &self.keys, force).await?;
         Ok(())
     }
     pub async fn create_employee(

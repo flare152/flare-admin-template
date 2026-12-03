@@ -435,9 +435,7 @@ impl BoundStaffSessions {
             tx.commit().await.map_err(|_| Error::Unavailable)?;
             return Err(Error::Unauthorized);
         }
-        fence
-            .prepare_persisted(&self.host, &self.keys, false)
-            .await?;
+        fence.prepare(&self.host, &self.keys, false).await?;
         let authority = current(&mut tx, &self.host, &subject, tenant.as_deref()).await?;
         let issued = self
             .issue_login_in_tx(
@@ -587,9 +585,7 @@ impl BoundStaffSessions {
             codes.push(code);
         }
         revoke_others(fence.transaction(), subject, sid).await?;
-        fence
-            .prepare_persisted(&self.host, &self.keys, false)
-            .await?;
+        fence.prepare(&self.host, &self.keys, false).await?;
         still_valid(&mut tx, c.expires.ok_or(Error::Unauthorized)?).await?;
         tx.commit().await.map_err(|_| Error::Unavailable)?;
         Ok(RecoveryCodes { codes })
@@ -692,9 +688,7 @@ impl BoundStaffSessions {
         sqlx::query("UPDATE platform_iam.flare_auth_refresh_sessions SET mfa_credential_id=NULL,mfa_verified_at=NULL WHERE user_id=$1")
             .bind(subject).execute(&mut **fence.transaction()).await.map_err(|_|Error::Unavailable)?;
         revoke_others(fence.transaction(), subject, sid).await?;
-        fence
-            .prepare_persisted(&self.host, &self.keys, false)
-            .await?;
+        fence.prepare(&self.host, &self.keys, false).await?;
         tx.commit().await.map_err(|_| Error::Unavailable)
     }
 }
