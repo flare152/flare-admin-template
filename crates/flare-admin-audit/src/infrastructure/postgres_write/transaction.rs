@@ -268,6 +268,79 @@ fn staff_effect(
     }
 }
 
+/// A change a context made, recorded with its reason and a digest. No body, host, URL or key
+/// material: counts and state names only.
+pub struct Change<'a> {
+    /// `<context>.<verb>`, starting with the recording context's name.
+    pub action: &'a str,
+    pub aggregate: &'a str,
+    pub aggregate_id: &'a str,
+    pub reason: Option<&'a str>,
+    pub summary: &'a str,
+    /// How many items the change reached.
+    pub affected: u32,
+    /// The resource the change is scoped to, with the tenant that owns it; the writer changed
+    /// it in this transaction. `None` records a platform-scoped change.
+    pub resource: Option<(&'a str, &'a str)>,
+}
+
+/// Records `change` inside the caller's transaction. A staff request is attributed to its
+/// actor; outside one (a worker) each record stands alone, because a retried change set repeats
+/// the same action on the same aggregate.
+pub async fn record_change(
+    tx: &mut Transaction<'_, Postgres>,
+    change: Change<'_>,
+    context: &str,
+) -> Result<()> {
+    if !change
+        .action
+        .strip_prefix(context)
+        .is_some_and(|verb| verb.starts_with('.'))
+    {
+        return Err(Error::bad("change action must belong to its context"));
+    }
+    let at_ms: i64 = sqlx::query_scalar("SELECT public.ms_now()")
+        .fetch_one(&mut **tx)
+        .await
+        .map_err(|_| Error::Unavailable)?;
+    let (request_id, source, actor_id, permission) = match WriteContext::capture() {
+        Some(context) => (
+            context.request_id,
+            "platform",
+            context.actor_id,
+            context.permission,
+        ),
+        None => (
+            format!(
+                "{context}:{}:{}:{at_ms}",
+                change.aggregate_id, change.action
+            ),
+            "platform-worker",
+            format!("system:{context}-worker"),
+            None,
+        ),
+    };
+    let event = Event::AccessChange {
+        request_id,
+        at_ms,
+        scope: change.resource.map_or("platform", |(id, _)| id).into(),
+        source: source.into(),
+        actor_id,
+        permission,
+        aggregate: change.aggregate.into(),
+        aggregate_id: change.aggregate_id.into(),
+        action: change.action.into(),
+        reason: change.reason.map(str::to_owned),
+        summary: change.summary.into(),
+        affected: change.affected,
+    };
+    let payload = serde_json::to_vec(&event).map_err(|_| Error::Unavailable)?;
+    Event::parse(&payload, &format!("flare.audit.v1.{}", event.scope()))?;
+    let owner = change.resource.map(|(_, tenant)| tenant);
+    Store::ingest_in(tx, &event, owner, false, owner).await?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

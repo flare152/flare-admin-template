@@ -113,8 +113,9 @@ pub enum Event {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         reason: Option<String>,
     },
-    /// A change to access topology, signing keys or client releases: the reason it was made and
-    /// a digest of what changed. Counts and state names only; never hosts, URLs or key material.
+    /// A change a context records with its reason and a digest of what changed
+    /// (`record_change`). `action` is `<context>.<verb>`; `affected` counts what the change
+    /// reached. Counts and state names only; never hosts, URLs or key material.
     #[serde(rename = "flare.audit.access_change.v1")]
     AccessChange {
         request_id: String,
@@ -128,7 +129,7 @@ pub enum Event {
         action: String,
         reason: Option<String>,
         summary: String,
-        affected_apps: u32,
+        affected: u32,
     },
 }
 impl Event {
@@ -322,10 +323,7 @@ impl Event {
                 || !valid(actor_id, 128)
                 || !valid(aggregate, 64)
                 || !valid(aggregate_id, 257)
-                || !(action.starts_with("access.")
-                    || action.starts_with("signing.")
-                    || action.starts_with("release."))
-                || !valid(action, 64)
+                || !change_action(action)
                 || permission.as_ref().is_some_and(|p| !valid(p, 128))
                 || reason.as_ref().is_some_and(|r| !stated(r, 2048))
                 || !stated(summary, 512) =>
@@ -465,6 +463,19 @@ impl Event {
     }
 }
 /// Operator prose and digests: bounded, printable, not an identifier.
+/// `<context>.<verb>[.<more>]`: lower-case segments of `[a-z][a-z0-9_]*`, at most 64 bytes.
+pub(crate) fn change_action(v: &str) -> bool {
+    let mut segments = 0;
+    let shaped = v.len() <= 64
+        && v.split('.').all(|segment| {
+            segments += 1;
+            segment.starts_with(|c: char| c.is_ascii_lowercase())
+                && segment
+                    .bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+        });
+    shaped && segments >= 2
+}
 fn stated(v: &str, max: usize) -> bool {
     !v.trim().is_empty() && v.len() <= max && !v.chars().any(char::is_control)
 }
@@ -501,7 +512,7 @@ mod tests {
     }
     #[test]
     fn access_change_evidence_is_typed_bounded_and_keeps_the_reason() {
-        let value = serde_json::json!({"event":"flare.audit.access_change.v1","request_id":"r1","at_ms":1,"scope":"platform","source":"platform","actor_id":"staff-1","permission":"platform:access-publication:approve","aggregate":"access_change_set","aggregate_id":"cs-1","action":"access.publication.approved","reason":"摘除故障入口","summary":"apps=2 ap+0 ap-1","affected_apps":2});
+        let value = serde_json::json!({"event":"flare.audit.access_change.v1","request_id":"r1","at_ms":1,"scope":"platform","source":"platform","actor_id":"staff-1","permission":"platform:access-publication:approve","aggregate":"access_change_set","aggregate_id":"cs-1","action":"access.publication.approved","reason":"摘除故障入口","summary":"apps=2 ap+0 ap-1","affected":2});
         let parse = |v: &serde_json::Value| {
             Event::parse(&serde_json::to_vec(v).unwrap(), "flare.audit.v1.platform")
         };
@@ -515,8 +526,19 @@ mod tests {
             parse(&release).is_ok(),
             "release changes share the evidence type"
         );
+        let mut other = value.clone();
+        other["action"] = serde_json::json!("iam.role_changed");
+        assert!(parse(&other).is_ok(), "any context names its own changes");
         for (key, bad) in [
-            ("action", serde_json::json!("iam.role.changed")),
+            ("action", serde_json::json!("changed")),
+            ("action", serde_json::json!("Iam.changed")),
+            ("action", serde_json::json!("iam..changed")),
+            ("action", serde_json::json!("iam.changed-now")),
+            (
+                "action",
+                serde_json::json!(format!("iam.{}", "x".repeat(61))),
+            ),
+            ("affected_apps", serde_json::json!(2)),
             ("reason", serde_json::json!("line\nbreak")),
             ("summary", serde_json::json!("")),
             ("summary", serde_json::json!("x".repeat(513))),

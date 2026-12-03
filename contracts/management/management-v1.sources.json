@@ -21,7 +21,7 @@
     "crates/flare-admin-asset/src/domain.rs": "90ae08f5d96a87034c75ed639a962b026e1bf5ef930b4daf5fcc4b1b0e28ca0c",
     "crates/flare-admin-asset/src/infrastructure.rs": "8cb40d04c5e995742565e6acc95a5d6300eff07684fe16a2fbe0d595aa08bfa8",
     "crates/flare-admin-audit/src/application/handlers/query.rs": "bf77651c1d1be7cf76dfa9c2624887f766ec552c4811c337cbd3403957dc147c",
-    "crates/flare-admin-audit/src/domain/events.rs": "c78323194bc0eac891c8dfd42e37b570db5448cc698d1f2bf65847563b84eb87",
+    "crates/flare-admin-audit/src/domain/events.rs": "4c6006d7653b0ac8394306a573672955f857a583098d91b2f40b700ff91028f8",
     "crates/flare-admin-audit/src/domain/mod.rs": "4dce7cf6188d833605eb57378197ab817cc109c61a6593220b31a734f82d63b1",
     "crates/flare-admin-audit/src/infrastructure/mod.rs": "91ffdf4dc911a17a404efcc21e5ff59fb438425f73bace35b57648bfa42d4c73",
     "crates/flare-admin-audit/src/infrastructure/postgres_write/events.rs": "3b437ee1a4758484acc157a4aecb92949b3a086c6f3104eeb4b8718d13584205",

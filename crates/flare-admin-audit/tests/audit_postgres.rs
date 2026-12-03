@@ -881,7 +881,75 @@ async fn filter_requests(pool: PgPool) {
         }
     }
     resource_scoped_events(&pool, &store).await;
+    recorded_changes(&pool).await;
     named("FILTER001");
+}
+
+/// `record_change` writes access-change evidence in the caller's transaction: a worker change
+/// stands alone, a staff change joins its request, a resource change lands under its owner, and
+/// an action outside the recording context is refused before anything is written.
+async fn recorded_changes(pool: &PgPool) {
+    use flare_admin_audit::infrastructure::postgres_write::transaction::{
+        Change, WriteContext, record_change,
+    };
+    let change = |action: &'static str, resource: Option<(&'static str, &'static str)>| Change {
+        action,
+        aggregate: "change_set",
+        aggregate_id: "cs-1",
+        reason: Some("rotate"),
+        summary: "items=2",
+        affected: 2,
+        resource,
+    };
+    let mut tx = fixed(pool.begin().await, "CHG-begin");
+    fixed(
+        record_change(&mut tx, change("signing.rotated", None), "signing").await,
+        "CHG-worker",
+    );
+    fixed(
+        WriteContext {
+            request_id: "chg-request".into(),
+            actor_id: "9801".into(),
+            actor_tenant: None,
+            permission: Some("platform:signing:rotate".into()),
+            reason: None,
+        }
+        .run(record_change(
+            &mut tx,
+            change("signing.published", Some(("res-1", FILTER_TENANT))),
+            "signing",
+        ))
+        .await,
+        "CHG-staff",
+    );
+    assert!(
+        record_change(&mut tx, change("release.published", None), "signing")
+            .await
+            .is_err()
+    );
+    fixed(tx.commit().await, "CHG-commit");
+    let rows: Vec<(String, Option<String>, Option<String>, Value)> = fixed(
+        sqlx::query_as(
+            "SELECT request_id,tenant_id::text,resource_id::text,payload FROM platform_audit.management_events
+             WHERE payload->>'event'='flare.audit.access_change.v1' ORDER BY request_id",
+        )
+        .fetch_all(pool)
+        .await,
+        "CHG-rows",
+    );
+    assert_eq!(rows.len(), 2, "{rows:?}");
+    let (staff, worker) = (&rows[0], &rows[1]);
+    assert_eq!(staff.0, "chg-request");
+    assert_eq!(
+        (staff.1.as_deref(), staff.2.as_deref()),
+        (Some(FILTER_TENANT), Some("res-1"))
+    );
+    assert_eq!(staff.3["actor_id"], "9801");
+    assert_eq!(staff.3["affected"], 2);
+    assert!(worker.0.starts_with("signing:cs-1:signing.rotated:"));
+    assert_eq!((worker.1.as_deref(), worker.2.as_deref()), (None, None));
+    assert_eq!(worker.3["actor_id"], "system:signing-worker");
+    named("CHG001");
 }
 
 /// The host owns one resource, `res-1`, under the fixture tenant.
