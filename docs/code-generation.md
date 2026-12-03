@@ -30,7 +30,7 @@ cargo check --workspace   # 把新 crate 记进 Cargo.lock（之后的命令都�
 make contract             # 路由快照、权限目录、前端权限常量、管理面契约
 make check
 make test
-make test-pg              # 可选：私有 PostgreSQL 集群上跑初始化模型与运行角色
+make test-pg              # 可选：私有 PostgreSQL 集群上跑初始化模型、运行角色与新上下文的 CRUD
 ```
 
 `make contract` 之前前端还没有新模块的 `PERMISSIONS.ADMIN_<RESOURCE>*` 常量，类型检查不会通过；这是预期顺序。提交前审查 `git diff`，`Cargo.lock` 与 `make contract` 的产物一起提交。目标项目可用 `--root /absolute/path/to/project` 指定。
@@ -43,7 +43,8 @@ make test-pg              # 可选：私有 PostgreSQL 集群上跑初始化模�
 
 | 产物 | 约定 |
 | --- | --- |
-| `crates/flare-admin-article/` | 上下文 crate：`api.rs`（唯一对外面，含 `api::SCHEMA`）、domain 聚合与 Input 校验、application 的命令/查询处理器与读写端口、infrastructure 的 PostgreSQL 适配器 |
+| `crates/flare-admin-article/` | 上下文 crate：`api.rs`（唯一对外面，含 `api::SCHEMA`）、domain 聚合与 Input 校验（含单测）、application 的命令/查询处理器与读写端口、infrastructure 的 PostgreSQL 适配器 |
+| `crates/flare-admin-article/tests/article_pg.rs` | `#[ignore]` 的 PostgreSQL CRUD 测试（`make test-pg`）：新建、按租户列表（别的租户看不到）、按 revision 更新、旧 revision 冲突、按 revision 删除 |
 | `crates/flare-admin-article/resources/schema.sql` | `platform_article` schema 与 `platform_article.articles` 表，归 `platform_article_owner`；api / worker 读写、reader 只读；租户内编码唯一 `uq_articles_tenant_id_code`、列表索引 `idx_articles_tenant_id_created_at`；无跨 schema 外键 |
 | `server/src/interface/http/article/mod.rs` | 薄处理函数：取 Actor 的租户 → 调处理器 → 映射响应 |
 | `contracts/management/fragments/article.json` | 五个路由的请求与响应契约 |
@@ -62,6 +63,7 @@ make test-pg              # 可选：私有 PostgreSQL 集群上跑初始化模�
 | `server/src/bootstrap/initial/schema.rs` | `SCHEMAS` 末尾加 `flare_admin_article::api::SCHEMA`（长度加一）；测试里的 schema 归属与初始化后的 schema 清单 |
 | `server/resources/db-roles.sql`、`bootstrap/initial/db_roles.rs`、`bootstrap/wire/pools.rs` | owner 角色 `platform_article_owner` 与 schema 进入角色 SQL、`ROLES`、快照、运行池的权限检查与其测试清单 |
 | `frontend/admin/src/router/menu.ts`、`i18n/index.ts` | 一级菜单项（租户内数据，`tenantOnly`）与菜单标题 key |
+| `scripts/test-pg.py` | `article_pg` 套件，用独立的上下文测试库 |
 | `frontend/admin/src/i18n/locales/*.json` | `config.json` 每种语言的 `article.title`、`article.field.<字段>`、`permission.admin.articles[.create/.update/.delete]` |
 
 接口 `/api/v1/admin/system/articles`，新增模块不需要后台任务处理器，也不写种子数据。写操作的请求审计由路由表的 Command 标记统一完成。生成器不授予任何角色权限：`make contract` 把新权限码写进目录，内置 `platform_admin` 按目录规则持有 `admin` 子树；租户权限池与自定义角色在后台按需分配。
@@ -83,14 +85,14 @@ make test-pg              # 可选：私有 PostgreSQL 集群上跑初始化模�
 
 新建请求直接发送 Input；更新发送 `{ "revision": 1, "input": { ... } }`；删除使用 `?revision=1`。每次更新递增版本，旧版本写入返回 409，跨租户或已删除对象返回 404。查询始终绑定 Actor 的租户。
 
-已有的 crate、接口路径、权限码、schema 或 owner 角色、前端路由、语言 key 命名空间都会让生成拒绝。预览零写入；写入先在临时目录渲染，用项目里已安装的 rustfmt / Prettier 格式化，再在文件锁下核对预览快照未变、拒绝符号链接与覆盖已有文件，普通写入错误会回滚本次改动。`.flare` 是模块元数据，不是重新覆盖用户代码的授权；文件系统崩溃或断电不在跨文件原子保证之内，提交前始终检查 `git diff`。
+已有的 crate、接口路径、权限码、schema 或 owner 角色、前端路由、语言 key 命名空间，以及与权限目录里已有码同名的前端常量（`admin:jobs-run` 与 `admin:jobs:run` 都是 `ADMIN_JOBS_RUN`）都会让生成拒绝。预览零写入；写入先在临时目录渲染，用项目里已安装的 rustfmt / Prettier 格式化，再在文件锁下核对预览快照未变、拒绝符号链接与覆盖已有文件，普通写入错误会回滚本次改动：逐个恢复每个文件，某一步恢复失败也继续，失败项附在原错误后报告。`.flare` 是模块元数据，不是重新覆盖用户代码的授权；文件系统崩溃或断电不在跨文件原子保证之内，提交前始终检查 `git diff`。
 
 ## 验证生成器本身
 
 ```sh
 cargo test -p flare-codegen   # 计划与锚点：直接读本模板的共享文件，锚点一变即失败
 make test-codegen             # 端到端，make test 也会运行
-python3 scripts/test-codegen.py --pg   # 端到端，外加初始化模型与运行池的 PostgreSQL 套件
+python3 scripts/test-codegen.py --pg   # 端到端，外加初始化模型、运行池与 article_pg 的 PostgreSQL 套件
 ```
 
 `make test-codegen` 把工作区（已跟踪与未忽略的文件）复制到临时目录，生成 `article.json`，执行上面的生成后步骤，再跑 `cargo check` / `clippy -D warnings` / `fmt --check`、新 crate 与 server 的测试、架构 / i18n / 权限目录 / 管理面契约检查，以及前端格式、i18n、`npm test` 与 `npm run build`。前端复用模板已安装的 `node_modules`（符号链接），Cargo 用临时 `CARGO_TARGET_DIR`；结束后整个临时目录删除。`--pg` 经 `scripts/test-pg.py` 在私有集群（19886/19887）上运行，不用共享 PostgreSQL 与容器。

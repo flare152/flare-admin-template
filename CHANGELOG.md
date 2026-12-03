@@ -8,6 +8,8 @@
 
 - 前端改为 MVVM：页面状态、请求、校验与权限判断移入 `src/viewmodels/`，只有 viewmodel 与 store 导入 `@/api`；`src/modules/iam/api` 并入 `src/api/iam`，上传下载与系统设置的请求收进 `src/api`。权限码常量由 `make contract` 生成到 `src/api/generated/permissions.ts`（`make check` 校验漂移），只经 `stores/auth` 的 `can()` 判断；`auth.hasButton` 与 `v-perm-btn` 指令删除，无权限的操作按钮不再渲染（此前以 `display:none` 隐藏）。`DictionaryView`、`LoginView` 拆为 viewmodel 与 `components/<area>/` 子组件。新增 `frontend/admin/tests/`（`node:test`）：每个 viewmodel 的单测与 `test-web-shape.mjs` 分层门禁，`npm test` 并入 `make check`。侧栏底部显示 `appConfig.name`，不再写死产品名与版本。
 
+- 发版前评审修正：`create-project.py` 先在目标旁的临时目录里生成，全部成功才改名到位，任何失败不留半成品；`config.ts` 的位置不论 prettier 用单引号还是双引号都能再次找到，生成出的项目可以继续生成项目。登录页、登录场景与设置加载前的站点名一律取 `appConfig.name` / `appConfig.subtitle`，`app.name` 语言 key 删除，残留扫描不分大小写且只豁免终端用户看不到的位置。`flare-codegen` 预览时按当前权限目录检查新码的前端常量名（`admin:a-b` 与 `admin:a:b` 同为 `ADMIN_A_B`）冲突即拒绝；写入失败的回滚逐个恢复全部共享文件，失败项附在原错误后；生成的 delete 契约把 `revision` 查询参数标为必填（`asset.json` 同改）。生成器为新上下文生成 `#[ignore]` 的 PostgreSQL CRUD 测试 `tests/<name>_pg.rs` 并登记进 `scripts/test-pg.py`，资产模块补上同样的 `asset_pg`；`test-codegen.py --pg` 跑生成模块的这套测试。前端 W3 门禁另查以目录根开头、经模板串或 `+` 拼接的权限码。
+
 ## v0.2.6（2026-12-03）
 
 - `tenancy::api::Postgres::provision_tenant_in(tx, actor, input, authorized_by)` 多一个参数：授权这次开通的目录权限码。宿主从自己的命令开通租户（例如 IM 控制台按 `im:applications:review` 审批入驻申请）时传自己的码，不再额外要求 `catalog:tenants:create`。执行者仍须是平台员工（租户员工 `Forbidden`），并在调用方事务里实时持有这个码；目录里没有的码以 `Validation` 拒绝。`create_tenant` 的调用方式不变，内部仍用 `catalog:tenants:create`。`tenancy_pg` 覆盖：只持有该码的平台员工能开通，不持有、租户员工与目录外的码都被拒绝。
