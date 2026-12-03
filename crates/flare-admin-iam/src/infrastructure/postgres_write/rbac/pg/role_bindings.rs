@@ -42,7 +42,7 @@ pub async fn staff_authority(
            JOIN platform_iam.flare_iam_permissions p ON p.id=rp.permission_id
            WHERE $2='platform' OR EXISTS(SELECT 1 FROM platform_iam.tenant_permissions tp
              WHERE tp.tenant_id=$3 AND tp.permission_id=p.id))
-         SELECT jsonb_build_object('username',p.username,'org_id',NULLIF($3,''),
+         SELECT jsonb_build_object('username',p.username,'tenant_id',NULLIF($3,''),
            'now_ms',(SELECT now_ms FROM clock),
            'resource_ids','[]'::jsonb,
            'role_ids',COALESCE((SELECT jsonb_agg(id ORDER BY id) FROM bound),'[]'::jsonb),
@@ -63,13 +63,13 @@ pub async fn staff_authority(
 }
 
 /// Preserve the IAM row lock inside a caller's role-bundle transaction.
-pub async fn lock_org_role(
+pub async fn lock_tenant_role(
     tx: &mut Transaction<'_, Postgres>,
     role: &str,
-    org: &str,
+    tenant: &str,
 ) -> Result<Option<Option<String>>> {
     sqlx::query_scalar("SELECT builtin_key FROM platform_iam.flare_iam_roles WHERE id=$1 AND scope_type='tenant' AND tenant_id=$2 FOR SHARE")
-        .bind(role).bind(org).fetch_optional(&mut **tx).await.map_err(|_| Error::Unavailable)
+        .bind(role).bind(tenant).fetch_optional(&mut **tx).await.map_err(|_| Error::Unavailable)
 }
 
 pub async fn revoke_role_access_tokens(
@@ -99,15 +99,15 @@ async fn revoke_access(tx: &mut Transaction<'_, Postgres>, subject: &str) -> Res
 
 /// Application-directory changes require fresh scoped JWTs. Caller holds the
 /// shared publisher fence and must persist its RoleBundle before COMMIT.
-pub async fn revoke_tenant_access(tx: &mut Transaction<'_, Postgres>, org: &str) -> Result<()> {
+pub async fn revoke_tenant_access(tx: &mut Transaction<'_, Postgres>, tenant: &str) -> Result<()> {
     sqlx::query(
         "INSERT INTO platform_iam.flare_auth_session_revocations(jti,expires_at)
         SELECT s.access_jti,s.access_expires_at FROM platform_iam.flare_auth_refresh_sessions s
         JOIN platform_iam.flare_iam_employees e ON e.id=s.user_id
-        WHERE (e.tenant_id=$1 OR s.scope_org_id=$1) AND s.revoked_at IS NULL
+        WHERE (e.tenant_id=$1 OR s.scope_tenant_id=$1) AND s.revoked_at IS NULL
           AND s.access_expires_at>public.ms_now() ON CONFLICT DO NOTHING",
     )
-    .bind(org)
+    .bind(tenant)
     .execute(&mut **tx)
     .await
     .map_err(|_| Error::Unavailable)?;
@@ -119,14 +119,14 @@ pub async fn revoke_tenant_access(tx: &mut Transaction<'_, Postgres>, org: &str)
 pub async fn require_resource_permission(
     tx: &mut Transaction<'_, Postgres>,
     subject: &str,
-    acting_org: Option<&str>,
-    org: &str,
+    acting_tenant: Option<&str>,
+    tenant: &str,
     permission: &str,
 ) -> Result<()> {
-    if acting_org.is_some_and(|scope| scope != org) {
+    if acting_tenant.is_some_and(|scope| scope != tenant) {
         return Err(Error::Forbidden);
     }
-    let scope = acting_org
+    let scope = acting_tenant
         .map(BindingScope::tenant)
         .transpose()
         .map_err(|_| Error::Forbidden)?
@@ -184,17 +184,17 @@ async fn authorize_target(
         .ok_or(Error::NotFound)?;
     let role_row=sqlx::query("SELECT scope_type,tenant_id,builtin_key FROM platform_iam.flare_iam_roles WHERE id=$1 FOR SHARE")
         .bind(role).fetch_optional(&mut **fenced.transaction()).await.map_err(|_|Error::Unavailable)?.ok_or(Error::NotFound)?;
-    let role_org: Option<String> = role_row.get("tenant_id");
-    let subject_org: Option<String> = recipient.get("tenant_id");
+    let role_tenant: Option<String> = role_row.get("tenant_id");
+    let subject_tenant: Option<String> = recipient.get("tenant_id");
     scope
         .validate_target(
             &role_row.get::<String, _>("scope_type"),
-            role_org.as_deref(),
-            subject_org.as_deref(),
+            role_tenant.as_deref(),
+            subject_tenant.as_deref(),
         )
         .map_err(|_| Error::Forbidden)?;
-    if let BindingScope::Tenant(org) = &actor_scope
-        && (scope != &actor_scope || subject_org.as_deref() != Some(org))
+    if let BindingScope::Tenant(tenant) = &actor_scope
+        && (scope != &actor_scope || subject_tenant.as_deref() != Some(tenant))
     {
         return Err(Error::Forbidden);
     }
@@ -401,12 +401,12 @@ pub async fn seed_new_defaults(fenced: &mut RoleBundleTransaction<'_, '_>) -> Re
         .fetch_all(&mut **fenced.transaction()).await.map_err(|_|Error::Unavailable)?;
     for role in roles {
         let id: String = role.get("id");
-        let org: Option<String> = role.get("tenant_id");
+        let tenant: Option<String> = role.get("tenant_id");
         let key: String = role.get("builtin_key");
-        let pool: BTreeSet<String> = if let Some(org) = org {
+        let pool: BTreeSet<String> = if let Some(tenant) = tenant {
             sqlx::query_scalar("SELECT p.code FROM platform_iam.tenant_permissions tp
             JOIN platform_iam.flare_iam_permissions p ON p.id=tp.permission_id WHERE tp.tenant_id=$1")
-            .bind(org).fetch_all(&mut **fenced.transaction()).await.map_err(|_|Error::Unavailable)?.into_iter().collect()
+            .bind(tenant).fetch_all(&mut **fenced.transaction()).await.map_err(|_|Error::Unavailable)?.into_iter().collect()
         } else {
             BTreeSet::new()
         };

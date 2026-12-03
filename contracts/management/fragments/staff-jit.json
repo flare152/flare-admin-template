@@ -137,7 +137,7 @@
           "id": {
             "type": "string"
           },
-          "org_id": {
+          "tenant_id": {
             "type": [
               "string",
               "null"
@@ -172,7 +172,7 @@
         "required": [
           "id",
           "subject_id",
-          "org_id",
+          "tenant_id",
           "role_id",
           "role",
           "duration_minutes",
@@ -378,7 +378,7 @@
         "parameters": [
           {
             "in": "query",
-            "name": "org_id",
+            "name": "tenant_id",
             "required": false,
             "schema": {
               "type": "string"
@@ -416,7 +416,7 @@
           },
           {
             "in": "query",
-            "name": "org_id",
+            "name": "tenant_id",
             "required": false,
             "schema": {
               "type": "string"

@@ -35,7 +35,7 @@ async fn rules(
 
 async fn ensure_roles(
     tx: &mut Transaction<'_, Postgres>,
-    org: &str,
+    tenant: &str,
     rules: &BuiltinRoles,
     facts: &BTreeMap<String, PermissionFacts>,
     pool: &BTreeSet<String>,
@@ -43,12 +43,12 @@ async fn ensure_roles(
     let mut changed = false;
     for rule in rules.rules().filter(|r| r.scope_type == ScopeType::Tenant) {
         let present: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM platform_iam.flare_iam_roles WHERE tenant_id=$1 AND scope_type='tenant' AND builtin_key=$2)")
-            .bind(org).bind(&rule.key).fetch_one(&mut **tx).await.map_err(|_| Error::Unavailable)?;
+            .bind(tenant).bind(&rule.key).fetch_one(&mut **tx).await.map_err(|_| Error::Unavailable)?;
         if present {
             continue;
         } // Never reset an existing/customized builtin's grants.
         let collision: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM platform_iam.flare_iam_roles WHERE tenant_id=$1 AND lower(btrim(code))=$2)")
-            .bind(org).bind(&rule.key).fetch_one(&mut **tx).await.map_err(|_| Error::Unavailable)?;
+            .bind(tenant).bind(&rule.key).fetch_one(&mut **tx).await.map_err(|_| Error::Unavailable)?;
         if collision {
             return Err(Error::Conflict(
                 "builtin role code requires explicit resolution".into(),
@@ -58,7 +58,7 @@ async fn ensure_roles(
             "INSERT INTO platform_iam.flare_iam_roles(tenant_id,scope_type,code,name,builtin_key)
             VALUES($1,'tenant',$2,$3,$2) RETURNING id",
         )
-        .bind(org)
+        .bind(tenant)
         .bind(&rule.key)
         .bind(&rule.name)
         .fetch_one(&mut **tx)
@@ -88,20 +88,20 @@ async fn ensure_roles(
 /// New roles have no bindings, so this cannot expand an existing subject's access.
 pub async fn complete_existing_roles(fenced: &mut RoleBundleTransaction<'_, '_>) -> Result<()> {
     let (rules, facts) = rules(fenced.transaction()).await?;
-    let orgs: Vec<String> =
+    let tenants: Vec<String> =
         sqlx::query_scalar("SELECT id FROM platform_catalog_read.tenants ORDER BY id LIMIT 4097")
             .fetch_all(&mut **fenced.transaction())
             .await
             .map_err(|_| Error::Unavailable)?;
-    if orgs.len() > 4096 {
+    if tenants.len() > 4096 {
         return Err(Error::bad(
             "tenant role backfill requires a bounded migration batch",
         ));
     }
-    for org in orgs {
+    for tenant in tenants {
         let pool: BTreeSet<String> = sqlx::query_scalar("SELECT p.code FROM platform_iam.tenant_permissions tp JOIN platform_iam.flare_iam_permissions p ON p.id=tp.permission_id WHERE tp.tenant_id=$1")
-            .bind(&org).fetch_all(&mut **fenced.transaction()).await.map_err(|_| Error::Unavailable)?.into_iter().collect();
-        if ensure_roles(fenced.transaction(), &org, &rules, &facts, &pool).await? {
+            .bind(&tenant).fetch_all(&mut **fenced.transaction()).await.map_err(|_| Error::Unavailable)?.into_iter().collect();
+        if ensure_roles(fenced.transaction(), &tenant, &rules, &facts, &pool).await? {
             fenced.binding_changed();
         }
     }
@@ -112,7 +112,7 @@ pub async fn complete_existing_roles(fenced: &mut RoleBundleTransaction<'_, '_>)
 /// not a credential delivery value and not proof of an outer COMMIT.
 #[must_use = "retain through all owner publication tails and verify before COMMIT"]
 pub struct ProvisionedTenantStaff {
-    org: String,
+    tenant: String,
     origin: Value,
     snapshot: Value,
     administrators: Vec<TenantAdminUserDto>,
@@ -127,7 +127,7 @@ impl ProvisionedTenantStaff {
                 "tenant IAM source belongs to another transaction".into(),
             ));
         }
-        if snapshot(tx, &self.org).await? != self.snapshot {
+        if snapshot(tx, &self.tenant).await? != self.snapshot {
             return Err(Error::Conflict(
                 "tenant IAM source changed after initialization".into(),
             ));
@@ -147,14 +147,14 @@ async fn origin(tx: &mut Transaction<'_, Postgres>) -> Result<Value> {
     }
     Ok(stamp)
 }
-async fn snapshot(tx: &mut Transaction<'_, Postgres>, org: &str) -> Result<Value> {
+async fn snapshot(tx: &mut Transaction<'_, Postgres>, tenant: &str) -> Result<Value> {
     sqlx::query_scalar("SELECT jsonb_build_object(
         'roles',COALESCE((SELECT jsonb_agg(to_jsonb(r) ORDER BY id) FROM platform_iam.flare_iam_roles r WHERE tenant_id=$1),'[]'::jsonb),
         'grants',COALESCE((SELECT jsonb_agg(to_jsonb(g) ORDER BY role_id,permission_id) FROM platform_iam.flare_iam_role_permissions g JOIN platform_iam.flare_iam_roles r ON r.id=g.role_id WHERE r.tenant_id=$1),'[]'::jsonb),
         'pool',COALESCE((SELECT jsonb_agg(to_jsonb(p) ORDER BY permission_id) FROM platform_iam.tenant_permissions p WHERE tenant_id=$1),'[]'::jsonb),
         'staff',COALESCE((SELECT jsonb_agg(to_jsonb(e) ORDER BY id) FROM platform_iam.flare_iam_employees e WHERE tenant_id=$1),'[]'::jsonb),
         'bindings',COALESCE((SELECT jsonb_agg(to_jsonb(b) ORDER BY id) FROM platform_iam.role_bindings b WHERE scope_type='tenant' AND scope_id=$1),'[]'::jsonb))")
-        .bind(org).fetch_one(&mut **tx).await.map_err(|_| Error::Unavailable)
+        .bind(tenant).fetch_one(&mut **tx).await.map_err(|_| Error::Unavailable)
 }
 
 pub struct TenantProvisioner;
@@ -185,10 +185,10 @@ impl TenantProvisioner {
     /// only the verified application command may enter this internal composer.
     pub async fn provision_in_tx(
         fenced: &mut RoleBundleTransaction<'_, '_>,
-        org: &str,
+        tenant: &str,
         admin: Option<PreparedTenantInitialAdmin>,
     ) -> Result<ProvisionedTenantStaff> {
-        BindingScope::tenant(org).map_err(|_| Error::bad("invalid tenant identity"))?;
+        BindingScope::tenant(tenant).map_err(|_| Error::bad("invalid tenant identity"))?;
         let origin = origin(fenced.transaction()).await?;
         if let Some(a) = &admin {
             BindingScope::tenant(&a.id)
@@ -206,7 +206,7 @@ impl TenantProvisioner {
         // read model grants SELECT only; IAM must not lock/update a Catalog view.
         let parent: Option<bool> =
             sqlx::query_scalar("SELECT is_active FROM platform_catalog_read.tenants WHERE id=$1")
-                .bind(org)
+                .bind(tenant)
                 .fetch_optional(&mut **fenced.transaction())
                 .await
                 .map_err(|_| Error::Unavailable)?;
@@ -217,7 +217,7 @@ impl TenantProvisioner {
             OR EXISTS(SELECT 1 FROM platform_iam.flare_iam_employees WHERE tenant_id=$1)
             OR EXISTS(SELECT 1 FROM platform_iam.tenant_permissions WHERE tenant_id=$1)
             OR EXISTS(SELECT 1 FROM platform_iam.role_bindings WHERE scope_type='tenant' AND scope_id=$1)")
-            .bind(org).fetch_one(&mut **fenced.transaction()).await.map_err(|_| Error::Unavailable)?;
+            .bind(tenant).fetch_one(&mut **fenced.transaction()).await.map_err(|_| Error::Unavailable)?;
         if occupied {
             return Err(Error::Conflict(
                 "tenant IAM must be fresh; initialization is not repair".into(),
@@ -236,22 +236,22 @@ impl TenantProvisioner {
             "INSERT INTO platform_iam.tenant_permissions(tenant_id,permission_id)
             SELECT $1,id FROM platform_iam.flare_iam_permissions WHERE code=ANY($2::text[])",
         )
-        .bind(org)
+        .bind(tenant)
         .bind(pool.iter().cloned().collect::<Vec<_>>())
         .execute(&mut **fenced.transaction())
         .await
         .map_err(|_| Error::Unavailable)?;
-        ensure_roles(fenced.transaction(), org, &rules, &facts, &pool).await?;
+        ensure_roles(fenced.transaction(), tenant, &rules, &facts, &pool).await?;
         let mut administrators = Vec::new();
         if let Some(a) = admin {
             sqlx::query("INSERT INTO platform_iam.flare_iam_employees(id,tenant_id,username,password_hash,display_name,phone,email,attrs,is_active)
                 VALUES($1,$2,$3,$4,$5,$6,$7,$8,true)")
-                .bind(&a.id).bind(org).bind(&a.username).bind(&a.password_hash).bind(&a.display_name)
+                .bind(&a.id).bind(tenant).bind(&a.username).bind(&a.password_hash).bind(&a.display_name)
                 .bind(&a.phone).bind(&a.email).bind(&a.attrs).execute(&mut **fenced.transaction()).await.map_err(|_| Error::Unavailable)?;
             let r = sqlx::query("SELECT id,code,name FROM platform_iam.flare_iam_roles WHERE tenant_id=$1 AND builtin_key='tenant_owner'")
-                .bind(org).fetch_one(&mut **fenced.transaction()).await.map_err(|_| Error::Unavailable)?;
+                .bind(tenant).fetch_one(&mut **fenced.transaction()).await.map_err(|_| Error::Unavailable)?;
             sqlx::query("INSERT INTO platform_iam.role_bindings(subject_id,role_id,scope_type,scope_id) VALUES($1,$2,'tenant',$3)")
-                .bind(&a.id).bind(r.get::<String,_>("id")).bind(org).execute(&mut **fenced.transaction()).await.map_err(|_| Error::Unavailable)?;
+                .bind(&a.id).bind(r.get::<String,_>("id")).bind(tenant).execute(&mut **fenced.transaction()).await.map_err(|_| Error::Unavailable)?;
             administrators.push(TenantAdminUserDto {
                 user_sub: a.id,
                 username: Some(a.username),
@@ -262,10 +262,10 @@ impl TenantProvisioner {
                 is_active: Some(true),
             });
         }
-        let snapshot = snapshot(fenced.transaction(), org).await?;
+        let snapshot = snapshot(fenced.transaction(), tenant).await?;
         fenced.binding_changed();
         Ok(ProvisionedTenantStaff {
-            org: org.into(),
+            tenant: tenant.into(),
             origin,
             snapshot,
             administrators,

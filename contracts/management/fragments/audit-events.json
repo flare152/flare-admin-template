@@ -42,7 +42,7 @@
             "format": "int64",
             "type": "integer"
           },
-          "org_id": {
+          "tenant_id": {
             "type": [
               "string",
               "null"
@@ -90,7 +90,7 @@
         },
         "required": [
           "request_id",
-          "org_id",
+          "tenant_id",
           "app_id",
           "actor_id",
           "first_at",
@@ -252,7 +252,7 @@
         "parameters": [
           {
             "in": "query",
-            "name": "org_id",
+            "name": "tenant_id",
             "required": false,
             "schema": {
               "type": "string"

@@ -20,7 +20,7 @@ use std::sync::Arc;
 #[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct ScopeQuery {
-    org_id: Option<String>,
+    tenant_id: Option<String>,
     keyword: Option<String>,
     limit: Option<i64>,
     offset: Option<i64>,
@@ -64,11 +64,11 @@ async fn query_context(
 }
 
 fn target_scope(actor: &Actor, q: &ScopeQuery) -> Result<BindingScope, ApiError> {
-    let org = q.org_id.as_deref().or(actor.tenant_id.as_deref());
-    if actor.tenant_id.is_some() && org != actor.tenant_id.as_deref() {
+    let tenant = q.tenant_id.as_deref().or(actor.tenant_id.as_deref());
+    if actor.tenant_id.is_some() && tenant != actor.tenant_id.as_deref() {
         return Err(ApiError::forbidden());
     }
-    Ok(org
+    Ok(tenant
         .map(BindingScope::tenant)
         .transpose()
         .map_err(|_| ApiError::bad("invalid tenant"))?

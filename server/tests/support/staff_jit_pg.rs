@@ -16,7 +16,7 @@ async fn correlated<T>(actor: &Actor, work: impl Future<Output = T>) -> T {
     flare_admin_audit::api::WriteContext {
         request_id: uuid::Uuid::new_v4().to_string(),
         actor_id: actor.id.clone(),
-        actor_org: actor.tenant_id.clone(),
+        actor_tenant: actor.tenant_id.clone(),
         permission: None,
         reason: None,
     }

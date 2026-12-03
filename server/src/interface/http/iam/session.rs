@@ -314,7 +314,7 @@ pub(crate) async fn issued_login_response(
         "refresh_expires_in": max_age,
         "me": auth::profile_payload(s, &actor).await?,
         "permissions": issued.permissions,
-        "scope": {"org_id": issued.identity.org_id, "resources": issued.identity.resources},
+        "scope": {"tenant_id": issued.identity.tenant_id, "resources": issued.identity.resources},
         "roles": issued.identity.roles,
     });
     session_response(
@@ -372,7 +372,7 @@ pub async fn session_refresh(
         "refresh_expires_in": max_age,
         "roles": issued.identity.roles,
         "permissions": issued.permissions,
-        "scope": {"org_id": issued.identity.org_id, "resources": issued.identity.resources},
+        "scope": {"tenant_id": issued.identity.tenant_id, "resources": issued.identity.resources},
     });
     session_response(
         keys,

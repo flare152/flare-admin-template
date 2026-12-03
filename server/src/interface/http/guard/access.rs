@@ -168,7 +168,7 @@ pub async fn access(State(s): State<AppState>, mut req: Request, next: Next) -> 
                 flare_admin_audit::api::WriteContext {
                     request_id: request_id.clone(),
                     actor_id: a.id.clone(),
-                    actor_org: a.tenant_id.clone(),
+                    actor_tenant: a.tenant_id.clone(),
                     permission: permission_code,
                     reason: reason.text().map(str::to_owned),
                 }

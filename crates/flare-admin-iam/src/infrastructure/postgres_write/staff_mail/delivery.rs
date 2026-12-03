@@ -96,7 +96,7 @@ impl StaffMail {
             .execute(&mut *tx).await.map_err(|_|Error::Unavailable)?;
         sqlx::query("UPDATE platform_iam.staff_mail_outbox o SET status='cancelled',payload=NULL,lease_id=NULL,lease_until=NULL WHERE o.id IN
           (SELECT q.id FROM platform_iam.staff_mail_outbox q JOIN platform_iam.staff_mail_tokens t ON t.id=q.id JOIN platform_iam.flare_iam_employees e ON e.id=t.subject_id
-           WHERE q.status='pending' AND (q.expires_at<=public.ms_now() OR t.consumed_at IS NOT NULL OR NOT e.is_active OR e.tenant_id IS DISTINCT FROM t.scope_org_id OR e.password_hash IS NULL
+           WHERE q.status='pending' AND (q.expires_at<=public.ms_now() OR t.consumed_at IS NOT NULL OR NOT e.is_active OR e.tenant_id IS DISTINCT FROM t.scope_tenant_id OR e.password_hash IS NULL
              OR (t.purpose='invite' AND COALESCE(e.attrs->'must_change_password','false'::jsonb)<>'true'::jsonb)) ORDER BY q.id LIMIT 128 FOR UPDATE OF q SKIP LOCKED)")
             .execute(&mut *tx).await.map_err(|_|Error::Unavailable)?;
         let row=sqlx::query("SELECT o.*,t.password_fingerprint,t.email_fingerprint,t.purpose,e.password_hash,e.email FROM platform_iam.staff_mail_outbox o JOIN platform_iam.staff_mail_tokens t ON t.id=o.id JOIN platform_iam.flare_iam_employees e ON e.id=t.subject_id
@@ -123,7 +123,7 @@ impl StaffMail {
         sqlx::query("UPDATE platform_iam.staff_mail_outbox SET lease_id=$2,lease_until=public.ms_now()+60000,attempts=attempts+1 WHERE id=$1")
             .bind(&id).bind(&lease).execute(&mut *tx).await.map_err(|_|Error::Unavailable)?;
         let payload: Vec<u8> = row.try_get("payload").map_err(|_| Error::Unavailable)?;
-        let org: Option<String> = row.get("scope_org_id");
+        let tenant: Option<String> = row.get("scope_tenant_id");
         tx.commit().await.map_err(|_| Error::Unavailable)?;
         let send = async {
             let bytes = self.config.open(&id, &subject, &payload)?;
@@ -175,7 +175,7 @@ impl StaffMail {
                 .map_err(|_| Error::Unavailable)?;
         flare_admin_audit::api::transaction::staff_mail_delivery(
             &mut tx,
-            org.as_deref(),
+            tenant.as_deref(),
             &id,
             &lease,
             &status,

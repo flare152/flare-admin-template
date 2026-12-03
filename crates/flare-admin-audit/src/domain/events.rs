@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 #[serde(deny_unknown_fields)]
 pub struct EventActor {
     pub id: String,
-    pub org_id: Option<String>,
+    pub tenant_id: Option<String>,
     pub credential: String,
 }
 #[derive(Clone, Deserialize, Serialize)]
@@ -29,7 +29,7 @@ pub enum Event {
         scope: String,
         delivery_id: String,
         attempt_id: String,
-        org_id: Option<String>,
+        tenant_id: Option<String>,
         action: String,
     },
     #[serde(rename = "flare.audit.job_started.v1")]
@@ -40,7 +40,7 @@ pub enum Event {
         job_id: String,
         run_id: String,
         handler: String,
-        org_id: Option<String>,
+        tenant_id: Option<String>,
     },
     #[serde(rename = "flare.audit.job_finished.v1")]
     JobFinished {
@@ -50,7 +50,7 @@ pub enum Event {
         job_id: String,
         run_id: String,
         handler: String,
-        org_id: Option<String>,
+        tenant_id: Option<String>,
         outcome: String,
     },
     #[serde(rename = "flare.audit.job_effect.v1")]
@@ -61,7 +61,7 @@ pub enum Event {
         job_id: String,
         run_id: String,
         handler: String,
-        org_id: Option<String>,
+        tenant_id: Option<String>,
         aggregate: String,
         aggregate_id: String,
         action: String,
@@ -170,7 +170,7 @@ impl Event {
                 scope,
                 delivery_id,
                 attempt_id,
-                org_id,
+                tenant_id,
                 action,
                 ..
             } => {
@@ -178,7 +178,7 @@ impl Event {
                     || uuid::Uuid::parse_str(delivery_id).is_err()
                     || uuid::Uuid::parse_str(attempt_id).is_err()
                     || request_id != &format!("mail:{delivery_id}:{attempt_id}")
-                    || org_id.as_ref().is_some_and(|id| {
+                    || tenant_id.as_ref().is_some_and(|id| {
                         id.is_empty() || id.len() > 20 || !id.bytes().all(|b| b.is_ascii_digit())
                     })
                     || ![
@@ -195,32 +195,32 @@ impl Event {
                 job_id,
                 run_id,
                 handler,
-                org_id,
+                tenant_id,
                 ..
             }
             | Self::JobFinished {
                 job_id,
                 run_id,
                 handler,
-                org_id,
+                tenant_id,
                 ..
             }
             | Self::JobEffect {
                 job_id,
                 run_id,
                 handler,
-                org_id,
+                tenant_id,
                 ..
             } => {
                 if !valid(job_id, 128)
                     || !valid(run_id, 64)
                     || !valid(handler, 128)
-                    || org_id.as_ref().is_some_and(|id| !valid(id, 20))
+                    || tenant_id.as_ref().is_some_and(|id| !valid(id, 20))
                     || event.request_id()
                         != match &event {
-                            Self::JobEffect { org_id, .. } => format!(
-                                "job:{run_id}:org:{}",
-                                org_id.as_deref().unwrap_or("platform")
+                            Self::JobEffect { tenant_id, .. } => format!(
+                                "job:{run_id}:tenant:{}",
+                                tenant_id.as_deref().unwrap_or("platform")
                             ),
                             _ => format!("job:{run_id}"),
                         }
@@ -267,7 +267,7 @@ impl Event {
                     || reason.as_ref().is_some_and(|r| !stated(r, 512))
                     || actor.as_ref().is_some_and(|a| {
                         !valid(&a.id, 128)
-                            || a.org_id.as_ref().is_some_and(|o| !valid(o, 20))
+                            || a.tenant_id.as_ref().is_some_and(|o| !valid(o, 20))
                             || !["session", "pat", "api_key"].contains(&a.credential.as_str())
                     })
                 {
@@ -387,13 +387,13 @@ impl Event {
             _ => None,
         }
     }
-    pub fn org_id(&self) -> Option<&str> {
+    pub fn tenant_id(&self) -> Option<&str> {
         match self {
-            Self::Request { actor, .. } => actor.as_ref().and_then(|a| a.org_id.as_deref()),
-            Self::JobStarted { org_id, .. }
-            | Self::StaffMailDelivery { org_id, .. }
-            | Self::JobFinished { org_id, .. }
-            | Self::JobEffect { org_id, .. } => org_id.as_deref(),
+            Self::Request { actor, .. } => actor.as_ref().and_then(|a| a.tenant_id.as_deref()),
+            Self::JobStarted { tenant_id, .. }
+            | Self::StaffMailDelivery { tenant_id, .. }
+            | Self::JobFinished { tenant_id, .. }
+            | Self::JobEffect { tenant_id, .. } => tenant_id.as_deref(),
             _ => None,
         }
     }
@@ -529,7 +529,7 @@ mod tests {
     }
     #[test]
     fn request_evidence_keeps_a_bounded_reason() {
-        let value = serde_json::json!({"event":"flare.audit.request.v1","request_id":"r1","at_ms":1,"scope":"acme","method":"POST","path":"/admin/v1/apps/acme/users/status/batch","permission":"im:users:freeze","actor":{"id":"staff-1","org_id":null,"credential":"session"},"client_ip":"10.0.0.9","idempotency_key":null,"reason":"批量清理"});
+        let value = serde_json::json!({"event":"flare.audit.request.v1","request_id":"r1","at_ms":1,"scope":"acme","method":"POST","path":"/admin/v1/apps/acme/users/status/batch","permission":"im:users:freeze","actor":{"id":"staff-1","tenant_id":null,"credential":"session"},"client_ip":"10.0.0.9","idempotency_key":null,"reason":"批量清理"});
         let parse = |v: &serde_json::Value| {
             Event::parse(&serde_json::to_vec(v).unwrap(), "flare.audit.v1.acme")
         };
@@ -554,7 +554,7 @@ mod tests {
     fn mail_worker_evidence_has_real_bounded_identity_not_staff_or_api_key() {
         let delivery = uuid::Uuid::new_v4().to_string();
         let attempt = uuid::Uuid::new_v4().to_string();
-        let value = serde_json::json!({"event":"flare.audit.staff_mail_delivery.v1","request_id":format!("mail:{delivery}:{attempt}"),"at_ms":1,"scope":"platform","delivery_id":delivery,"attempt_id":attempt,"org_id":null,"action":"smtp_accepted"});
+        let value = serde_json::json!({"event":"flare.audit.staff_mail_delivery.v1","request_id":format!("mail:{delivery}:{attempt}"),"at_ms":1,"scope":"platform","delivery_id":delivery,"attempt_id":attempt,"tenant_id":null,"action":"smtp_accepted"});
         let parse = |v: &serde_json::Value| {
             Event::parse(&serde_json::to_vec(v).unwrap(), "flare.audit.v1.platform")
         };
@@ -566,7 +566,7 @@ mod tests {
             ("scope", serde_json::json!("another")),
             ("attempt_id", serde_json::json!("fake")),
             ("action", serde_json::json!("password_replaced")),
-            ("org_id", serde_json::json!("not-an-org")),
+            ("tenant_id", serde_json::json!("not-a-tenant")),
             ("request_id", serde_json::json!("other")),
         ] {
             let mut bad = value.clone();
@@ -624,7 +624,7 @@ mod tests {
     }
     #[test]
     fn worker_evidence_has_exact_run_identity_and_never_accepts_params() {
-        let mut raw = serde_json::json!({"event":"flare.audit.job_started.v1","request_id":"job:run-1","at_ms":1,"scope":"platform","job_id":"1","run_id":"run-1","handler":"system.heartbeat","org_id":null});
+        let mut raw = serde_json::json!({"event":"flare.audit.job_started.v1","request_id":"job:run-1","at_ms":1,"scope":"platform","job_id":"1","run_id":"run-1","handler":"system.heartbeat","tenant_id":null});
         assert!(
             Event::parse(
                 &serde_json::to_vec(&raw).unwrap(),

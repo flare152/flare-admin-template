@@ -166,15 +166,15 @@ CREATE FUNCTION platform_iam.role_binding_guard() RETURNS trigger
     LANGUAGE plpgsql
     SET search_path TO 'platform_iam', 'public'
     AS $$
-DECLARE role_scope TEXT; role_org TEXT; role_builtin TEXT; subject_org TEXT;
+DECLARE role_scope TEXT; role_tenant TEXT; role_builtin TEXT; subject_tenant TEXT;
 BEGIN
- SELECT scope_type,tenant_id,builtin_key INTO role_scope,role_org,role_builtin FROM platform_iam.flare_iam_roles WHERE id=NEW.role_id FOR SHARE;
+ SELECT scope_type,tenant_id,builtin_key INTO role_scope,role_tenant,role_builtin FROM platform_iam.flare_iam_roles WHERE id=NEW.role_id FOR SHARE;
  IF NOT FOUND THEN RAISE EXCEPTION 'binding role absent' USING ERRCODE='23503'; END IF;
- SELECT tenant_id INTO subject_org FROM platform_iam.flare_iam_employees WHERE id=NEW.subject_id FOR SHARE;
+ SELECT tenant_id INTO subject_tenant FROM platform_iam.flare_iam_employees WHERE id=NEW.subject_id FOR SHARE;
  IF NOT FOUND THEN RAISE EXCEPTION 'binding subject absent' USING ERRCODE='23503'; END IF;
- IF NEW.scope_type<>role_scope OR (role_scope='tenant' AND NEW.scope_id IS DISTINCT FROM role_org)
-   OR (role_scope='tenant' AND subject_org IS NOT NULL AND subject_org IS DISTINCT FROM role_org)
-   OR (role_scope='platform' AND subject_org IS NOT NULL) THEN
+ IF NEW.scope_type<>role_scope OR (role_scope='tenant' AND NEW.scope_id IS DISTINCT FROM role_tenant)
+   OR (role_scope='tenant' AND subject_tenant IS NOT NULL AND subject_tenant IS DISTINCT FROM role_tenant)
+   OR (role_scope='platform' AND subject_tenant IS NOT NULL) THEN
    RAISE EXCEPTION 'binding scope mismatch' USING ERRCODE='23514';
  END IF;
  IF role_builtin IN ('tenant_owner','platform_admin') AND NEW.expires_at IS NOT NULL THEN
@@ -315,7 +315,7 @@ CREATE TABLE platform_audit.management_events (
     phase text NOT NULL,
     source text NOT NULL,
     payload jsonb NOT NULL,
-    org_id character varying(20),
+    tenant_id character varying(20),
     app_id character varying(32),
     received_at bigint DEFAULT public.ms_now() NOT NULL,
     actor_id text,
@@ -332,7 +332,7 @@ ALTER TABLE platform_audit.management_events OWNER TO platform_audit_owner;
 
 CREATE TABLE platform_audit.management_requests (
     request_id text NOT NULL,
-    org_id character varying(20),
+    tenant_id character varying(20),
     app_id character varying(32),
     actor_id text,
     first_at bigint NOT NULL
@@ -403,7 +403,7 @@ CREATE TABLE platform_iam.flare_auth_personal_tokens (
     expires_at bigint NOT NULL,
     last_used_at bigint,
     revoked_at bigint,
-    scope_org_id character varying(20),
+    scope_tenant_id character varying(20),
     CONSTRAINT flare_auth_personal_tokens_check CHECK ((expires_at > created_at)),
     CONSTRAINT flare_auth_personal_tokens_token_hash_check CHECK ((token_hash ~ '^[0-9a-f]{64}$'::text))
 );
@@ -428,7 +428,7 @@ CREATE TABLE platform_iam.flare_auth_refresh_sessions (
     revoked_at bigint,
     mfa_credential_id text,
     mfa_verified_at bigint,
-    scope_org_id character varying(20),
+    scope_tenant_id character varying(20),
     CONSTRAINT flare_auth_refresh_sessions_access_jti_check CHECK ((access_jti ~ '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'::text)),
     CONSTRAINT flare_auth_refresh_sessions_check CHECK ((last_rotated_at >= created_at)),
     CONSTRAINT flare_auth_refresh_sessions_check1 CHECK (((revoked_at IS NULL) OR (revoked_at >= last_rotated_at))),
@@ -607,7 +607,7 @@ CREATE TABLE platform_iam.flare_staff_mfa_challenges (
     challenge_hash text NOT NULL,
     csrf_hash text NOT NULL,
     user_id character varying(20) NOT NULL,
-    scope_org_id text,
+    scope_tenant_id text,
     credential_id text NOT NULL,
     password_fingerprint text NOT NULL,
     realm_host text NOT NULL,
@@ -743,7 +743,7 @@ ALTER TABLE platform_iam.staff_jit_requests OWNER TO platform_iam_owner;
 CREATE TABLE platform_iam.staff_mail_outbox (
     id text NOT NULL,
     subject_id text NOT NULL,
-    scope_org_id text,
+    scope_tenant_id text,
     status text DEFAULT 'pending'::text NOT NULL,
     payload bytea,
     attempts smallint DEFAULT 0 NOT NULL,
@@ -788,7 +788,7 @@ CREATE TABLE platform_iam.staff_mail_tokens (
     purpose text NOT NULL,
     token_hash text NOT NULL,
     realm text NOT NULL,
-    scope_org_id text,
+    scope_tenant_id text,
     password_fingerprint text NOT NULL,
     email_fingerprint text NOT NULL,
     created_at bigint NOT NULL,
@@ -946,9 +946,9 @@ ALTER VIEW platform_audit.operation_log_entries OWNER TO platform_audit_owner;
 
 CREATE VIEW platform_audit.management_request_summaries WITH (security_invoker='true') AS
  SELECT m.request_id,
-    COALESCE(m.org_id, ( SELECT max((e.org_id)::text) AS max
+    COALESCE(m.tenant_id, ( SELECT max((e.tenant_id)::text) AS max
            FROM platform_audit.management_events e
-          WHERE (e.request_id = m.request_id)))::character varying(20) AS org_id,
+          WHERE (e.request_id = m.request_id)))::character varying(20) AS tenant_id,
     m.app_id,
     COALESCE(m.actor_id, ( SELECT max(e.actor_id) AS max
            FROM platform_audit.management_events e
@@ -1391,14 +1391,14 @@ ALTER TABLE ONLY platform_kernel.flare_jobs
 -- Name: management_critical_login_feed; Type: INDEX; Schema: platform_audit; Owner: platform_audit_owner
 --
 
-CREATE INDEX management_critical_login_feed ON platform_audit.management_events USING btree (received_at DESC, request_id DESC) WHERE ((org_id IS NULL) AND (app_id IS NULL) AND (phase = 'effect'::text) AND (source = 'platform-iam'::text) AND ((payload ->> 'event'::text) = 'flare.audit.break_glass_login.v1'::text));
+CREATE INDEX management_critical_login_feed ON platform_audit.management_events USING btree (received_at DESC, request_id DESC) WHERE ((tenant_id IS NULL) AND (app_id IS NULL) AND (phase = 'effect'::text) AND (source = 'platform-iam'::text) AND ((payload ->> 'event'::text) = 'flare.audit.break_glass_login.v1'::text));
 
 
 --
 -- Name: management_requests_scope; Type: INDEX; Schema: platform_audit; Owner: platform_audit_owner
 --
 
-CREATE INDEX management_requests_scope ON platform_audit.management_requests USING btree (org_id, app_id, request_id);
+CREATE INDEX management_requests_scope ON platform_audit.management_requests USING btree (tenant_id, app_id, request_id);
 
 
 --
@@ -1437,10 +1437,10 @@ CREATE INDEX flare_auth_session_revocations_expires_idx ON platform_iam.flare_au
 
 
 --
--- Name: flare_iam_org_builtin; Type: INDEX; Schema: platform_iam; Owner: platform_iam_owner
+-- Name: flare_iam_tenant_builtin; Type: INDEX; Schema: platform_iam; Owner: platform_iam_owner
 --
 
-CREATE UNIQUE INDEX flare_iam_org_builtin ON platform_iam.flare_iam_roles USING btree (tenant_id, builtin_key) WHERE (builtin_key IS NOT NULL);
+CREATE UNIQUE INDEX flare_iam_tenant_builtin ON platform_iam.flare_iam_roles USING btree (tenant_id, builtin_key) WHERE (builtin_key IS NOT NULL);
 
 
 --

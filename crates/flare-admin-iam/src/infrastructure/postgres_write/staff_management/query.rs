@@ -61,9 +61,9 @@ impl StaffManagementQueryHandler {
         let mut tx = self
             .authorized_transaction(actor, scope, "admin:rbac:roles")
             .await?;
-        let pool: BTreeSet<String> = if let BindingScope::Tenant(org) = scope {
+        let pool: BTreeSet<String> = if let BindingScope::Tenant(tenant) = scope {
             sqlx::query_scalar("SELECT p.code FROM platform_iam.tenant_permissions tp JOIN platform_iam.flare_iam_permissions p ON p.id=tp.permission_id WHERE tp.tenant_id=$1")
-                .bind(org).fetch_all(&mut *tx).await.map_err(map_error)?.into_iter().collect()
+                .bind(tenant).fetch_all(&mut *tx).await.map_err(map_error)?.into_iter().collect()
         } else {
             BTreeSet::new()
         };

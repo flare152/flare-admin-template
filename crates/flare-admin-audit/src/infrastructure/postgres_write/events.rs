@@ -15,7 +15,7 @@ pub struct Store {
 #[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Filter {
-    pub org_id: Option<String>,
+    pub tenant_id: Option<String>,
     pub app_id: Option<String>,
     pub actor_id: Option<String>,
     pub request_id: Option<String>,
@@ -36,10 +36,10 @@ pub struct Filter {
 }
 /// One correlated row per request: platform evidence merged with the operation log, and the
 /// state the list shows. The count and the page read these rows under the same condition.
-const REQUESTS: &str = "WITH j AS (SELECT COALESCE(m.request_id,l.request_id) request_id,COALESCE(m.org_id,l.tenant_id) org_id,m.app_id,COALESCE(m.actor_id,l.actor_id) actor_id,COALESCE(m.first_at,l.created_at) first_at,COALESCE(m.last_at,l.created_at) last_at,COALESCE(m.request,CASE WHEN l.request_id IS NOT NULL THEN jsonb_build_object('source','platform','request_id',l.request_id,'method',l.method,'path',l.path,'actor_id',l.actor_id,'actor_name',l.actor_name,'client_ip',l.ip) END) request,COALESCE(m.result,CASE WHEN l.status>0 THEN jsonb_build_object('source','platform','request_id',l.request_id,'status',l.status,'duration_ms',l.duration_ms) END) result FROM platform_audit.management_request_summaries m FULL JOIN platform_audit.operation_log_entries l USING(request_id)), r AS (SELECT j.*,CASE WHEN j.result->>'event'='flare.audit.job_finished.v1' THEN CASE j.result->>'outcome' WHEN 'success' THEN 'worker_completed' WHEN 'timed_out' THEN 'worker_timed_out' ELSE 'worker_failed' END WHEN j.result IS NULL AND EXISTS(SELECT 1 FROM platform_audit.management_events WHERE request_id=j.request_id AND phase='effect' AND source='platform-worker') THEN 'worker_effect_recorded' WHEN j.result IS NULL AND j.request->>'event'='flare.audit.job_started.v1' THEN 'worker_running' WHEN j.result IS NULL THEN 'pending_result' WHEN (j.result->>'status')::int>=400 AND EXISTS(SELECT 1 FROM platform_audit.management_events WHERE request_id=j.request_id AND phase='effect') THEN 'effect_recorded_response_failed' WHEN (j.result->>'status')::int>=400 THEN 'request_failed' WHEN EXISTS(SELECT 1 FROM platform_audit.management_events WHERE request_id=j.request_id AND phase='effect') THEN 'effect_recorded' ELSE 'effect_unconfirmed' END state FROM j)";
+const REQUESTS: &str = "WITH j AS (SELECT COALESCE(m.request_id,l.request_id) request_id,COALESCE(m.tenant_id,l.tenant_id) tenant_id,m.app_id,COALESCE(m.actor_id,l.actor_id) actor_id,COALESCE(m.first_at,l.created_at) first_at,COALESCE(m.last_at,l.created_at) last_at,COALESCE(m.request,CASE WHEN l.request_id IS NOT NULL THEN jsonb_build_object('source','platform','request_id',l.request_id,'method',l.method,'path',l.path,'actor_id',l.actor_id,'actor_name',l.actor_name,'client_ip',l.ip) END) request,COALESCE(m.result,CASE WHEN l.status>0 THEN jsonb_build_object('source','platform','request_id',l.request_id,'status',l.status,'duration_ms',l.duration_ms) END) result FROM platform_audit.management_request_summaries m FULL JOIN platform_audit.operation_log_entries l USING(request_id)), r AS (SELECT j.*,CASE WHEN j.result->>'event'='flare.audit.job_finished.v1' THEN CASE j.result->>'outcome' WHEN 'success' THEN 'worker_completed' WHEN 'timed_out' THEN 'worker_timed_out' ELSE 'worker_failed' END WHEN j.result IS NULL AND EXISTS(SELECT 1 FROM platform_audit.management_events WHERE request_id=j.request_id AND phase='effect' AND source='platform-worker') THEN 'worker_effect_recorded' WHEN j.result IS NULL AND j.request->>'event'='flare.audit.job_started.v1' THEN 'worker_running' WHEN j.result IS NULL THEN 'pending_result' WHEN (j.result->>'status')::int>=400 AND EXISTS(SELECT 1 FROM platform_audit.management_events WHERE request_id=j.request_id AND phase='effect') THEN 'effect_recorded_response_failed' WHEN (j.result->>'status')::int>=400 THEN 'request_failed' WHEN EXISTS(SELECT 1 FROM platform_audit.management_events WHERE request_id=j.request_id AND phase='effect') THEN 'effect_recorded' ELSE 'effect_unconfirmed' END state FROM j)";
 /// `$1` tenant, `$2` application, `$3` actor, `$4` request ID, `$5`/`$6` time range, `$7`
 /// methods, `$8` states, `$9` keyword. `position` keeps `%` and `_` literal, unlike `ILIKE`.
-const CONDITION: &str = "($1::text IS NULL OR r.org_id=$1) AND ($2::text IS NULL OR EXISTS(SELECT 1 FROM platform_audit.management_events e WHERE e.request_id=r.request_id AND e.app_id=$2)) AND ($3::text IS NULL OR r.actor_id=$3) AND ($4::text IS NULL OR r.request_id=$4) AND ($5::bigint IS NULL OR r.last_at>=$5) AND ($6::bigint IS NULL OR r.last_at<=$6) AND ($7::text[] IS NULL OR r.request->>'method'=ANY($7)) AND ($8::text[] IS NULL OR r.state=ANY($8)) AND ($9::text IS NULL OR position(lower($9) in lower(r.request_id))>0 OR position(lower($9) in lower(r.request->>'path'))>0 OR position(lower($9) in lower(r.request->>'actor_name'))>0 OR position(lower($9) in lower(r.request->>'reason'))>0 OR EXISTS(SELECT 1 FROM platform_audit.management_events e WHERE e.request_id=r.request_id AND e.phase='effect' AND (position(lower($9) in lower(e.payload->>'aggregate_id'))>0 OR position(lower($9) in lower(e.payload->>'reason'))>0)))";
+const CONDITION: &str = "($1::text IS NULL OR r.tenant_id=$1) AND ($2::text IS NULL OR EXISTS(SELECT 1 FROM platform_audit.management_events e WHERE e.request_id=r.request_id AND e.app_id=$2)) AND ($3::text IS NULL OR r.actor_id=$3) AND ($4::text IS NULL OR r.request_id=$4) AND ($5::bigint IS NULL OR r.last_at>=$5) AND ($6::bigint IS NULL OR r.last_at<=$6) AND ($7::text[] IS NULL OR r.request->>'method'=ANY($7)) AND ($8::text[] IS NULL OR r.state=ANY($8)) AND ($9::text IS NULL OR position(lower($9) in lower(r.request_id))>0 OR position(lower($9) in lower(r.request->>'path'))>0 OR position(lower($9) in lower(r.request->>'actor_name'))>0 OR position(lower($9) in lower(r.request->>'reason'))>0 OR EXISTS(SELECT 1 FROM platform_audit.management_events e WHERE e.request_id=r.request_id AND e.phase='effect' AND (position(lower($9) in lower(e.payload->>'aggregate_id'))>0 OR position(lower($9) in lower(e.payload->>'reason'))>0)))";
 /// The HTTP methods an `action` filter selects.
 fn action_methods(action: &str) -> Option<&'static [&'static str]> {
     match action {
@@ -78,40 +78,40 @@ impl Store {
     pub(crate) async fn ingest_in(
         tx: &mut Transaction<'_, Postgres>,
         event: &Event,
-        target_org: Option<&str>,
+        target_tenant: Option<&str>,
         consumer: bool,
     ) -> Result<bool> {
         if event.scope() != "platform" {
             return Err(Error::bad("audit scope must be the platform"));
         }
-        let org = target_org.or(event.org_id()).map(str::to_owned);
+        let tenant = target_tenant.or(event.tenant_id()).map(str::to_owned);
         if event
-            .org_id()
-            .is_some_and(|claimed| org.as_deref() != Some(claimed))
+            .tenant_id()
+            .is_some_and(|claimed| tenant.as_deref() != Some(claimed))
         {
             return Err(Error::bad("audit tenant does not own application"));
         }
-        if target_org
-            .zip(org.as_deref())
+        if target_tenant
+            .zip(tenant.as_deref())
             .is_some_and(|(expected, actual)| expected != actual)
         {
             return Err(Error::bad("audit effect application ownership mismatch"));
         }
         let actor = event.actor_id();
         let payload = serde_json::to_value(event).map_err(|_| Error::Unavailable)?;
-        sqlx::query("INSERT INTO platform_audit.management_requests(request_id,org_id,app_id,actor_id,first_at) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING")
-            .bind(event.request_id()).bind(&org).bind(None::<&str>).bind(actor).bind(event.at_ms()).execute(&mut **tx).await.map_err(storage)?;
+        sqlx::query("INSERT INTO platform_audit.management_requests(request_id,tenant_id,app_id,actor_id,first_at) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING")
+            .bind(event.request_id()).bind(&tenant).bind(None::<&str>).bind(actor).bind(event.at_ms()).execute(&mut **tx).await.map_err(storage)?;
         let row = sqlx::query(
-            "SELECT org_id,actor_id FROM platform_audit.management_requests WHERE request_id=$1",
+            "SELECT tenant_id,actor_id FROM platform_audit.management_requests WHERE request_id=$1",
         )
         .bind(event.request_id())
         .fetch_one(&mut **tx)
         .await
         .map_err(storage)?;
         if row
-            .get::<Option<String>, _>("org_id")
+            .get::<Option<String>, _>("tenant_id")
             .as_deref()
-            .zip(org.as_deref())
+            .zip(tenant.as_deref())
             .is_some_and(|(a, b)| a != b)
             || row
                 .get::<Option<String>, _>("actor_id")
@@ -121,8 +121,8 @@ impl Store {
         {
             return Err(Error::bad("audit correlation identity mismatch"));
         }
-        let inserted=sqlx::query("INSERT INTO platform_audit.management_events(request_id,event_key,phase,source,payload,app_id,org_id,actor_id,at_ms) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT DO NOTHING")
-            .bind(event.request_id()).bind(event.key()).bind(event.phase()).bind(event.source()).bind(&payload).bind(None::<&str>).bind(&org).bind(actor).bind(event.at_ms()).execute(&mut **tx).await.map_err(storage)?.rows_affected()>0;
+        let inserted=sqlx::query("INSERT INTO platform_audit.management_events(request_id,event_key,phase,source,payload,app_id,tenant_id,actor_id,at_ms) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT DO NOTHING")
+            .bind(event.request_id()).bind(event.key()).bind(event.phase()).bind(event.source()).bind(&payload).bind(None::<&str>).bind(&tenant).bind(actor).bind(event.at_ms()).execute(&mut **tx).await.map_err(storage)?.rows_affected()>0;
         if !inserted {
             let previous:Value=sqlx::query_scalar("SELECT payload FROM platform_audit.management_events WHERE request_id=$1 AND event_key=$2").bind(event.request_id()).bind(event.key()).fetch_one(&mut **tx).await.map_err(storage)?;
             if previous != payload {
@@ -138,9 +138,9 @@ impl Store {
     pub async fn rejected(&self) -> Result<()> {
         flare_admin_kernel::persistence::consumer_health::rejected(&self.pool, CONSUMER).await
     }
-    pub async fn requests(&self, actor_org: Option<&str>, filter: Filter) -> Result<Value> {
+    pub async fn requests(&self, actor_tenant: Option<&str>, filter: Filter) -> Result<Value> {
         for value in [
-            &filter.org_id,
+            &filter.tenant_id,
             &filter.app_id,
             &filter.actor_id,
             &filter.request_id,
@@ -174,13 +174,13 @@ impl Store {
             Some(outcome) => Some(texts(outcome_states(outcome).ok_or_else(invalid)?)),
             None => None,
         };
-        if actor_org
-            .zip(filter.org_id.as_deref())
+        if actor_tenant
+            .zip(filter.tenant_id.as_deref())
             .is_some_and(|(a, b)| a != b)
         {
             return Err(Error::Forbidden);
         }
-        let org = actor_org.or(filter.org_id.as_deref());
+        let tenant = actor_tenant.or(filter.tenant_id.as_deref());
         let mut tx = self.pool.begin().await.map_err(storage)?;
         sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
             .execute(&mut *tx)
@@ -195,7 +195,7 @@ impl Store {
         let total: i64 = sqlx::query_scalar(&format!(
             "{REQUESTS} SELECT count(*) FROM r WHERE {CONDITION}"
         ))
-        .bind(org)
+        .bind(tenant)
         .bind(&filter.app_id)
         .bind(&filter.actor_id)
         .bind(&filter.request_id)
@@ -208,7 +208,7 @@ impl Store {
         .await
         .map_err(storage)?;
         let items:Vec<Value>=sqlx::query_scalar(&format!("{REQUESTS} SELECT to_jsonb(r)||jsonb_build_object('effects',COALESCE((SELECT jsonb_agg(payload ORDER BY received_at,event_key) FROM (SELECT payload,received_at,event_key FROM platform_audit.management_events WHERE request_id=r.request_id AND phase='effect' ORDER BY received_at,event_key LIMIT 100) e),'[]'::jsonb),'effect_count',(SELECT count(*) FROM platform_audit.management_events WHERE request_id=r.request_id AND phase='effect')) FROM r WHERE {CONDITION} ORDER BY r.last_at DESC,r.request_id DESC LIMIT $10 OFFSET $11"))
-            .bind(org).bind(&filter.app_id).bind(&filter.actor_id).bind(&filter.request_id)
+            .bind(tenant).bind(&filter.app_id).bind(&filter.actor_id).bind(&filter.request_id)
             .bind(filter.from_ms).bind(filter.to_ms).bind(&methods).bind(&states).bind(&filter.keyword)
             .bind(size).bind((page-1)*size).fetch_all(&mut *tx).await.map_err(storage)?;
         tx.commit().await.map_err(storage)?;
@@ -221,7 +221,7 @@ impl Store {
             row.unwrap_or_else(|| json!({"state":"not_observed","last_received_at":null}));
         // Fixed fields only: no cookie, JWT, credential, password or request body.
         // A bounded notification feed, NOT a claim that an external pager received it.
-        let alerts:Vec<Value>=sqlx::query_scalar("SELECT jsonb_build_object('severity','critical','kind','break_glass_login','request_id',request_id,'employee_id',payload->>'actor_id','session_id',payload->>'session_id','at_ms',payload->'at_ms') FROM platform_audit.management_events WHERE org_id IS NULL AND app_id IS NULL AND phase='effect' AND source='platform-iam' AND payload->>'event'='flare.audit.break_glass_login.v1' ORDER BY received_at DESC,request_id DESC LIMIT 20")
+        let alerts:Vec<Value>=sqlx::query_scalar("SELECT jsonb_build_object('severity','critical','kind','break_glass_login','request_id',request_id,'employee_id',payload->>'actor_id','session_id',payload->>'session_id','at_ms',payload->'at_ms') FROM platform_audit.management_events WHERE tenant_id IS NULL AND app_id IS NULL AND phase='effect' AND source='platform-iam' AND payload->>'event'='flare.audit.break_glass_login.v1' ORDER BY received_at DESC,request_id DESC LIMIT 20")
             .fetch_all(&self.pool).await.map_err(storage)?;
         health["critical_alerts"] = json!(alerts);
         health["critical_alerts_limit"] = json!(20);

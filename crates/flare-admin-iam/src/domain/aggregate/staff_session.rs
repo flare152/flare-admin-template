@@ -119,7 +119,7 @@ struct StaffDelegationClaims {
     sub: String,
     kind: StaffKind,
     token_use: StaffDelegationUse,
-    org_id: Option<String>,
+    tenant_id: Option<String>,
     roles: Vec<String>,
     resources: StaffResources,
     perm_v: u64,
@@ -133,7 +133,7 @@ struct StaffDelegationClaims {
 #[derive(Clone)]
 pub struct StaffSessionIdentity {
     pub sub: String,
-    pub org_id: Option<String>,
+    pub tenant_id: Option<String>,
     pub roles: Vec<String>,
     pub resources: StaffResources,
     pub perm_v: u64,
@@ -143,7 +143,7 @@ pub struct StaffSessionIdentity {
 impl StaffSessionIdentity {
     pub fn validate(&self) -> Result<(), StaffSessionError> {
         if !identifier(&self.sub)
-            || self.org_id.as_deref().is_some_and(|id| !decimal_id(id))
+            || self.tenant_id.as_deref().is_some_and(|id| !decimal_id(id))
             || self.roles.len() > 128
             || self.roles.iter().any(|role| !identifier(role))
             || self.roles.iter().collect::<HashSet<_>>().len() != self.roles.len()
@@ -161,9 +161,9 @@ impl StaffSessionIdentity {
             };
         }
         match &self.resources {
-            StaffResources::All(_) if self.org_id.is_none() => Ok(()),
+            StaffResources::All(_) if self.tenant_id.is_none() => Ok(()),
             StaffResources::List(resources)
-                if self.org_id.is_some()
+                if self.tenant_id.is_some()
                     && resources.len() <= 64
                     && resources.iter().all(|app| application_id(app))
                     && resources.iter().collect::<HashSet<_>>().len() == resources.len() =>
@@ -219,7 +219,7 @@ pub fn canonical_csrf_nonce(value: &str) -> bool {
             .is_ok_and(|bytes| bytes.len() == 32 && URL_SAFE_NO_PAD.encode(bytes) == value)
 }
 
-fn required_nullable_org<'de, D: Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
+fn required_nullable_tenant<'de, D: Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
     Option::<String>::deserialize(d)
 }
 
@@ -232,8 +232,8 @@ pub struct StaffSessionClaims {
     pub sub: String,
     pub kind: StaffKind,
     pub token_use: StaffSessionUse,
-    #[serde(deserialize_with = "required_nullable_org")]
-    pub org_id: Option<String>,
+    #[serde(deserialize_with = "required_nullable_tenant")]
+    pub tenant_id: Option<String>,
     pub roles: Vec<String>,
     pub resources: StaffResources,
     pub perm_v: u64,
@@ -262,7 +262,7 @@ impl StaffSessionClaims {
         }
         StaffSessionIdentity {
             sub: self.sub.clone(),
-            org_id: self.org_id.clone(),
+            tenant_id: self.tenant_id.clone(),
             roles: self.roles.clone(),
             resources: self.resources.clone(),
             perm_v: self.perm_v,
@@ -359,7 +359,7 @@ impl StaffSessionSigner {
             sub: identity.sub,
             kind: StaffKind::Staff,
             token_use: StaffSessionUse::Session,
-            org_id: identity.org_id,
+            tenant_id: identity.tenant_id,
             roles: identity.roles,
             resources: identity.resources,
             perm_v: identity.perm_v,
@@ -393,7 +393,7 @@ impl StaffSessionSigner {
             sub: identity.sub,
             kind: StaffKind::Staff,
             token_use: StaffDelegationUse::Delegation,
-            org_id: identity.org_id,
+            tenant_id: identity.tenant_id,
             roles: identity.roles,
             resources: identity.resources,
             perm_v: identity.perm_v,
@@ -570,7 +570,7 @@ mod tests {
     fn identity() -> StaffSessionIdentity {
         StaffSessionIdentity {
             sub: "101".into(),
-            org_id: Some("202".into()),
+            tenant_id: Some("202".into()),
             roles: vec!["im_admin".into()],
             resources: StaffResources::List(vec!["303".into()]),
             perm_v: 7,
@@ -666,7 +666,7 @@ mod tests {
             "sub",
             "iss",
             "aud",
-            "org_id",
+            "tenant_id",
             "roles",
             "resources",
             "perm_v",
@@ -741,19 +741,19 @@ mod tests {
     }
 
     #[test]
-    fn staff_session_roundtrip_org_and_platform() {
+    fn staff_session_roundtrip_tenant_and_platform() {
         let (s, v) = setup();
         let c = v.verify_at(&issue(&s, identity()), NOW).unwrap();
-        assert_eq!(c.as_claims().org_id.as_deref(), Some("202"));
+        assert_eq!(c.as_claims().tenant_id.as_deref(), Some("202"));
         assert_eq!(c.as_claims().perm_v, 7);
         assert_eq!(c.as_claims().exp - c.as_claims().iat, 900);
         let p = StaffSessionIdentity {
-            org_id: None,
+            tenant_id: None,
             resources: StaffResources::All(AllResources::All),
             ..identity()
         };
         let c = v.verify_at(&issue(&s, p), NOW + 899).unwrap();
-        assert!(c.as_claims().org_id.is_none());
+        assert!(c.as_claims().tenant_id.is_none());
         assert_eq!(
             c.as_claims().resources,
             StaffResources::All(AllResources::All)
@@ -801,9 +801,9 @@ mod tests {
     #[test]
     fn staff_session_bootstrap_scope_is_empty() {
         let (s, v) = setup();
-        for org_id in [None, Some("202".into())] {
+        for tenant_id in [None, Some("202".into())] {
             let i = StaffSessionIdentity {
-                org_id,
+                tenant_id,
                 roles: vec![],
                 resources: StaffResources::List(vec![]),
                 must_change_password: true,
@@ -960,7 +960,7 @@ mod tests {
         );
         assert!(
             StaffSessionIdentity {
-                org_id: None,
+                tenant_id: None,
                 ..identity()
             }
             .validate()
@@ -985,7 +985,7 @@ mod tests {
         );
     }
     #[test]
-    fn staff_session_validates_directory_apps_and_canonical_org_ids() {
+    fn staff_session_validates_directory_apps_and_canonical_tenant_ids() {
         let long = "x".repeat(33);
         for id in ["", "default", " 12", "1.0", "*", "a b", long.as_str()] {
             assert!(
@@ -1022,12 +1022,12 @@ mod tests {
         ] {
             assert!(
                 StaffSessionIdentity {
-                    org_id: Some(id.into()),
+                    tenant_id: Some(id.into()),
                     ..identity()
                 }
                 .validate()
                 .is_err(),
-                "org {id:?}"
+                "tenant {id:?}"
             );
         }
         assert!(
@@ -1075,10 +1075,10 @@ mod tests {
     fn staff_session_rejects_unknown_and_missing_claims() {
         let (s, v) = setup();
         let mut c = claims(&s);
-        c["tenant_id"] = json!("999");
+        c["unknown"] = json!("999");
         assert!(v.verify_at(&signed(&s, &c), NOW).is_err());
         for field in [
-            "org_id",
+            "tenant_id",
             "jti",
             "csrf",
             "must_change_password",

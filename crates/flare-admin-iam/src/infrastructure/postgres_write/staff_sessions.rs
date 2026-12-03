@@ -102,7 +102,7 @@ impl StaffSessionStore for Postgres {
     }
     async fn find_refresh(&self, refresh_hash: &str) -> Result<Option<RefreshRecord>> {
         let Some(row) = sqlx::query(&format!(
-            "SELECT s.sid,s.user_id,s.csrf_nonce,s.access_jti,s.access_expires_at,s.generation,s.created_at,s.last_rotated_at,s.revoked_at,e.username,s.scope_org_id AS tenant_id,e.attrs \
+            "SELECT s.sid,s.user_id,s.csrf_nonce,s.access_jti,s.access_expires_at,s.generation,s.created_at,s.last_rotated_at,s.revoked_at,e.username,s.scope_tenant_id AS tenant_id,e.attrs \
              FROM platform_iam.flare_auth_refresh_sessions s JOIN platform_iam.flare_iam_employees e ON e.id=s.user_id LEFT JOIN platform_catalog_read.tenants t ON t.id=e.tenant_id \
              WHERE s.refresh_hash=$1 AND {EMPLOYEE_LIVE}"
         ))
@@ -199,7 +199,7 @@ impl StaffSessionStore for Postgres {
     }
     async fn access_actor(&self, sid: &str, jti: &str, user_id: &str) -> Result<Option<Actor>> {
         let row = sqlx::query(&format!(
-            "SELECT e.username,s.scope_org_id AS tenant_id,e.attrs FROM platform_iam.flare_auth_refresh_sessions s \
+            "SELECT e.username,s.scope_tenant_id AS tenant_id,e.attrs FROM platform_iam.flare_auth_refresh_sessions s \
              JOIN platform_iam.flare_iam_employees e ON e.id=s.user_id LEFT JOIN platform_catalog_read.tenants t ON t.id=e.tenant_id \
              WHERE s.sid=$1 AND s.access_jti=$2 AND s.user_id=$3 AND s.revoked_at IS NULL AND {EMPLOYEE_LIVE} \
              AND NOT EXISTS(SELECT 1 FROM platform_iam.flare_auth_session_revocations r WHERE r.jti=$2) \
@@ -255,7 +255,7 @@ impl StaffSessionStore for Postgres {
     async fn revoke_personal_token(&self, user_id: &str, id: &str, now_ms: i64) -> Result<bool> {
         let mut tx = self.pool.begin().await.map_err(map_error)?;
         let row = sqlx::query(
-            "UPDATE platform_iam.flare_auth_personal_tokens SET revoked_at=$3 WHERE id=$2 AND user_id=$1 AND revoked_at IS NULL RETURNING scope_org_id",
+            "UPDATE platform_iam.flare_auth_personal_tokens SET revoked_at=$3 WHERE id=$2 AND user_id=$1 AND revoked_at IS NULL RETURNING scope_tenant_id",
         )
         .bind(user_id)
         .bind(id)
@@ -264,11 +264,11 @@ impl StaffSessionStore for Postgres {
         .await
         .map_err(map_error)?;
         if let Some(row) = &row {
-            let org: Option<String> = row.get("scope_org_id");
+            let tenant: Option<String> = row.get("scope_tenant_id");
             flare_admin_audit::api::transaction::record(
                 &mut tx,
                 user_id,
-                org.as_deref(),
+                tenant.as_deref(),
                 None,
                 "personal_token",
                 id,
@@ -285,7 +285,7 @@ impl StaffSessionStore for Postgres {
         now_ms: i64,
     ) -> Result<Option<(Actor, String)>> {
         let Some(row) = sqlx::query(&format!(
-            "SELECT p.id AS token_id,p.last_used_at,e.id AS user_id,e.username,p.scope_org_id AS tenant_id,e.attrs \
+            "SELECT p.id AS token_id,p.last_used_at,e.id AS user_id,e.username,p.scope_tenant_id AS tenant_id,e.attrs \
              FROM platform_iam.flare_auth_personal_tokens p JOIN platform_iam.flare_iam_employees e ON e.id=p.user_id \
              LEFT JOIN platform_catalog_read.tenants t ON t.id=e.tenant_id \
              WHERE p.token_hash=$1 AND p.revoked_at IS NULL AND p.expires_at>ms_now() AND {EMPLOYEE_LIVE}"
@@ -372,7 +372,7 @@ impl Postgres {
             return Err(Error::bad("个人令牌数量已达上限"));
         }
         let row = sqlx::query(
-            "INSERT INTO platform_iam.flare_auth_personal_tokens(user_id,name,token_hash,expires_at,scope_org_id) VALUES($1,$2,$3,$4,$5) \
+            "INSERT INTO platform_iam.flare_auth_personal_tokens(user_id,name,token_hash,expires_at,scope_tenant_id) VALUES($1,$2,$3,$4,$5) \
              RETURNING id,name,created_at,expires_at,last_used_at,revoked_at",
         )
         .bind(&a.id)

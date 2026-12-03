@@ -664,7 +664,7 @@ async fn requests_filter_by_time_action_outcome_and_keyword() {
     }
 }
 
-const FILTER_ORG: &str = "990001";
+const FILTER_TENANT: &str = "990001";
 
 async fn filter_requests(pool: PgPool) {
     fixed(
@@ -692,7 +692,7 @@ async fn filter_requests(pool: PgPool) {
             permission: None,
             actor: Some(EventActor {
                 id: "9801".into(),
-                org_id: Some(FILTER_ORG.into()),
+                tenant_id: Some(FILTER_TENANT.into()),
                 credential: "session".into(),
             }),
             client_ip: "127.0.0.1".into(),
@@ -709,7 +709,7 @@ async fn filter_requests(pool: PgPool) {
     };
     for event in [
         // 1000: a creation that committed an effect whose reason is stated.
-        request("filter-create", 1000, "POST", "/api/v1/admin/orgs", None),
+        request("filter-create", 1000, "POST", "/api/v1/admin/tenants", None),
         Event::Effect {
             request_id: "filter-create".into(),
             at_ms: 1000,
@@ -751,7 +751,7 @@ async fn filter_requests(pool: PgPool) {
             job_id: "filter-job".into(),
             run_id: "filter-run".into(),
             handler: "system.heartbeat".into(),
-            org_id: Some(FILTER_ORG.into()),
+            tenant_id: Some(FILTER_TENANT.into()),
             outcome: "success".into(),
         },
     ] {
@@ -802,7 +802,7 @@ async fn filter_requests(pool: PgPool) {
         assert_eq!(fixed(found, "FILTER-outcome"), expected, "{outcome}");
     }
     for (keyword, expected) in [
-        ("ORGS", vec!["filter-create"]),
+        ("TENANTS", vec!["filter-create"]),
         ("违规", vec!["filter-create"]),
         ("清理", vec!["filter-delete"]),
         ("%", vec![]),
@@ -839,7 +839,7 @@ async fn listed(store: &Store, filter: EvidenceFilter) -> flare_admin_kernel::Re
         .requests(
             None,
             EvidenceFilter {
-                org_id: Some(FILTER_ORG.into()),
+                tenant_id: Some(FILTER_TENANT.into()),
                 page_size: Some(100),
                 ..filter
             },

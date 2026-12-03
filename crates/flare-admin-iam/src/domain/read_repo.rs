@@ -22,6 +22,6 @@ pub trait DomainReadModel: Send + Sync {
 /// A staff member's fresh authority, each read in one authoritative snapshot.
 #[async_trait]
 pub trait StaffAuthorityReadModel: Send + Sync {
-    /// The employee's authority within `org` (platform scope when `None`).
-    async fn authority(&self, subject: &str, org: Option<&str>) -> Result<StaffAuthority>;
+    /// The employee's authority within `tenant` (platform scope when `None`).
+    async fn authority(&self, subject: &str, tenant: Option<&str>) -> Result<StaffAuthority>;
 }

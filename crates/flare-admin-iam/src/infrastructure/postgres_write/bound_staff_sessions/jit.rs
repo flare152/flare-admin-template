@@ -11,8 +11,9 @@ use crate::{
     infrastructure::postgres_write::staff_management,
 };
 use serde_json::Value;
-fn scope(org: Option<&str>) -> Result<BindingScope> {
-    org.map(BindingScope::tenant)
+fn scope(tenant: Option<&str>) -> Result<BindingScope> {
+    tenant
+        .map(BindingScope::tenant)
         .transpose()
         .map_err(|_| Error::Forbidden)
         .map(|s| s.unwrap_or(BindingScope::Platform))
@@ -37,7 +38,7 @@ async fn role_snapshot(
       AND COALESCE(r.builtin_key,'') NOT IN ('platform_admin','tenant_owner')")
       .bind(role).bind(scope.kind()).bind(scope.id()).fetch_optional(&mut **tx).await.map_err(|_|Error::Unavailable)?.ok_or(Error::Forbidden)
 }
-const VIEW:&str="jsonb_build_object('id',j.id,'subject_id',j.subject_id,'org_id',NULLIF(j.scope_id,''),'role_id',j.role_id,'role',j.role_snapshot,
+const VIEW:&str="jsonb_build_object('id',j.id,'subject_id',j.subject_id,'tenant_id',NULLIF(j.scope_id,''),'role_id',j.role_id,'role',j.role_snapshot,
  'duration_minutes',j.duration_minutes,'reason',j.reason,'status',CASE WHEN j.status='pending' AND j.request_expires_at<=public.ms_now() THEN 'expired'
  WHEN j.status='approved' AND j.binding_expires_at<=public.ms_now() THEN 'expired' ELSE j.status END,
  'created_at',j.created_at,'request_expires_at',j.request_expires_at,'decided_by',j.decided_by,'decided_at',j.decided_at,'decision_reason',j.decision_reason,'binding_expires_at',j.binding_expires_at)";

@@ -65,7 +65,7 @@ pub async fn complete_login(
         .complete_mfa_login(&challenge, csrf, &auth::host(&headers)?, &code)
         .await?;
     let actor = session::store(&s)
-        .authority(&issued.identity.sub, issued.identity.org_id.as_deref())
+        .authority(&issued.identity.sub, issued.identity.tenant_id.as_deref())
         .await?
         .actor(&issued.identity.sub);
     session::issued_login_response(&s, issued, actor).await
@@ -158,7 +158,7 @@ mod tests {
         );
         assert!(
             serde_json::from_value::<MfaDisable>(
-                json!({"current_password":"x","code":"123456","org_id":"other"})
+                json!({"current_password":"x","code":"123456","tenant_id":"other"})
             )
             .is_err()
         );

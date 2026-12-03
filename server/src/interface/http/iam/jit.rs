@@ -15,14 +15,15 @@ use flare_admin_iam::api::{BindingScope, JitDecision};
 #[derive(Default, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ScopeQuery {
-    pub org_id: Option<String>,
+    pub tenant_id: Option<String>,
 }
 fn scope(q: ScopeQuery, a: &Actor) -> Result<BindingScope, ApiError> {
-    let org = q.org_id.as_deref().or(a.tenant_id.as_deref());
-    if a.tenant_id.is_some() && org != a.tenant_id.as_deref() {
+    let tenant = q.tenant_id.as_deref().or(a.tenant_id.as_deref());
+    if a.tenant_id.is_some() && tenant != a.tenant_id.as_deref() {
         return Err(ApiError::forbidden());
     }
-    org.map(BindingScope::tenant)
+    tenant
+        .map(BindingScope::tenant)
         .transpose()
         .map(|v| v.unwrap_or(BindingScope::Platform))
         .map_err(|_| ApiError::forbidden())

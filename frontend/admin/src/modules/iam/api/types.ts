@@ -13,7 +13,7 @@ export interface IamTenant {
 export interface IamEmployee {
   id: string;
   /** Null for platform staff. */
-  org_id: string | null;
+  tenant_id: string | null;
   username: string;
   display_name: string;
   avatar: string | null;
@@ -29,8 +29,8 @@ export interface IamEmployee {
 
 export interface IamRole {
   id: string;
-  org_id: string | null;
-  scope_type: 'platform' | 'org';
+  tenant_id: string | null;
+  scope_type: 'platform' | 'tenant';
   code: string;
   name: string;
   description: string | null;
@@ -45,7 +45,7 @@ export interface IamBinding {
   code: string;
   name: string;
   builtin_key: string | null;
-  scope_type: 'platform' | 'org';
+  scope_type: 'platform' | 'tenant';
   scope_id: string;
   expires_at: number | null;
   is_effective: boolean;

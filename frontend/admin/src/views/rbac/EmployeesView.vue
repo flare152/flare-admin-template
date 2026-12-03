@@ -208,7 +208,7 @@ const confirmWithReason = useAuditReason();
 /** Platform staff may target one tenant; empty means the platform scope. */
 const selectedTenant = ref('');
 const tenantOptions = ref<{ label: string; value: string }[]>([]);
-const org = () => selectedTenant.value || undefined;
+const tenant = () => selectedTenant.value || undefined;
 const {
   canOpenRolesModal,
   canSaveRoleBinding,
@@ -267,7 +267,7 @@ async function submitPwdModal() {
   }
   pwdSubmitting.value = true;
   try {
-    await setEmployeePassword(row.id, password, org());
+    await setEmployeePassword(row.id, password, tenant());
     message.success(t('user.passwordUpdated'));
     showPwdModal.value = false;
     await reload();
@@ -280,7 +280,7 @@ async function submitPwdModal() {
 
 function confirmDeleteEmployee(row: IamEmployee) {
   confirmWithReason(t('common.delete'), t('user.deleteConfirmation'), async (reason) => {
-    await deleteEmployee(row.id, reason, org());
+    await deleteEmployee(row.id, reason, tenant());
     message.success(t('common.deleted'));
     await reload();
   });
@@ -291,7 +291,7 @@ function confirmResetMfa(row: IamEmployee) {
     t('user.resetMfa'),
     t('user.resetMfaConfirmation', { name: label(row) }),
     async (reason) => {
-      await resetEmployeeMfa(row.id, reason, org());
+      await resetEmployeeMfa(row.id, reason, tenant());
       message.success(t('user.mfaReset'));
       await reload();
     },
@@ -304,7 +304,7 @@ async function reload() {
     const offset = (page.value - 1) * pageSize.value;
     const data = await listEmployees(
       { limit: pageSize.value, offset, keyword: keyword.value.trim() || undefined },
-      org(),
+      tenant(),
     );
     rows.value = data;
     // The list has no total; one extra page stays reachable while a page is full.
@@ -372,7 +372,7 @@ async function submitModal() {
           phone: optional(f.phone),
           email: optional(f.email),
         },
-        org(),
+        tenant(),
       );
       message.success(t('common.saved'));
     } else {
@@ -389,7 +389,7 @@ async function submitModal() {
           phone: optional(f.phone),
           email: optional(f.email),
         },
-        org(),
+        tenant(),
       );
       message.success(t('user.created'));
     }

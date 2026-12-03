@@ -521,7 +521,7 @@ mod tests {
             .issue_at(
                 StaffSessionIdentity {
                     sub: "101".into(),
-                    org_id: Some("202".into()),
+                    tenant_id: Some("202".into()),
                     roles: vec!["im_admin".into()],
                     resources: StaffResources::List(vec!["303".into()]),
                     perm_v: 1,

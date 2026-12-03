@@ -82,7 +82,7 @@
           "scope_type": {
             "enum": [
               "platform",
-              "org"
+              "tenant"
             ],
             "type": "string"
           }
@@ -154,7 +154,7 @@
           "must_change_password": {
             "type": "boolean"
           },
-          "org_id": {
+          "tenant_id": {
             "type": [
               "string",
               "null"
@@ -176,7 +176,7 @@
         },
         "required": [
           "id",
-          "org_id",
+          "tenant_id",
           "username",
           "display_name",
           "avatar",
@@ -590,7 +590,7 @@
           "name": {
             "type": "string"
           },
-          "org_id": {
+          "tenant_id": {
             "type": [
               "string",
               "null"
@@ -605,14 +605,14 @@
           "scope_type": {
             "enum": [
               "platform",
-              "org"
+              "tenant"
             ],
             "type": "string"
           }
         },
         "required": [
           "id",
-          "org_id",
+          "tenant_id",
           "scope_type",
           "code",
           "name",
@@ -668,7 +668,7 @@
       "IamStaffScope": {
         "additionalProperties": false,
         "properties": {
-          "org_id": {
+          "tenant_id": {
             "description": "Identifier serialized as a string; never coerce to a JavaScript number. Null for platform operators.",
             "type": [
               "string",
@@ -692,7 +692,7 @@
           }
         },
         "required": [
-          "org_id",
+          "tenant_id",
           "resources"
         ],
         "type": "object"
@@ -2162,7 +2162,7 @@
           {
             "description": "Verified scope; only platform staff may select another tenant.",
             "in": "query",
-            "name": "org_id",
+            "name": "tenant_id",
             "schema": {
               "type": "string"
             }
@@ -2223,7 +2223,7 @@
           {
             "description": "Explicit target tenant. Omitted: authenticated tenant, or platform scope for platform staff. Never inferred from an untrusted header.",
             "in": "query",
-            "name": "org_id",
+            "name": "tenant_id",
             "required": false,
             "schema": {
               "pattern": "^[1-9][0-9]{0,19}$",
@@ -2317,7 +2317,7 @@
           {
             "description": "Explicit target tenant. Omitted: authenticated tenant, or platform scope for platform staff. Never inferred from an untrusted header.",
             "in": "query",
-            "name": "org_id",
+            "name": "tenant_id",
             "required": false,
             "schema": {
               "pattern": "^[1-9][0-9]{0,19}$",
@@ -2399,7 +2399,7 @@
           {
             "description": "Explicit target tenant. Omitted: authenticated tenant, or platform scope for platform staff. Never inferred from an untrusted header.",
             "in": "query",
-            "name": "org_id",
+            "name": "tenant_id",
             "required": false,
             "schema": {
               "pattern": "^[1-9][0-9]{0,19}$",
@@ -2480,7 +2480,7 @@
           {
             "description": "Explicit target tenant. Omitted: authenticated tenant, or platform scope for platform staff. Never inferred from an untrusted header.",
             "in": "query",
-            "name": "org_id",
+            "name": "tenant_id",
             "required": false,
             "schema": {
               "pattern": "^[1-9][0-9]{0,19}$",
@@ -2550,7 +2550,7 @@
           {
             "description": "Explicit target tenant. Omitted: authenticated tenant, or platform scope for platform staff. Never inferred from an untrusted header.",
             "in": "query",
-            "name": "org_id",
+            "name": "tenant_id",
             "required": false,
             "schema": {
               "pattern": "^[1-9][0-9]{0,19}$",
@@ -2643,7 +2643,7 @@
           {
             "description": "Explicit target tenant. Omitted: authenticated tenant, or platform scope for platform staff. Never inferred from an untrusted header.",
             "in": "query",
-            "name": "org_id",
+            "name": "tenant_id",
             "required": false,
             "schema": {
               "pattern": "^[1-9][0-9]{0,19}$",
@@ -2736,7 +2736,7 @@
           {
             "description": "Explicit target tenant. Omitted: authenticated tenant, or platform scope for platform staff. Never inferred from an untrusted header.",
             "in": "query",
-            "name": "org_id",
+            "name": "tenant_id",
             "required": false,
             "schema": {
               "pattern": "^[1-9][0-9]{0,19}$",
@@ -2818,7 +2818,7 @@
           {
             "description": "Explicit target tenant. Omitted: authenticated tenant, or platform scope for platform staff. Never inferred from an untrusted header.",
             "in": "query",
-            "name": "org_id",
+            "name": "tenant_id",
             "required": false,
             "schema": {
               "pattern": "^[1-9][0-9]{0,19}$",
@@ -2893,7 +2893,7 @@
           {
             "description": "Explicit target tenant. Omitted: authenticated tenant, or platform scope for platform staff. Never inferred from an untrusted header.",
             "in": "query",
-            "name": "org_id",
+            "name": "tenant_id",
             "required": false,
             "schema": {
               "pattern": "^[1-9][0-9]{0,19}$",
@@ -2973,7 +2973,7 @@
           {
             "description": "Explicit target tenant. Omitted: authenticated tenant, or platform scope for platform staff. Never inferred from an untrusted header.",
             "in": "query",
-            "name": "org_id",
+            "name": "tenant_id",
             "required": false,
             "schema": {
               "pattern": "^[1-9][0-9]{0,19}$",
@@ -3046,7 +3046,7 @@
           {
             "description": "Explicit target tenant. Omitted: authenticated tenant, or platform scope for platform staff. Never inferred from an untrusted header.",
             "in": "query",
-            "name": "org_id",
+            "name": "tenant_id",
             "required": false,
             "schema": {
               "pattern": "^[1-9][0-9]{0,19}$",
@@ -3120,7 +3120,7 @@
           {
             "description": "Explicit target tenant. Omitted: authenticated tenant, or platform scope for platform staff. Never inferred from an untrusted header.",
             "in": "query",
-            "name": "org_id",
+            "name": "tenant_id",
             "required": false,
             "schema": {
               "pattern": "^[1-9][0-9]{0,19}$",
@@ -3185,7 +3185,7 @@
           {
             "description": "Explicit target tenant. Omitted: authenticated tenant, or platform scope for platform staff. Never inferred from an untrusted header.",
             "in": "query",
-            "name": "org_id",
+            "name": "tenant_id",
             "required": false,
             "schema": {
               "pattern": "^[1-9][0-9]{0,19}$",
@@ -3267,7 +3267,7 @@
           {
             "description": "Explicit target tenant. Omitted: authenticated tenant, or platform scope for platform staff. Never inferred from an untrusted header.",
             "in": "query",
-            "name": "org_id",
+            "name": "tenant_id",
             "required": false,
             "schema": {
               "pattern": "^[1-9][0-9]{0,19}$",
@@ -3348,7 +3348,7 @@
           {
             "description": "Explicit target tenant. Omitted: authenticated tenant, or platform scope for platform staff. Never inferred from an untrusted header.",
             "in": "query",
-            "name": "org_id",
+            "name": "tenant_id",
             "required": false,
             "schema": {
               "pattern": "^[1-9][0-9]{0,19}$",
@@ -3418,7 +3418,7 @@
           {
             "description": "Explicit target tenant. Omitted: authenticated tenant, or platform scope for platform staff. Never inferred from an untrusted header.",
             "in": "query",
-            "name": "org_id",
+            "name": "tenant_id",
             "required": false,
             "schema": {
               "pattern": "^[1-9][0-9]{0,19}$",
@@ -3500,7 +3500,7 @@
           {
             "description": "Explicit target tenant. Omitted: authenticated tenant, or platform scope for platform staff. Never inferred from an untrusted header.",
             "in": "query",
-            "name": "org_id",
+            "name": "tenant_id",
             "required": false,
             "schema": {
               "pattern": "^[1-9][0-9]{0,19}$",
@@ -3573,7 +3573,7 @@
           {
             "description": "Explicit target tenant. Omitted: authenticated tenant, or platform scope for platform staff. Never inferred from an untrusted header.",
             "in": "query",
-            "name": "org_id",
+            "name": "tenant_id",
             "required": false,
             "schema": {
               "pattern": "^[1-9][0-9]{0,19}$",

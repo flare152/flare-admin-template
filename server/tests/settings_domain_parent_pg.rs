@@ -1144,8 +1144,8 @@ async fn cleanup(p: &PgPool, f: &Fixture, original: &Value, baseline: &Value) ->
         .bind(&f.ids).fetch_all(p).await,"SAD_RETAINED_APPS")?;
     need(
         apps.len() == 5
-            && apps.iter().all(|(app, org, current)| {
-                f.ids[..5].contains(app) && org == app && current.is_none()
+            && apps.iter().all(|(app, tenant, current)| {
+                f.ids[..5].contains(app) && tenant == app && current.is_none()
             }),
         "SAD_RETAINED_APP_SHAPE",
     )?;

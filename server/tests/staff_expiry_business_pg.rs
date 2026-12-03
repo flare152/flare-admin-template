@@ -435,16 +435,16 @@ async fn staff_crud(
             .header("x-csrf-token", &csrf)
             .json(&body)
     };
-    let created=request(reqwest::Method::POST,"employees?org_id=2101".into(),json!({"username":"crud_staff","display_name":"CRUD Staff","password":password,"avatar":"https://example.invalid/avatar.png"})).send().await?;
+    let created=request(reqwest::Method::POST,"employees?tenant_id=2101".into(),json!({"username":"crud_staff","display_name":"CRUD Staff","password":password,"avatar":"https://example.invalid/avatar.png"})).send().await?;
     assert_eq!(created.status(), 200, "employee create");
     let created: serde_json::Value = created.json().await?;
     let subject = created["data"]["id"].as_str().unwrap().to_owned();
-    assert_eq!(created["data"]["org_id"], "2101");
+    assert_eq!(created["data"]["tenant_id"], "2101");
     assert_eq!(created["data"]["must_change_password"], true);
     assert!(created["data"].get("password_hash").is_none());
     let rows: serde_json::Value = request(
         reqwest::Method::GET,
-        "employees?org_id=2101&keyword=crud_staff&limit=1".into(),
+        "employees?tenant_id=2101&keyword=crud_staff&limit=1".into(),
         json!(null),
     )
     .send()
@@ -455,7 +455,7 @@ async fn staff_crud(
     assert_eq!(rows["data"][0]["id"], subject);
     let foreign = request(
         reqwest::Method::GET,
-        format!("employees/{subject}?org_id=2102"),
+        format!("employees/{subject}?tenant_id=2102"),
         json!(null),
     )
     .send()
@@ -463,7 +463,7 @@ async fn staff_crud(
     assert_eq!(foreign.status(), 404, "cross tenant read");
     let role = request(
         reqwest::Method::POST,
-        "roles?org_id=2101".into(),
+        "roles?tenant_id=2101".into(),
         json!({"code":"crud_moderator","name":"Moderator"}),
     )
     .send()
@@ -473,7 +473,7 @@ async fn staff_crud(
     let role_id = role["data"]["id"].as_str().unwrap().to_owned();
     let read: serde_json::Value = request(
         reqwest::Method::GET,
-        format!("roles/{role_id}?org_id=2101"),
+        format!("roles/{role_id}?tenant_id=2101"),
         json!(null),
     )
     .send()
@@ -483,7 +483,7 @@ async fn staff_crud(
     assert_eq!(read["data"]["scope_type"], "tenant");
     let roles: serde_json::Value = request(
         reqwest::Method::GET,
-        "roles?org_id=2101".into(),
+        "roles?tenant_id=2101".into(),
         json!(null),
     )
     .send()
@@ -500,7 +500,7 @@ async fn staff_crud(
     assert_eq!(
         request(
             reqwest::Method::PUT,
-            format!("roles/{role_id}?org_id=2101"),
+            format!("roles/{role_id}?tenant_id=2101"),
             json!({"code":"crud_moderator","name":"Renamed"})
         )
         .send()
@@ -511,7 +511,7 @@ async fn staff_crud(
     assert_eq!(
         request(
             reqwest::Method::PUT,
-            format!("roles/{role_id}/permissions?org_id=2101"),
+            format!("roles/{role_id}/permissions?tenant_id=2101"),
             json!({"permission_codes":["im:users"]})
         )
         .send()
@@ -522,7 +522,7 @@ async fn staff_crud(
     assert_eq!(
         request(
             reqwest::Method::PUT,
-            format!("roles/{role_id}/permissions?org_id=2101"),
+            format!("roles/{role_id}/permissions?tenant_id=2101"),
             json!({"permission_codes":["unknown:permission"]})
         )
         .send()
@@ -532,7 +532,7 @@ async fn staff_crud(
     );
     let permissions: serde_json::Value = request(
         reqwest::Method::GET,
-        format!("roles/{role_id}/permissions?org_id=2101"),
+        format!("roles/{role_id}/permissions?tenant_id=2101"),
         json!(null),
     )
     .send()
@@ -544,7 +544,7 @@ async fn staff_crud(
     let binding = || json!({"role_id":role_id,"expires_at":expires});
     let grant = request(
         reqwest::Method::POST,
-        format!("employees/{subject}/roles?org_id=2101"),
+        format!("employees/{subject}/roles?tenant_id=2101"),
         binding(),
     )
     .send()
@@ -552,7 +552,7 @@ async fn staff_crud(
     assert_eq!(grant.status(), 200, "real binding grant");
     let repeat: serde_json::Value = request(
         reqwest::Method::POST,
-        format!("employees/{subject}/roles?org_id=2101"),
+        format!("employees/{subject}/roles?tenant_id=2101"),
         binding(),
     )
     .send()
@@ -562,7 +562,7 @@ async fn staff_crud(
     assert_eq!(repeat["data"]["changed"], false, "idempotent binding");
     let list: serde_json::Value = request(
         reqwest::Method::GET,
-        format!("employees/{subject}/roles?org_id=2101"),
+        format!("employees/{subject}/roles?tenant_id=2101"),
         json!(null),
     )
     .send()
@@ -573,7 +573,7 @@ async fn staff_crud(
     assert_eq!(list["data"][0]["expires_at"], expires);
     let unbound: serde_json::Value = request(
         reqwest::Method::POST,
-        "roles?org_id=2101".into(),
+        "roles?tenant_id=2101".into(),
         json!({"code":"temporary_auditor","name":"Temporary"}),
     )
     .send()
@@ -584,7 +584,7 @@ async fn staff_crud(
     assert_eq!(
         request(
             reqwest::Method::POST,
-            format!("employees/{subject}/roles?org_id=2101"),
+            format!("employees/{subject}/roles?tenant_id=2101"),
             json!({"role_id":unbound_id})
         )
         .send()
@@ -595,7 +595,7 @@ async fn staff_crud(
     assert_eq!(
         request(
             reqwest::Method::DELETE,
-            format!("employees/{subject}/roles?org_id=2101"),
+            format!("employees/{subject}/roles?tenant_id=2101"),
             json!({"role_id":unbound_id})
         )
         .send()
@@ -606,7 +606,7 @@ async fn staff_crud(
     assert_eq!(
         request(
             reqwest::Method::DELETE,
-            format!("roles/{unbound_id}?org_id=2101"),
+            format!("roles/{unbound_id}?tenant_id=2101"),
             json!(null)
         )
         .header("x-audit-reason", "unused%20role")
@@ -668,7 +668,7 @@ async fn staff_crud(
     assert_eq!(
         request(
             reqwest::Method::PUT,
-            format!("roles/{role_id}/permissions?org_id=2101"),
+            format!("roles/{role_id}/permissions?tenant_id=2101"),
             json!({"permission_codes":["im:users"]})
         )
         .send()
@@ -679,7 +679,7 @@ async fn staff_crud(
     assert_eq!(
         request(
             reqwest::Method::PUT,
-            format!("employees/{subject}?org_id=2101"),
+            format!("employees/{subject}?tenant_id=2101"),
             json!({"is_active":true})
         )
         .send()
@@ -712,7 +712,7 @@ async fn staff_crud(
     );
     let grants: serde_json::Value = request(
         reqwest::Method::GET,
-        format!("employees/{subject}/permissions?org_id=2101"),
+        format!("employees/{subject}/permissions?tenant_id=2101"),
         json!(null),
     )
     .send()
@@ -729,7 +729,7 @@ async fn staff_crud(
     assert_eq!(
         request(
             reqwest::Method::PUT,
-            format!("roles/{role_id}/permissions?org_id=2101"),
+            format!("roles/{role_id}/permissions?tenant_id=2101"),
             json!({"permission_codes":[]})
         )
         .send()
@@ -754,7 +754,7 @@ async fn staff_crud(
     assert_eq!(
         request(
             reqwest::Method::PUT,
-            format!("roles/{role_id}/permissions?org_id=2101"),
+            format!("roles/{role_id}/permissions?tenant_id=2101"),
             json!({"permission_codes":["im:users"]})
         )
         .send()
@@ -765,7 +765,7 @@ async fn staff_crud(
     assert_eq!(
         request(
             reqwest::Method::PUT,
-            format!("employees/{subject}?org_id=2101"),
+            format!("employees/{subject}?tenant_id=2101"),
             json!({"display_name":"Updated","email":"test@example.invalid"})
         )
         .send()
@@ -776,7 +776,7 @@ async fn staff_crud(
     assert_eq!(
         request(
             reqwest::Method::PUT,
-            format!("employees/{subject}?org_id=2101"),
+            format!("employees/{subject}?tenant_id=2101"),
             json!({"attrs":{"must_change_password":false}})
         )
         .send()
@@ -787,7 +787,7 @@ async fn staff_crud(
     assert_eq!(
         request(
             reqwest::Method::POST,
-            format!("employees/{subject}/password?org_id=2101"),
+            format!("employees/{subject}/password?tenant_id=2101"),
             json!({"password":"owned-reset-password"})
         )
         .send()
@@ -798,7 +798,7 @@ async fn staff_crud(
     assert_eq!(
         request(
             reqwest::Method::POST,
-            format!("employees/{subject}/roles?org_id=2101"),
+            format!("employees/{subject}/roles?tenant_id=2101"),
             json!({"role_id":"2302","expires_at":expires})
         )
         .send()
@@ -810,7 +810,7 @@ async fn staff_crud(
     assert_eq!(
         request(
             reqwest::Method::POST,
-            format!("employees/{subject}/roles?org_id=2101"),
+            format!("employees/{subject}/roles?tenant_id=2101"),
             json!({"role_id":"2302"})
         )
         .send()
@@ -821,7 +821,7 @@ async fn staff_crud(
     assert_eq!(
         request(
             reqwest::Method::DELETE,
-            format!("employees/{subject}/roles?org_id=2101"),
+            format!("employees/{subject}/roles?tenant_id=2101"),
             json!({"role_id":"2302"})
         )
         .send()
@@ -833,7 +833,7 @@ async fn staff_crud(
     assert_eq!(
         request(
             reqwest::Method::PUT,
-            format!("employees/{subject}?org_id=2101"),
+            format!("employees/{subject}?tenant_id=2101"),
             json!({"is_active":false})
         )
         .header("x-audit-reason", "staff%20left")
@@ -846,7 +846,7 @@ async fn staff_crud(
     assert_eq!(
         request(
             reqwest::Method::DELETE,
-            format!("employees/{subject}?org_id=2101"),
+            format!("employees/{subject}?tenant_id=2101"),
             json!(null)
         )
         .header("x-audit-reason", "staff%20left")
@@ -859,7 +859,7 @@ async fn staff_crud(
     assert_eq!(
         request(
             reqwest::Method::DELETE,
-            "roles/2302?org_id=2101".into(),
+            "roles/2302?tenant_id=2101".into(),
             json!(null)
         )
         .header("x-audit-reason", "builtin%20role")
@@ -872,7 +872,7 @@ async fn staff_crud(
     // Add a second owner, then concurrently disable both: publisher fencing permits just one.
     let other: serde_json::Value = request(
         reqwest::Method::POST,
-        "employees?org_id=2101".into(),
+        "employees?tenant_id=2101".into(),
         json!({"username":"crud_owner2","display_name":"Second Owner","password":password}),
     )
     .send()
@@ -883,7 +883,7 @@ async fn staff_crud(
     assert_eq!(
         request(
             reqwest::Method::POST,
-            format!("employees/{other}/roles?org_id=2101"),
+            format!("employees/{other}/roles?tenant_id=2101"),
             json!({"role_id":"2302"})
         )
         .send()
@@ -894,14 +894,14 @@ async fn staff_crud(
     let (a, b) = tokio::join!(
         request(
             reqwest::Method::PUT,
-            format!("employees/{subject}?org_id=2101"),
+            format!("employees/{subject}?tenant_id=2101"),
             json!({"is_active":false})
         )
         .header("x-audit-reason", "owner%20rotation")
         .send(),
         request(
             reqwest::Method::PUT,
-            format!("employees/{other}?org_id=2101"),
+            format!("employees/{other}?tenant_id=2101"),
             json!({"is_active":false})
         )
         .header("x-audit-reason", "owner%20rotation")
@@ -958,7 +958,7 @@ async fn staff_crud(
     assert_eq!(
         request(
             reqwest::Method::DELETE,
-            format!("roles/{role_id}?org_id=2101"),
+            format!("roles/{role_id}?tenant_id=2101"),
             json!(null)
         )
         .header("x-audit-reason", "custom%20role%20retired")
@@ -1016,7 +1016,7 @@ async fn staff_crud(
     assert_eq!(
         request(
             reqwest::Method::GET,
-            format!("employees/{subject}?org_id=2101"),
+            format!("employees/{subject}?tenant_id=2101"),
             json!(null)
         )
         .send()

@@ -12,7 +12,7 @@ use std::collections::BTreeSet;
 #[derive(Debug, Deserialize)]
 pub struct StaffAuthority {
     pub username: String,
-    pub org_id: Option<String>,
+    pub tenant_id: Option<String>,
     pub resource_ids: Vec<String>,
     pub now_ms: i64,
     pub role_ids: Vec<String>,
@@ -37,7 +37,7 @@ impl StaffAuthority {
         Actor {
             id: subject.into(),
             name: self.username.clone(),
-            tenant_id: self.org_id.clone(),
+            tenant_id: self.tenant_id.clone(),
             role: priority
                 .into_iter()
                 .find(|key| self.builtin_keys.contains(*key))
@@ -59,7 +59,7 @@ impl StaffAuthority {
         let (roles, resources) = if self.must_change_password {
             (Vec::new(), StaffResources::List(Vec::new()))
         } else {
-            let resources = if self.org_id.is_none() {
+            let resources = if self.tenant_id.is_none() {
                 StaffResources::All(AllResources::All)
             } else {
                 StaffResources::List(self.resource_ids)
@@ -68,7 +68,7 @@ impl StaffAuthority {
         };
         Ok(StaffSessionIdentity {
             sub: subject.to_owned(),
-            org_id: self.org_id,
+            tenant_id: self.tenant_id,
             roles,
             resources,
             perm_v: u64::try_from(self.permission_version)

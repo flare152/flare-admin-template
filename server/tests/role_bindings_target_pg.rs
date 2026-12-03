@@ -20,11 +20,11 @@ fn require(value: bool, id: &'static str) -> Check<()> {
 fn pass(id: &'static str) {
     println!("{id} PASS");
 }
-fn actor(id: &str, org: Option<&str>) -> Actor {
+fn actor(id: &str, tenant: Option<&str>) -> Actor {
     Actor {
         id: id.into(),
         name: "fixture".into(),
-        tenant_id: org.map(str::to_string),
+        tenant_id: tenant.map(str::to_string),
         role: "forged_super_admin".into(),
         must_change_password: false,
     }
@@ -189,13 +189,13 @@ async fn run() -> Check<()> {
     )?;
     pass("BIND002");
 
-    let org = check(BindingScope::tenant("2101"), "BIND org invalid")?;
+    let tenant = check(BindingScope::tenant("2101"), "BIND tenant invalid")?;
     let viewer:String=check(sqlx::query_scalar("SELECT id FROM platform_iam.flare_iam_roles WHERE tenant_id='2101' AND builtin_key='viewer'").fetch_one(&pool).await,"BIND viewer missing")?;
     let owner_role:String=check(sqlx::query_scalar("SELECT id FROM platform_iam.flare_iam_roles WHERE tenant_id='2101' AND builtin_key='tenant_owner'").fetch_one(&pool).await,"BIND owner role missing")?;
     let platform_role:String=check(sqlx::query_scalar("SELECT id FROM platform_iam.flare_iam_roles WHERE scope_type='platform' AND builtin_key='platform_admin'").fetch_one(&pool).await,"BIND platform role missing")?;
     let mut tx = check(pool.begin().await, "BIND authority transaction failed")?;
     let authority = check(
-        store::staff_authority(&mut tx, "2203", &org).await,
+        store::staff_authority(&mut tx, "2203", &tenant).await,
         "BIND authority failed",
     )?;
     require(
@@ -205,14 +205,16 @@ async fn run() -> Check<()> {
         "BIND actual authority differs from preserved grants",
     )?;
     require(
-        store::staff_authority(&mut tx, "2205", &org).await.is_err(),
-        "BIND cross-org authority leaked",
+        store::staff_authority(&mut tx, "2205", &tenant)
+            .await
+            .is_err(),
+        "BIND cross-tenant authority leaked",
     )?;
     require(
         store::staff_authority(&mut tx, "2203", &BindingScope::Platform)
             .await
             .is_err(),
-        "BIND org employee became platform staff",
+        "BIND tenant employee became platform staff",
     )?;
     check(tx.rollback().await, "BIND authority rollback failed")?;
     pass("BIND003");
@@ -223,7 +225,7 @@ async fn run() -> Check<()> {
     )?;
     let identity = StaffSessionIdentity {
         sub: "2203".into(),
-        org_id: Some("2101".into()),
+        tenant_id: Some("2101".into()),
         roles: authority.role_ids.clone(),
         resources: StaffResources::List(vec![]),
         perm_v: authority.permission_version as u64,
@@ -268,15 +270,15 @@ async fn run() -> Check<()> {
 
     let before = dump(&pool).await?;
     for (actor_id, scope, subject, role) in [
-        ("2203", org.clone(), "2204", "2302"),
+        ("2203", tenant.clone(), "2204", "2302"),
         (
             "2203",
             BindingScope::tenant("2102").unwrap(),
             "2205",
             viewer.as_str(),
         ),
-        ("2203", org.clone(), "2204", owner_role.as_str()),
-        ("2204", org.clone(), "2204", viewer.as_str()),
+        ("2203", tenant.clone(), "2204", owner_role.as_str()),
+        ("2204", tenant.clone(), "2204", viewer.as_str()),
     ] {
         let mut tx = check(pool.begin().await, "BIND deny transaction failed")?;
         let mut fenced = check(
@@ -318,7 +320,7 @@ async fn run() -> Check<()> {
             store::grant(
                 &mut fenced,
                 &actor("2202", Some("2101")),
-                &org,
+                &tenant,
                 "2204",
                 &viewer,
                 None,
@@ -356,7 +358,7 @@ async fn run() -> Check<()> {
             store::grant(
                 &mut fenced,
                 &actor("2202", Some("2101")),
-                &org,
+                &tenant,
                 "2204",
                 &viewer,
                 None,
@@ -391,7 +393,7 @@ async fn run() -> Check<()> {
             store::revoke(
                 &mut fenced,
                 &actor("2202", Some("2101")),
-                &org,
+                &tenant,
                 "2204",
                 &viewer,
             )
@@ -408,7 +410,7 @@ async fn run() -> Check<()> {
     let mut tx = check(pool.begin().await, "BIND revoke read failed")?;
     require(
         check(
-            store::staff_authority(&mut tx, "2204", &org).await,
+            store::staff_authority(&mut tx, "2204", &tenant).await,
             "BIND revoke authority failed",
         )?
         .role_ids
@@ -432,7 +434,7 @@ async fn run() -> Check<()> {
         store::grant(
             &mut fenced,
             &actor("2202", Some("2101")),
-            &org,
+            &tenant,
             "2204",
             &viewer,
             None,
@@ -464,7 +466,7 @@ async fn run() -> Check<()> {
     let mut tx = check(pool.begin().await, "BIND expiry read failed")?;
     require(
         check(
-            store::staff_authority(&mut tx, "2204", &org).await,
+            store::staff_authority(&mut tx, "2204", &tenant).await,
             "BIND expiry authority failed",
         )?
         .role_ids
@@ -504,7 +506,7 @@ async fn run() -> Check<()> {
             store::revoke(
                 &mut fenced,
                 &actor("2202", Some("2101")),
-                &org,
+                &tenant,
                 "2202",
                 &owner_role
             )
@@ -533,7 +535,7 @@ async fn run() -> Check<()> {
         store::grant(
             &mut fenced,
             &actor("2202", Some("2101")),
-            &org,
+            &tenant,
             "2204",
             "2303",
             Some(deadline),
@@ -548,7 +550,7 @@ async fn run() -> Check<()> {
     check(tx.commit().await, "BIND timed commit failed")?;
     let mut tx = check(pool.begin().await, "BIND deadline read failed")?;
     let authority = check(
-        store::staff_authority(&mut tx, "2204", &org).await,
+        store::staff_authority(&mut tx, "2204", &tenant).await,
         "BIND deadline authority failed",
     )?;
     require(
@@ -568,7 +570,7 @@ async fn run() -> Check<()> {
             .await,
         "BIND clock blocker failed",
     )?;
-    let scope = org.clone();
+    let scope = tenant.clone();
     let cancel_actor = actor("2202", Some("2101"));
     let cancel_keys = keys.clone();
     let cancel_viewer = viewer.clone();
@@ -646,7 +648,7 @@ async fn run() -> Check<()> {
         store::grant(
             &mut fenced,
             &actor("2202", Some("2101")),
-            &org,
+            &tenant,
             "2203",
             &viewer,
             None,
@@ -674,7 +676,7 @@ async fn run() -> Check<()> {
             store::grant(
                 &mut fenced,
                 &actor("2202", Some("2101")),
-                &org,
+                &tenant,
                 "2204",
                 &viewer,
                 None,
@@ -711,7 +713,7 @@ async fn run() -> Check<()> {
         store::grant(
             &mut fenced,
             &actor("2202", Some("2101")),
-            &org,
+            &tenant,
             "2204",
             "2302",
             None,
@@ -755,7 +757,7 @@ async fn run() -> Check<()> {
         Arc::new(Outbox),
     ));
     let before = dump(&pool).await?;
-    for (org_id, presented) in [
+    for (tenant_id, presented) in [
         (Some("2102"), password),
         (None, password),
         (Some("2101"), "wrong-fixture-password"),
@@ -763,7 +765,7 @@ async fn run() -> Check<()> {
         require(
             matches!(
                 sessions
-                    .login("2204", org_id, presented, "fixture-attempt")
+                    .login("2204", tenant_id, presented, "fixture-attempt")
                     .await,
                 Err(Error::Unauthorized)
             ),
@@ -948,7 +950,7 @@ async fn run() -> Check<()> {
         store::revoke(
             &mut fence,
             &actor("2202", Some("2101")),
-            &org,
+            &tenant,
             "2204",
             &viewer,
         )
@@ -959,7 +961,7 @@ async fn run() -> Check<()> {
         store::revoke(
             &mut fence,
             &actor("2202", Some("2101")),
-            &org,
+            &tenant,
             "2204",
             "2303",
         )
@@ -972,7 +974,7 @@ async fn run() -> Check<()> {
         store::revoke(
             &mut fence,
             &actor("2202", Some("2101")),
-            &org,
+            &tenant,
             "2204",
             "2302",
         )
@@ -1012,7 +1014,7 @@ async fn run() -> Check<()> {
         store::grant(
             &mut fence,
             &actor("2202", Some("2101")),
-            &org,
+            &tenant,
             "2204",
             &viewer,
             None,
@@ -1052,7 +1054,7 @@ async fn run() -> Check<()> {
             store::revoke(
                 &mut fence,
                 &actor("2202", Some("2101")),
-                &org,
+                &tenant,
                 "2204",
                 &viewer,
             )
@@ -1083,7 +1085,7 @@ async fn run() -> Check<()> {
         store::grant(
             &mut fence,
             &actor("2202", Some("2101")),
-            &org,
+            &tenant,
             "2204",
             &viewer,
             None,
@@ -1135,7 +1137,7 @@ async fn run() -> Check<()> {
         store::grant(
             &mut fence,
             &actor("2202", Some("2101")),
-            &org,
+            &tenant,
             "2204",
             "2303",
             None,
@@ -1208,7 +1210,7 @@ async fn run() -> Check<()> {
         "BIND token-cap fence failed",
     )?;
     require(
-        matches!(store::grant(&mut fence,&actor("2202",Some("2101")),&org,"2204","250129",None).await,
+        matches!(store::grant(&mut fence,&actor("2202",Some("2101")),&tenant,"2204","250129",None).await,
         Err(Error::Validation(message)) if message=="staff role count exceeds token contract"),
         "BIND 129th active role accepted",
     )?;

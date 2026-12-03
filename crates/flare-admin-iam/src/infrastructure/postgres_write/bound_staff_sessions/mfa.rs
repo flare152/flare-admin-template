@@ -44,35 +44,35 @@ pub(super) async fn enabled_in_tx(
 pub async fn require_assured_in_tx(
     tx: &mut Transaction<'_, Postgres>,
     subject: &str,
-    org: Option<&str>,
+    tenant: Option<&str>,
     sid: &str,
 ) -> Result<()> {
-    require_session(tx, subject, org, sid, false).await
+    require_session(tx, subject, tenant, sid, false).await
 }
 pub async fn require_fresh_in_tx(
     tx: &mut Transaction<'_, Postgres>,
     subject: &str,
-    org: Option<&str>,
+    tenant: Option<&str>,
     sid: &str,
 ) -> Result<()> {
-    require_session(tx, subject, org, sid, true).await
+    require_session(tx, subject, tenant, sid, true).await
 }
 
 pub(in crate::infrastructure) async fn require_enabled_fresh_in_tx(
     tx: &mut Transaction<'_, Postgres>,
     subject: &str,
-    org: Option<&str>,
+    tenant: Option<&str>,
     sid: &str,
 ) -> Result<()> {
     if !enabled_in_tx(tx, subject).await? {
         return Err(Error::Forbidden);
     }
-    require_fresh_in_tx(tx, subject, org, sid).await
+    require_fresh_in_tx(tx, subject, tenant, sid).await
 }
 async fn require_session(
     tx: &mut Transaction<'_, Postgres>,
     subject: &str,
-    org: Option<&str>,
+    tenant: Option<&str>,
     sid: &str,
     fresh: bool,
 ) -> Result<()> {
@@ -80,13 +80,13 @@ async fn require_session(
         WHERE c.user_id=$1 AND c.enabled_at IS NOT NULL AND NOT EXISTS(
           SELECT 1 FROM platform_iam.flare_auth_refresh_sessions s WHERE s.sid=$2 AND s.user_id=c.user_id
           AND s.revoked_at IS NULL AND s.mfa_credential_id=c.credential_id
-          AND s.scope_org_id IS NOT DISTINCT FROM $5
+          AND s.scope_tenant_id IS NOT DISTINCT FROM $5
           AND public.ms_now()>=s.created_at
           AND public.ms_now()<LEAST(s.last_rotated_at+43200000,s.created_at+604800000)
           AND s.mfa_verified_at>=c.enabled_at AND s.mfa_verified_at<=public.ms_now()
           AND (NOT $3 OR (public.ms_now()<s.mfa_verified_at+$4 AND s.access_expires_at>public.ms_now()
           AND NOT EXISTS(SELECT 1 FROM platform_iam.flare_auth_session_revocations r WHERE r.jti=s.access_jti)))))")
-        .bind(subject).bind(sid).bind(fresh).bind(MFA_FRESHNESS_MS).bind(org)
+        .bind(subject).bind(sid).bind(fresh).bind(MFA_FRESHNESS_MS).bind(tenant)
         .fetch_one(&mut **tx).await.map_err(|_|Error::Unavailable)?;
     if valid {
         Ok(())
@@ -195,11 +195,11 @@ async fn verify_factor(
 async fn audit(
     tx: &mut Transaction<'_, Postgres>,
     subject: &str,
-    org: Option<&str>,
+    tenant: Option<&str>,
     id: &str,
     action: &str,
 ) -> Result<()> {
-    flare_admin_audit::api::transaction::staff_mfa_effect(tx, subject, org, id, action).await
+    flare_admin_audit::api::transaction::staff_mfa_effect(tx, subject, tenant, id, action).await
 }
 // Password reauthentication is bounded even for a caller holding a live cookie.
 // The caller commits a rejection so five wrong guesses cannot be rolled back.
@@ -233,12 +233,12 @@ pub(super) async fn reauthenticate(
 pub(in crate::infrastructure) async fn lock_interactive(
     tx: &mut Transaction<'_, Postgres>,
     subject: &str,
-    org: Option<&str>,
+    tenant: Option<&str>,
     sid: &str,
     allow_password_change: bool,
 ) -> Result<(i64, String)> {
     lock_employee(tx, subject).await?;
-    let authority = current(tx, subject, org).await?;
+    let authority = current(tx, subject, tenant).await?;
     if authority.must_change_password {
         if !allow_password_change {
             return Err(Error::Forbidden);
@@ -248,14 +248,14 @@ pub(in crate::infrastructure) async fn lock_interactive(
     }
     let live: bool = sqlx::query_scalar(
         "SELECT EXISTS(SELECT 1 FROM platform_iam.flare_auth_refresh_sessions s
-       WHERE sid=$1 AND user_id=$2 AND scope_org_id IS NOT DISTINCT FROM $3 AND revoked_at IS NULL
+       WHERE sid=$1 AND user_id=$2 AND scope_tenant_id IS NOT DISTINCT FROM $3 AND revoked_at IS NULL
        AND access_expires_at>public.ms_now() AND public.ms_now()>=created_at
        AND public.ms_now()<LEAST(last_rotated_at+43200000,created_at+604800000)
        AND NOT EXISTS(SELECT 1 FROM platform_iam.flare_auth_session_revocations r WHERE r.jti=s.access_jti))",
     )
     .bind(sid)
     .bind(subject)
-    .bind(org)
+    .bind(tenant)
     .fetch_one(&mut **tx)
     .await
     .map_err(|_| Error::Unavailable)?;
@@ -285,7 +285,7 @@ impl BoundStaffSessions {
     pub async fn begin_login(
         &self,
         subject: &str,
-        org: Option<&str>,
+        tenant: Option<&str>,
         password: &str,
         attempt_key: &str,
         realm_host: &str,
@@ -294,7 +294,7 @@ impl BoundStaffSessions {
             .bind(subject).fetch_one(&self.pool).await.map_err(|_|Error::Unavailable)?;
         if !has_mfa {
             return self
-                .login(subject, org, password, attempt_key)
+                .login(subject, tenant, password, attempt_key)
                 .await
                 .map(|s| LoginOutcome::Session(Box::new(s)));
         }
@@ -304,7 +304,7 @@ impl BoundStaffSessions {
         let mut tx = self.transaction().await?;
         RoleBundleTransaction::lock(&mut tx).await?;
         let (home, hash) = lock_employee(&mut tx, subject).await?;
-        if home.as_deref() != org
+        if home.as_deref() != tenant
             || !flare_admin_iam::application::handlers::command::crypto::verify_password(
                 password, &hash,
             )
@@ -312,7 +312,7 @@ impl BoundStaffSessions {
         {
             return Err(Error::Unauthorized);
         }
-        let authority = current(&mut tx, subject, org).await?;
+        let authority = current(&mut tx, subject, tenant).await?;
         let c = credential(&mut tx, subject)
             .await?
             .filter(|c| c.enabled.is_some())
@@ -337,11 +337,11 @@ impl BoundStaffSessions {
         let challenge = random_nonce();
         let csrf = random_nonce();
         let expires_at = now.checked_add(CHALLENGE_MS).ok_or(Error::Unavailable)?;
-        sqlx::query("INSERT INTO platform_iam.flare_staff_mfa_challenges(challenge_hash,csrf_hash,user_id,scope_org_id,credential_id,password_fingerprint,realm_host,attempt_key,created_at,expires_at)
+        sqlx::query("INSERT INTO platform_iam.flare_staff_mfa_challenges(challenge_hash,csrf_hash,user_id,scope_tenant_id,credential_id,password_fingerprint,realm_host,attempt_key,created_at,expires_at)
             VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)")
-            .bind(fingerprint(&challenge)).bind(fingerprint(&csrf)).bind(subject).bind(org).bind(&c.id).bind(fingerprint(&hash))
+            .bind(fingerprint(&challenge)).bind(fingerprint(&csrf)).bind(subject).bind(tenant).bind(&c.id).bind(fingerprint(&hash))
             .bind(realm_host).bind(attempt_key).bind(now).bind(expires_at).execute(&mut *tx).await.map_err(|_|Error::Unavailable)?;
-        audit(&mut tx, subject, org, &c.id, "challenge").await?;
+        audit(&mut tx, subject, tenant, &c.id, "challenge").await?;
         still_valid(&mut tx, expires_at).await?;
         tx.commit().await.map_err(|_| Error::Unavailable)?;
         Ok(LoginOutcome::Challenge(LoginChallenge {
@@ -378,15 +378,15 @@ impl BoundStaffSessions {
         let (home, password_hash) = lock_employee(fence.transaction(), &subject).await?;
         let row=sqlx::query("SELECT * FROM platform_iam.flare_staff_mfa_challenges WHERE challenge_hash=$1 FOR UPDATE")
             .bind(&hash).fetch_one(&mut **fence.transaction()).await.map_err(|_|Error::Unavailable)?;
-        let org: Option<String> = row.get("scope_org_id");
-        let authority = current(fence.transaction(), &subject, org.as_deref()).await?;
+        let tenant: Option<String> = row.get("scope_tenant_id");
+        let authority = current(fence.transaction(), &subject, tenant.as_deref()).await?;
         let now = authority.now_ms;
         let c = credential(fence.transaction(), &subject)
             .await?
             .filter(|c| c.enabled.is_some())
             .ok_or(Error::Unauthorized)?;
         use subtle::ConstantTimeEq;
-        if home != org
+        if home != tenant
             || row.get::<String, _>("realm_host") != realm_host
             || row.get::<String, _>("credential_id") != c.id
             || row.get::<Option<i64>, _>("consumed_at").is_some()
@@ -421,7 +421,7 @@ impl BoundStaffSessions {
         audit(
             fence.transaction(),
             &subject,
-            org.as_deref(),
+            tenant.as_deref(),
             &c.id,
             if accepted {
                 "login_verified"
@@ -437,7 +437,7 @@ impl BoundStaffSessions {
         fence
             .prepare_persisted(&self.keys, self.outbox.as_ref(), false)
             .await?;
-        let authority = current(&mut tx, &subject, org.as_deref()).await?;
+        let authority = current(&mut tx, &subject, tenant.as_deref()).await?;
         let issued = self
             .issue_login_in_tx(
                 &mut tx,
@@ -455,12 +455,12 @@ impl BoundStaffSessions {
     pub async fn mfa_status(
         &self,
         subject: &str,
-        org: Option<&str>,
+        tenant: Option<&str>,
         sid: &str,
     ) -> Result<MfaStatus> {
         let mut tx = self.transaction().await?;
         RoleBundleTransaction::lock(&mut tx).await?;
-        let (now, _) = lock_interactive(&mut tx, subject, org, sid, true).await?;
+        let (now, _) = lock_interactive(&mut tx, subject, tenant, sid, true).await?;
         let c = credential(&mut tx, subject).await?;
         let verified:Option<i64>=sqlx::query_scalar("SELECT mfa_verified_at FROM platform_iam.flare_auth_refresh_sessions WHERE sid=$1 AND mfa_credential_id=$2")
             .bind(sid).bind(c.as_ref().map(|c|&c.id)).fetch_optional(&mut *tx).await.map_err(|_|Error::Unavailable)?.flatten();
@@ -488,7 +488,7 @@ impl BoundStaffSessions {
     pub async fn begin_mfa_enrollment(
         &self,
         subject: &str,
-        org: Option<&str>,
+        tenant: Option<&str>,
         sid: &str,
         password: &str,
     ) -> Result<Enrollment> {
@@ -498,13 +498,13 @@ impl BoundStaffSessions {
         let cipher = self.mfa_cipher.as_ref().ok_or(Error::Unavailable)?;
         let mut tx = self.transaction().await?;
         RoleBundleTransaction::lock(&mut tx).await?;
-        let (now, username) = lock_interactive(&mut tx, subject, org, sid, false).await?;
+        let (now, username) = lock_interactive(&mut tx, subject, tenant, sid, false).await?;
         let (_, hash) = lock_employee(&mut tx, subject).await?;
         if !reauthenticate(&mut tx, subject, password, &hash).await? {
             audit(
                 &mut tx,
                 subject,
-                org,
+                tenant,
                 subject,
                 "enrollment_password_rejected",
             )
@@ -529,7 +529,7 @@ impl BoundStaffSessions {
             VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(user_id) DO UPDATE SET credential_id=EXCLUDED.credential_id,secret_cipher=EXCLUDED.secret_cipher,
             enrollment_sid=EXCLUDED.enrollment_sid,enrollment_expires_at=EXCLUDED.enrollment_expires_at,failed_attempts=0,locked_until_ms=NULL,last_accepted_step=NULL,last_observed_ms=EXCLUDED.last_observed_ms")
             .bind(subject).bind(&id).bind(encrypted).bind(sid).bind(expires_at).bind(now).execute(&mut *tx).await.map_err(|_|Error::Unavailable)?;
-        audit(&mut tx, subject, org, &id, "enrollment_started").await?;
+        audit(&mut tx, subject, tenant, &id, "enrollment_started").await?;
         still_valid(&mut tx, expires_at).await?;
         tx.commit().await.map_err(|_| Error::Unavailable)?;
         Ok(Enrollment { uri, expires_at })
@@ -537,7 +537,7 @@ impl BoundStaffSessions {
     pub async fn confirm_mfa_enrollment(
         &self,
         subject: &str,
-        org: Option<&str>,
+        tenant: Option<&str>,
         sid: &str,
         code: &str,
     ) -> Result<RecoveryCodes> {
@@ -546,7 +546,7 @@ impl BoundStaffSessions {
         }
         let mut tx = self.transaction().await?;
         let mut fence = RoleBundleTransaction::lock(&mut tx).await?;
-        let (now, _) = lock_interactive(fence.transaction(), subject, org, sid, false).await?;
+        let (now, _) = lock_interactive(fence.transaction(), subject, tenant, sid, false).await?;
         let c = credential(fence.transaction(), subject)
             .await?
             .ok_or(Error::Unauthorized)?;
@@ -561,7 +561,7 @@ impl BoundStaffSessions {
         audit(
             fence.transaction(),
             subject,
-            org,
+            tenant,
             &c.id,
             if accepted {
                 "enrolled"
@@ -596,7 +596,7 @@ impl BoundStaffSessions {
     pub async fn verify_mfa(
         &self,
         subject: &str,
-        org: Option<&str>,
+        tenant: Option<&str>,
         sid: &str,
         code: &str,
     ) -> Result<()> {
@@ -605,7 +605,7 @@ impl BoundStaffSessions {
         }
         let mut tx = self.transaction().await?;
         RoleBundleTransaction::lock(&mut tx).await?;
-        let (now, _) = lock_interactive(&mut tx, subject, org, sid, true).await?;
+        let (now, _) = lock_interactive(&mut tx, subject, tenant, sid, true).await?;
         let c = credential(&mut tx, subject)
             .await?
             .filter(|c| c.enabled.is_some())
@@ -618,7 +618,7 @@ impl BoundStaffSessions {
         audit(
             &mut tx,
             subject,
-            org,
+            tenant,
             &c.id,
             if accepted {
                 "step_up"
@@ -637,7 +637,7 @@ impl BoundStaffSessions {
     pub async fn disable_mfa(
         &self,
         subject: &str,
-        org: Option<&str>,
+        tenant: Option<&str>,
         sid: &str,
         password: &str,
         code: &str,
@@ -647,13 +647,13 @@ impl BoundStaffSessions {
         }
         let mut tx = self.transaction().await?;
         let mut fence = RoleBundleTransaction::lock(&mut tx).await?;
-        let (now, _) = lock_interactive(fence.transaction(), subject, org, sid, false).await?;
+        let (now, _) = lock_interactive(fence.transaction(), subject, tenant, sid, false).await?;
         let (_, hash) = lock_employee(fence.transaction(), subject).await?;
         if !reauthenticate(fence.transaction(), subject, password, &hash).await? {
             audit(
                 fence.transaction(),
                 subject,
-                org,
+                tenant,
                 subject,
                 "disable_password_rejected",
             )
@@ -670,7 +670,7 @@ impl BoundStaffSessions {
         audit(
             fence.transaction(),
             subject,
-            org,
+            tenant,
             &c.id,
             if accepted {
                 "disabled"

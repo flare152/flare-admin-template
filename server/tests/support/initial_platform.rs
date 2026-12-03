@@ -120,14 +120,14 @@ pub async fn run(pool: &PgPool) -> anyhow::Result<()> {
     for secret in ["password", "password_hash", "attrs"] {
         assert!(profile.get(secret).is_none());
     }
-    // Selected org is not the platform employee's home realm. Only a real,
-    // live org binding permits this profile context; no username exception.
+    // Selected tenant is not the platform employee's home realm. Only a real,
+    // live tenant binding permits this profile context; no username exception.
     sqlx::query("INSERT INTO platform_catalog.tenants(id,code,name) VALUES('9911','profile-scope','Profile scope')")
         .execute(pool).await?;
-    let org_role: String = sqlx::query_scalar("INSERT INTO platform_iam.flare_iam_roles(tenant_id,scope_type,code,name) VALUES('9911','tenant','profile-reader','Profile reader') RETURNING id")
+    let tenant_role: String = sqlx::query_scalar("INSERT INTO platform_iam.flare_iam_roles(tenant_id,scope_type,code,name) VALUES('9911','tenant','profile-reader','Profile reader') RETURNING id")
         .fetch_one(pool).await?;
     sqlx::query("INSERT INTO platform_iam.role_bindings(subject_id,role_id,scope_type,scope_id) VALUES($1,$2,'tenant','9911')")
-        .bind(&a.admin_id).bind(&org_role).execute(pool).await?;
+        .bind(&a.admin_id).bind(&tenant_role).execute(pool).await?;
     let scoped = identity
         .authority(&a.admin_id, Some("9911"))
         .await?
@@ -138,7 +138,7 @@ pub async fn run(pool: &PgPool) -> anyhow::Result<()> {
     );
     sqlx::query("DELETE FROM platform_iam.role_bindings WHERE subject_id=$1 AND role_id=$2")
         .bind(&a.admin_id)
-        .bind(&org_role)
+        .bind(&tenant_role)
         .execute(pool)
         .await?;
     assert!(matches!(

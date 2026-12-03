@@ -35,17 +35,17 @@ impl BindingScope {
     pub fn validate_target(
         &self,
         role_scope: &str,
-        role_org: Option<&str>,
-        subject_org: Option<&str>,
+        role_tenant: Option<&str>,
+        subject_tenant: Option<&str>,
     ) -> Result<(), IamCoreError> {
         let valid = match self {
             Self::Platform => {
-                role_scope == "platform" && role_org.is_none() && subject_org.is_none()
+                role_scope == "platform" && role_tenant.is_none() && subject_tenant.is_none()
             }
             Self::Tenant(id) => {
                 role_scope == "tenant"
-                    && role_org == Some(id.as_str())
-                    && subject_org.is_none_or(|home| home == id)
+                    && role_tenant == Some(id.as_str())
+                    && subject_tenant.is_none_or(|home| home == id)
             }
         };
         if valid {
@@ -64,7 +64,7 @@ pub fn valid_at(expires_at: Option<i64>, now_ms: i64) -> bool {
 mod tests {
     use super::*;
     #[test]
-    fn platform_binding_cannot_target_org_staff_or_org_role() {
+    fn platform_binding_cannot_target_tenant_staff_or_tenant_role() {
         let s = BindingScope::Platform;
         assert!(s.validate_target("platform", None, None).is_ok());
         assert!(s.validate_target("platform", None, Some("1")).is_err());

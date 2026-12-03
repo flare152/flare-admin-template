@@ -112,14 +112,14 @@ impl BoundStaffSessions {
     pub async fn login(
         &self,
         subject: &str,
-        expected_org: Option<&str>,
+        expected_tenant: Option<&str>,
         password: &str,
         attempt_key: &str,
     ) -> Result<IssuedSession> {
         let mut tx = self.transaction().await?;
         let mut fence = RoleBundleTransaction::lock(&mut tx).await?;
         let (home, hash) = lock_employee(fence.transaction(), subject).await?;
-        if home.as_deref() != expected_org || !crypto::verify_password(password, &hash).await {
+        if home.as_deref() != expected_tenant || !crypto::verify_password(password, &hash).await {
             return Err(Error::Unauthorized);
         }
         // All password-only callers fail closed once the second factor is enabled.
@@ -159,10 +159,10 @@ impl BoundStaffSessions {
             SessionMaterial::fresh(uuid::Uuid::new_v4().to_string(), random_nonce()),
         )?;
         sqlx::query("INSERT INTO platform_iam.flare_auth_refresh_sessions
-            (sid,user_id,refresh_hash,csrf_nonce,access_jti,access_expires_at,generation,created_at,last_rotated_at,scope_org_id,mfa_credential_id,mfa_verified_at)
+            (sid,user_id,refresh_hash,csrf_nonce,access_jti,access_expires_at,generation,created_at,last_rotated_at,scope_tenant_id,mfa_credential_id,mfa_verified_at)
             VALUES($1,$2,$3,$4,$5,$6,0,$7,$7,$8,$9,$10)")
             .bind(&issued.sid).bind(subject).bind(fingerprint(&issued.refresh)).bind(&issued.csrf)
-            .bind(&issued.jti).bind(issued.access_expires_at_ms).bind(now).bind(&issued.identity.org_id)
+            .bind(&issued.jti).bind(issued.access_expires_at_ms).bind(now).bind(&issued.identity.tenant_id)
             .bind(mfa.map(|v|v.0)).bind(mfa.map(|v|v.1)).execute(&mut **tx).await.map_err(|_|Error::Unavailable)?;
         sqlx::query("DELETE FROM platform_iam.flare_login_attempts WHERE key=$1")
             .bind(attempt_key)
@@ -172,7 +172,7 @@ impl BoundStaffSessions {
         flare_admin_audit::api::transaction::identity_effect(
             tx,
             subject,
-            issued.identity.org_id.as_deref(),
+            issued.identity.tenant_id.as_deref(),
             &issued.sid,
             "login",
         )
@@ -191,7 +191,7 @@ impl BoundStaffSessions {
         &self,
         refresh: &str,
         csrf: &str,
-        expected_org: Option<&str>,
+        expected_tenant: Option<&str>,
     ) -> Result<IssuedSession> {
         let hash = fingerprint(refresh);
         let mut tx = self.transaction().await?;
@@ -206,11 +206,11 @@ impl BoundStaffSessions {
         .map_err(|_| Error::Unavailable)?
         .ok_or(Error::Unauthorized)?;
         let (home, _) = lock_employee(fence.transaction(), &subject).await?;
-        if home.as_deref() != expected_org {
+        if home.as_deref() != expected_tenant {
             return Err(Error::Unauthorized);
         }
         let row = sqlx::query(
-            "SELECT sid,csrf_nonce,generation,created_at,last_rotated_at,scope_org_id,
+            "SELECT sid,csrf_nonce,generation,created_at,last_rotated_at,scope_tenant_id,
             access_jti,access_expires_at,revoked_at FROM platform_iam.flare_auth_refresh_sessions
             WHERE refresh_hash=$1 AND user_id=$2 AND revoked_at IS NULL FOR UPDATE",
         )
@@ -221,7 +221,7 @@ impl BoundStaffSessions {
         .map_err(|_| Error::Unavailable)?
         .ok_or(Error::Unauthorized)?;
         if row.get::<String, _>("csrf_nonce") != csrf
-            || row.get::<Option<String>, _>("scope_org_id").as_deref() != expected_org
+            || row.get::<Option<String>, _>("scope_tenant_id").as_deref() != expected_tenant
         {
             return Err(Error::Unauthorized);
         }
@@ -229,7 +229,7 @@ impl BoundStaffSessions {
         mfa::require_assured_in_tx(
             fence.transaction(),
             &subject,
-            expected_org,
+            expected_tenant,
             &row.get::<String, _>("sid"),
         )
         .await?;
@@ -295,7 +295,7 @@ impl BoundStaffSessions {
         flare_admin_audit::api::transaction::identity_effect(
             &mut tx,
             &subject,
-            expected_org,
+            expected_tenant,
             &issued.sid,
             "refresh",
         )
@@ -328,7 +328,7 @@ impl BoundStaffSessions {
             .prepare_persisted(&self.keys, self.outbox.as_ref(), false)
             .await?;
         if changed > 0 {
-            let org: Option<String> = sqlx::query_scalar(
+            let tenant: Option<String> = sqlx::query_scalar(
                 "SELECT tenant_id FROM platform_iam.flare_iam_employees WHERE id=$1",
             )
             .bind(subject)
@@ -338,7 +338,7 @@ impl BoundStaffSessions {
             flare_admin_audit::api::transaction::identity_effect(
                 &mut tx,
                 subject,
-                org.as_deref(),
+                tenant.as_deref(),
                 sid,
                 "logout",
             )
@@ -482,7 +482,7 @@ impl BoundStaffSessions {
         material: SessionMaterial,
     ) -> Result<IssuedSession> {
         if self.break_glass.contains(subject)
-            && (authority.org_id.is_some() || !authority.builtin_keys.contains("platform_admin"))
+            && (authority.tenant_id.is_some() || !authority.builtin_keys.contains("platform_admin"))
         {
             return Err(Error::Unauthorized);
         }
@@ -507,7 +507,7 @@ impl BoundStaffSessions {
                 BTreeSet::new(),
             )
         } else {
-            let resources = if authority.org_id.is_none() {
+            let resources = if authority.tenant_id.is_none() {
                 StaffResources::All(AllResources::All)
             } else {
                 StaffResources::List(authority.resource_ids)
@@ -516,7 +516,7 @@ impl BoundStaffSessions {
         };
         let identity = StaffSessionIdentity {
             sub: subject.into(),
-            org_id: authority.org_id,
+            tenant_id: authority.tenant_id,
             roles,
             resources,
             perm_v: u64::try_from(authority.permission_version).map_err(|_| Error::Unavailable)?,
@@ -627,7 +627,7 @@ mod access_clock_tests {
     fn authority(database_now_ms: i64) -> StaffAuthority {
         StaffAuthority {
             username: "staff".into(),
-            org_id: Some("101".into()),
+            tenant_id: Some("101".into()),
             resource_ids: vec!["201".into()],
             now_ms: database_now_ms,
             role_ids: vec!["role-1".into()],
@@ -650,7 +650,7 @@ mod access_clock_tests {
             .issue_in_window(
                 StaffSessionIdentity {
                     sub: "staff-1".into(),
-                    org_id: Some("101".into()),
+                    tenant_id: Some("101".into()),
                     roles: vec!["role-1".into()],
                     resources: StaffResources::List(vec!["201".into()]),
                     perm_v: 1,

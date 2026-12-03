@@ -97,8 +97,10 @@ mod tests {
     fn bodies_reject_fields_the_server_derives() {
         assert!(serde_json::from_value::<JitRequest>(serde_json::json!({"role_id":"1","duration_minutes":5,"reason":"x","subject_id":"other"})).is_err());
         assert!(
-            serde_json::from_value::<BindingInput>(serde_json::json!({"role_id":"1","org_id":"2"}))
-                .is_err()
+            serde_json::from_value::<BindingInput>(
+                serde_json::json!({"role_id":"1","tenant_id":"2"})
+            )
+            .is_err()
         );
     }
 }

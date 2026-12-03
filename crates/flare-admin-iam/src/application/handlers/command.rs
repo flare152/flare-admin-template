@@ -87,14 +87,14 @@ mod login_throttle_tests {
 
     #[test]
     fn key_is_scoped_to_ip_tenant_and_account() {
-        let base = login_attempt_key("org-a", "Admin", "192.0.2.1");
-        assert_eq!(base, login_attempt_key("org-a", "admin", "192.0.2.1"));
-        assert_ne!(base, login_attempt_key("org-a", "admin", "192.0.2.2"));
-        assert_ne!(base, login_attempt_key("org-b", "admin", "192.0.2.1"));
-        assert_ne!(base, login_attempt_key("org-a", "other", "192.0.2.1"));
+        let base = login_attempt_key("tenant-a", "Admin", "192.0.2.1");
+        assert_eq!(base, login_attempt_key("tenant-a", "admin", "192.0.2.1"));
+        assert_ne!(base, login_attempt_key("tenant-a", "admin", "192.0.2.2"));
+        assert_ne!(base, login_attempt_key("tenant-b", "admin", "192.0.2.1"));
+        assert_ne!(base, login_attempt_key("tenant-a", "other", "192.0.2.1"));
         assert_ne!(
-            login_attempt_key("org-a", "abcd:admin", "2001:db8::1"),
-            login_attempt_key("org-a", "admin", "2001:db8::1:abcd")
+            login_attempt_key("tenant-a", "abcd:admin", "2001:db8::1"),
+            login_attempt_key("tenant-a", "admin", "2001:db8::1:abcd")
         );
         assert!(!base.contains("admin"));
         assert!(!base.contains("192.0.2.1"));

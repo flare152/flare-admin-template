@@ -1,5 +1,5 @@
 //! Scheduler run evidence borrows claim/finish transactions; effects borrow
-//! their domain transaction. A global sweep partitions child evidence by org.
+//! their domain transaction. A global sweep partitions child evidence by tenant.
 use super::super::postgres_write::events::Store;
 use crate::domain::events::Event;
 use flare_admin_kernel::{
@@ -18,7 +18,7 @@ pub fn current() -> Option<Claim> {
 }
 
 pub struct Evidence;
-fn tenant(claim: &Claim) -> Option<String> {
+fn claim_tenant(claim: &Claim) -> Option<String> {
     match &claim.owner {
         JobOwner::Platform => None,
         JobOwner::Tenant(id) => Some(id.as_str().into()),
@@ -40,7 +40,7 @@ impl flare_admin_kernel::scheduler::infrastructure::run_evidence::RunEvidence fo
             job_id: claim.job_id.clone(),
             run_id: claim.run_id.clone(),
             handler: claim.handler.clone(),
-            org_id: tenant(claim),
+            tenant_id: claim_tenant(claim),
         };
         insert(tx, &event).await
     }
@@ -57,7 +57,7 @@ impl flare_admin_kernel::scheduler::infrastructure::run_evidence::RunEvidence fo
             job_id: claim.job_id.clone(),
             run_id: claim.run_id.clone(),
             handler: claim.handler.clone(),
-            org_id: tenant(claim),
+            tenant_id: claim_tenant(claim),
             outcome: status.into(),
         };
         insert(tx, &event).await
@@ -66,12 +66,12 @@ impl flare_admin_kernel::scheduler::infrastructure::run_evidence::RunEvidence fo
 async fn insert(tx: &mut Transaction<'_, Postgres>, event: &Event) -> Result<()> {
     let payload = serde_json::to_vec(event).map_err(|_| Error::Unavailable)?;
     Event::parse(&payload, &format!("flare.audit.v1.{}", event.scope()))?;
-    Store::ingest_in(tx, event, event.org_id(), false).await?;
+    Store::ingest_in(tx, event, event.tenant_id(), false).await?;
     Ok(())
 }
 pub async fn effect(
     tx: &mut Transaction<'_, Postgres>,
-    org: Option<&str>,
+    tenant: Option<&str>,
     app: Option<&str>,
     aggregate: &str,
     id: &str,
@@ -81,20 +81,24 @@ pub async fn effect(
     let Some(claim) = current() else {
         return Ok(());
     };
-    if tenant(&claim)
+    if claim_tenant(&claim)
         .as_deref()
-        .is_some_and(|own| Some(own) != org)
+        .is_some_and(|own| Some(own) != tenant)
     {
         return Err(Error::Forbidden);
     }
     let event = Event::JobEffect {
-        request_id: format!("job:{}:org:{}", claim.run_id, org.unwrap_or("platform")),
+        request_id: format!(
+            "job:{}:tenant:{}",
+            claim.run_id,
+            tenant.unwrap_or("platform")
+        ),
         at_ms: at(tx).await?,
         scope: app.unwrap_or("platform").into(),
         job_id: claim.job_id,
         run_id: claim.run_id,
         handler: claim.handler,
-        org_id: org.map(str::to_owned),
+        tenant_id: tenant.map(str::to_owned),
         aggregate: aggregate.into(),
         aggregate_id: id.into(),
         action: action.into(),

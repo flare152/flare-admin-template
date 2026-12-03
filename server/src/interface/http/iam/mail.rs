@@ -89,11 +89,11 @@ pub async fn invite(
     Query(q): Query<crate::interface::http::iam::jit::ScopeQuery>,
 ) -> ApiResult {
     let sid = session::interactive_sid(&c)?;
-    let org = q.org_id.as_deref().or(a.tenant_id.as_deref());
-    if a.tenant_id.is_some() && org != a.tenant_id.as_deref() {
+    let tenant = q.tenant_id.as_deref().or(a.tenant_id.as_deref());
+    if a.tenant_id.is_some() && tenant != a.tenant_id.as_deref() {
         return Err(ApiError::forbidden());
     }
-    let target = org
+    let target = tenant
         .map(flare_admin_iam::api::BindingScope::tenant)
         .transpose()?
         .unwrap_or(flare_admin_iam::api::BindingScope::Platform);

@@ -119,8 +119,17 @@ async fn audit_in(
         // the complete audience or platform employee's request.
         transaction::record_current(tx, None, None, "announcement", id, action).await
     } else if let Audience::Tenants(tenants) = audience {
-        for org in tenants {
-            jobs::effect(tx, Some(org), None, "announcement", id, action, "committed").await?;
+        for tenant in tenants {
+            jobs::effect(
+                tx,
+                Some(tenant),
+                None,
+                "announcement",
+                id,
+                action,
+                "committed",
+            )
+            .await?;
         }
         Ok(())
     } else {

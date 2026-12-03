@@ -10,7 +10,7 @@ use std::future::Future;
 pub struct WriteContext {
     pub request_id: String,
     pub actor_id: String,
-    pub actor_org: Option<String>,
+    pub actor_tenant: Option<String>,
     pub permission: Option<String>,
     /// The operator's stated reason (`x-audit-reason`, decoded), copied into each effect the
     /// request records.
@@ -25,11 +25,11 @@ pub async fn request_scope<F: Future>(id: String, work: F) -> F::Output {
 pub async fn identity_effect(
     tx: &mut Transaction<'_, Postgres>,
     subject: &str,
-    org: Option<&str>,
+    tenant: Option<&str>,
     session: &str,
     action: &str,
 ) -> Result<()> {
-    identity_aggregate_effect(tx, subject, org, session, "staff_session", action).await
+    identity_aggregate_effect(tx, subject, tenant, session, "staff_session", action).await
 }
 /// Critical login evidence is also the durable operations notification. It is
 /// committed with the family, never detached, logged with credentials, or sent
@@ -62,32 +62,41 @@ pub async fn break_glass_login(
 pub async fn staff_mfa_effect(
     tx: &mut Transaction<'_, Postgres>,
     subject: &str,
-    org: Option<&str>,
+    tenant: Option<&str>,
     credential: &str,
     action: &str,
 ) -> Result<()> {
     if WriteContext::capture().is_some() {
-        return record(tx, subject, org, None, "staff_mfa", credential, action).await;
+        return record(tx, subject, tenant, None, "staff_mfa", credential, action).await;
     }
-    identity_aggregate_effect(tx, subject, org, credential, "staff_mfa", action).await
+    identity_aggregate_effect(tx, subject, tenant, credential, "staff_mfa", action).await
 }
 /// IAM has already locked and validated this subject. No token/mail body is recorded.
 pub async fn staff_mail_effect(
     tx: &mut Transaction<'_, Postgres>,
     subject: &str,
-    org: Option<&str>,
+    tenant: Option<&str>,
     id: &str,
     action: &str,
 ) -> Result<()> {
     if let Some(context) = WriteContext::capture() {
-        return record(tx, &context.actor_id, org, None, "staff_mail", id, action).await;
+        return record(
+            tx,
+            &context.actor_id,
+            tenant,
+            None,
+            "staff_mail",
+            id,
+            action,
+        )
+        .await;
     }
-    identity_aggregate_effect(tx, subject, org, id, "staff_mail", action).await
+    identity_aggregate_effect(tx, subject, tenant, id, "staff_mail", action).await
 }
 async fn identity_aggregate_effect(
     tx: &mut Transaction<'_, Postgres>,
     subject: &str,
-    org: Option<&str>,
+    tenant: Option<&str>,
     id: &str,
     aggregate: &str,
     action: &str,
@@ -114,14 +123,14 @@ async fn identity_aggregate_effect(
     };
     let bytes = serde_json::to_vec(&event).map_err(|_| Error::Unavailable)?;
     Event::parse(&bytes, "flare.audit.v1.platform")?;
-    Store::ingest_in(tx, &event, org, false).await?;
+    Store::ingest_in(tx, &event, tenant, false).await?;
     Ok(())
 }
 /// Actual worker lease identity, not the recipient, an invented API Key or a
 /// fabricated scheduler run. Queue and delivery share the real delivery ID.
 pub async fn staff_mail_delivery(
     tx: &mut Transaction<'_, Postgres>,
-    org: Option<&str>,
+    tenant: Option<&str>,
     id: &str,
     attempt: &str,
     status: &str,
@@ -135,7 +144,7 @@ pub async fn staff_mail_delivery(
         scope: "platform".into(),
         delivery_id: id.into(),
         attempt_id: attempt.into(),
-        org_id: org.map(str::to_owned),
+        tenant_id: tenant.map(str::to_owned),
         action: match status {
             "sent" => "smtp_accepted",
             "pending" => "delivery_retry_recorded",
@@ -146,7 +155,7 @@ pub async fn staff_mail_delivery(
     };
     let bytes = serde_json::to_vec(&event).map_err(|_| Error::Unavailable)?;
     Event::parse(&bytes, "flare.audit.v1.platform")?;
-    Store::ingest_in(tx, &event, org, false).await?;
+    Store::ingest_in(tx, &event, tenant, false).await?;
     Ok(())
 }
 impl WriteContext {
@@ -162,7 +171,7 @@ impl WriteContext {
 /// Replay/no-op branches deliberately do not create another committed effect.
 pub async fn record_current(
     tx: &mut Transaction<'_, Postgres>,
-    org: Option<&str>,
+    tenant: Option<&str>,
     app: Option<&str>,
     aggregate: &str,
     id: &str,
@@ -171,13 +180,13 @@ pub async fn record_current(
     let actor = WriteContext::capture()
         .map(|c| c.actor_id)
         .unwrap_or_default();
-    record(tx, &actor, org, app, aggregate, id, action).await
+    record(tx, &actor, tenant, app, aggregate, id, action).await
 }
 
 pub async fn record(
     tx: &mut Transaction<'_, Postgres>,
     actor: &str,
-    org: Option<&str>,
+    tenant: Option<&str>,
     app: Option<&str>,
     aggregate: &str,
     id: &str,
@@ -186,7 +195,7 @@ pub async fn record(
     let Ok(context) = CONTEXT.try_with(Clone::clone) else {
         return super::super::postgres_read::jobs::effect(
             tx,
-            org,
+            tenant,
             app,
             aggregate,
             id,
@@ -197,9 +206,9 @@ pub async fn record(
     };
     if context.actor_id != actor
         || context
-            .actor_org
+            .actor_tenant
             .as_deref()
-            .is_some_and(|own| Some(own) != org)
+            .is_some_and(|own| Some(own) != tenant)
     {
         return Err(Error::Forbidden);
     }
@@ -212,7 +221,7 @@ pub async fn record(
     // password, token, role bundle or arbitrary domain object into audit JSON.
     let payload = serde_json::to_vec(&event).map_err(|_| Error::Unavailable)?;
     Event::parse(&payload, &format!("flare.audit.v1.{}", event.scope()))?;
-    Store::ingest_in(tx, &event, org, false).await?;
+    Store::ingest_in(tx, &event, tenant, false).await?;
     Ok(())
 }
 
@@ -250,7 +259,7 @@ mod tests {
         WriteContext {
             request_id: id.into(),
             actor_id: "11".into(),
-            actor_org: Some("101".into()),
+            actor_tenant: Some("101".into()),
             permission: Some("catalog:applications:create".into()),
             reason: None,
         }

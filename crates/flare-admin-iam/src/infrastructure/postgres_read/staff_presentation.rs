@@ -47,14 +47,17 @@ pub async fn referenced_scoped_staff(
     if references.len() > 400
         || references
             .iter()
-            .any(|(id, org)| id.is_empty() || org.as_deref() == Some(""))
+            .any(|(id, tenant)| id.is_empty() || tenant.as_deref() == Some(""))
     {
         return Err(Error::bad("invalid scoped actor references"));
     }
     let ids: Vec<_> = references.iter().map(|(id, _)| id.as_str()).collect();
-    let orgs: Vec<_> = references.iter().map(|(_, org)| org.as_deref()).collect();
-    let rows:Vec<StaffRow>=sqlx::query_as("SELECT e.id,e.display_name AS name,e.username AS account,e.avatar,e.tenant_id AS tenant_id FROM unnest($1::text[],$2::text[]) refs(id,org) JOIN platform_iam.flare_iam_employees e ON e.id=refs.id AND e.tenant_id IS NOT DISTINCT FROM refs.org")
-        .bind(ids).bind(orgs).fetch_all(pool).await.map_err(|_|Error::Unavailable)?;
+    let tenants: Vec<_> = references
+        .iter()
+        .map(|(_, tenant)| tenant.as_deref())
+        .collect();
+    let rows:Vec<StaffRow>=sqlx::query_as("SELECT e.id,e.display_name AS name,e.username AS account,e.avatar,e.tenant_id AS tenant_id FROM unnest($1::text[],$2::text[]) refs(id,tenant) JOIN platform_iam.flare_iam_employees e ON e.id=refs.id AND e.tenant_id IS NOT DISTINCT FROM refs.tenant")
+        .bind(ids).bind(tenants).fetch_all(pool).await.map_err(|_|Error::Unavailable)?;
     Ok(rows
         .into_iter()
         .map(|row| {

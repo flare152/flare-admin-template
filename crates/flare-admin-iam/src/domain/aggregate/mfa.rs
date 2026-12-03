@@ -402,7 +402,7 @@ impl MfaBinding {
         };
         if !valid(&subject_id)
             || !valid(&credential_family_id)
-            || tenant_id.as_deref().is_some_and(|org| !valid(org))
+            || tenant_id.as_deref().is_some_and(|tenant| !valid(tenant))
         {
             return Err(MfaError::InvalidBinding);
         }
@@ -463,8 +463,8 @@ mod tests {
         Zeroizing::new(String::from_utf8(secret.code_at_step(step).unwrap().to_vec()).unwrap())
     }
 
-    fn binding(subject: &str, org: Option<&str>, family: &str) -> MfaBinding {
-        MfaBinding::new(subject.into(), org.map(str::to_owned), family.into()).unwrap()
+    fn binding(subject: &str, tenant: Option<&str>, family: &str) -> MfaBinding {
+        MfaBinding::new(subject.into(), tenant.map(str::to_owned), family.into()).unwrap()
     }
 
     #[test]
@@ -809,14 +809,14 @@ mod tests {
 
     #[test]
     fn mfa_020_invalid_bindings_and_freshness_time_overflow_fail_closed() {
-        for (subject, org, family) in [
+        for (subject, tenant, family) in [
             ("", None, "a"),
             ("a", Some(""), "b"),
             ("a", None, " "),
             ("a\n", None, "b"),
         ] {
             assert_eq!(
-                MfaBinding::new(subject.into(), org.map(str::to_owned), family.into()),
+                MfaBinding::new(subject.into(), tenant.map(str::to_owned), family.into()),
                 Err(MfaError::InvalidBinding)
             );
         }

@@ -17,7 +17,7 @@ export interface AdminMe {
   must_change_password?: boolean;
 }
 export interface StaffScope {
-  org_id: string | null;
+  tenant_id: string | null;
   resources: '*' | string[];
 }
 export interface StaffSession {

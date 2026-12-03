@@ -521,13 +521,13 @@ async fn check_authority(
     if authority.must_change_password || !authority.permissions.contains(code) {
         return Err(Error::Forbidden);
     }
-    if let BindingScope::Tenant(org) = scope
+    if let BindingScope::Tenant(tenant) = scope
         && scope != own
     {
         let active: bool = sqlx::query_scalar(
             "SELECT EXISTS(SELECT 1 FROM platform_catalog_read.tenants WHERE id=$1 AND is_active)",
         )
-        .bind(org)
+        .bind(tenant)
         .fetch_one(&mut **tx)
         .await
         .map_err(map_error)?;
@@ -539,7 +539,7 @@ async fn check_authority(
 }
 
 fn platform_admin(auth: &StaffAuthority) -> bool {
-    auth.org_id.is_none() && auth.builtin_keys.contains("platform_admin")
+    auth.tenant_id.is_none() && auth.builtin_keys.contains("platform_admin")
 }
 async fn lock_employee(
     tx: &mut Transaction<'_, Postgres>,
@@ -625,10 +625,10 @@ async fn employee(
     sqlx::query_scalar(&format!("SELECT {EMPLOYEE_JSON} FROM platform_iam.flare_iam_employees e WHERE e.id=$1 AND e.tenant_id IS NOT DISTINCT FROM NULLIF($2,'')"))
         .bind(id).bind(scope.id()).fetch_optional(&mut **tx).await.map_err(map_error)?.ok_or(Error::NotFound)
 }
-const EMPLOYEE_JSON: &str = "jsonb_build_object('id',e.id,'org_id',e.tenant_id,'username',e.username,'display_name',e.display_name,'avatar',e.avatar,'phone',e.phone,'email',e.email,'has_password',length(e.password_hash)>0,'is_active',e.is_active,'must_change_password',COALESCE(e.attrs->'must_change_password','false'::jsonb)<>'false'::jsonb,'created_at',e.created_at,'updated_at',e.updated_at,
+const EMPLOYEE_JSON: &str = "jsonb_build_object('id',e.id,'tenant_id',e.tenant_id,'username',e.username,'display_name',e.display_name,'avatar',e.avatar,'phone',e.phone,'email',e.email,'has_password',length(e.password_hash)>0,'is_active',e.is_active,'must_change_password',COALESCE(e.attrs->'must_change_password','false'::jsonb)<>'false'::jsonb,'created_at',e.created_at,'updated_at',e.updated_at,
     'mfa_state', COALESCE((SELECT CASE WHEN c.enabled_at IS NULL THEN 'pending' ELSE 'bound' END
         FROM platform_iam.flare_staff_mfa_credentials c WHERE c.user_id=e.id), 'unbound'))";
-const ROLE_JSON: &str = "jsonb_build_object('id',r.id,'org_id',r.tenant_id,'scope_type',r.scope_type,'code',r.code,'name',r.name,'description',r.description,'builtin_key',r.builtin_key,'permission_codes',COALESCE((SELECT jsonb_agg(p.code ORDER BY p.code) FROM platform_iam.flare_iam_role_permissions rp JOIN platform_iam.flare_iam_permissions p ON p.id=rp.permission_id WHERE rp.role_id=r.id),'[]'::jsonb))";
+const ROLE_JSON: &str = "jsonb_build_object('id',r.id,'tenant_id',r.tenant_id,'scope_type',r.scope_type,'code',r.code,'name',r.name,'description',r.description,'builtin_key',r.builtin_key,'permission_codes',COALESCE((SELECT jsonb_agg(p.code ORDER BY p.code) FROM platform_iam.flare_iam_role_permissions rp JOIN platform_iam.flare_iam_permissions p ON p.id=rp.permission_id WHERE rp.role_id=r.id),'[]'::jsonb))";
 
 // Never log driver messages, constraint values, SQL or credential material from these writers.
 fn map_error(error: sqlx::Error) -> Error {

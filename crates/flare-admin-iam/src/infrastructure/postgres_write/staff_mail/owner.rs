@@ -33,17 +33,17 @@ async fn quota(tx: &mut Transaction<'_, Postgres>, key: &str, limit: i32) -> Res
         .execute(&mut **tx).await.map_err(|_|Error::Unavailable)?;
     Ok(attempts <= limit)
 }
-fn allowed(policy: &LoginPolicy, org: Option<&str>) -> bool {
-    org == policy.tenant_id.as_deref() || (policy.allow_platform && org.is_none())
+fn allowed(policy: &LoginPolicy, tenant: Option<&str>) -> bool {
+    tenant == policy.tenant_id.as_deref() || (policy.allow_platform && tenant.is_none())
 }
 async fn audit(
     tx: &mut Transaction<'_, Postgres>,
     subject: &str,
-    org: Option<&str>,
+    tenant: Option<&str>,
     id: &str,
     action: &str,
 ) -> Result<()> {
-    flare_admin_audit::api::transaction::staff_mail_effect(tx, subject, org, id, action).await
+    flare_admin_audit::api::transaction::staff_mail_effect(tx, subject, tenant, id, action).await
 }
 impl StaffMail {
     /// Same outcome for unknown, disabled, unverified-email and rate-limited accounts.
@@ -72,8 +72,8 @@ impl StaffMail {
             tx.commit().await.map_err(|_| Error::Unavailable)?;
             return Ok(());
         }
-        let (subject, org) = &rows[0];
-        if !allowed(policy, org.as_deref())
+        let (subject, tenant) = &rows[0];
+        if !allowed(policy, tenant.as_deref())
             || !quota(&mut tx, &format!("account/{subject}"), 3).await?
         {
             tx.commit().await.map_err(|_| Error::Unavailable)?;
@@ -88,7 +88,7 @@ impl StaffMail {
             .queue(
                 &mut tx,
                 subject,
-                org.as_deref(),
+                tenant.as_deref(),
                 realm,
                 "reset",
                 Some(email.trim()),
@@ -119,13 +119,13 @@ impl StaffMail {
         let auth =
             staff_management::authorize(&mut tx, actor, target, "admin:rbac:employees:password")
                 .await?;
-        let org = (target.kind() == "tenant").then_some(target.id());
-        if !allowed(policy, org) {
+        let tenant = (target.kind() == "tenant").then_some(target.id());
+        if !allowed(policy, tenant) {
             return Err(Error::Forbidden);
         }
         // Target lock precedes its authority query just as the normal password writer.
         let found:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM platform_iam.flare_iam_employees WHERE id=$1 AND tenant_id IS NOT DISTINCT FROM $2)")
-            .bind(subject).bind(org).fetch_one(&mut *tx).await.map_err(|_|Error::Unavailable)?;
+            .bind(subject).bind(tenant).fetch_one(&mut *tx).await.map_err(|_|Error::Unavailable)?;
         if !found {
             return Err(Error::NotFound);
         }
@@ -138,7 +138,7 @@ impl StaffMail {
         if !quota(&mut tx, &format!("account/{subject}"), 3).await? {
             return Err(Error::Forbidden);
         }
-        self.queue(&mut tx, subject, org, realm, "invite", None)
+        self.queue(&mut tx, subject, tenant, realm, "invite", None)
             .await?;
         tx.commit().await.map_err(|_| Error::Unavailable)
     }
@@ -146,13 +146,13 @@ impl StaffMail {
         &self,
         tx: &mut Transaction<'_, Postgres>,
         subject: &str,
-        org: Option<&str>,
+        tenant: Option<&str>,
         realm: &str,
         purpose: &str,
         email: Option<&str>,
     ) -> Result<()> {
         let e=sqlx::query("SELECT password_hash,email,attrs,is_active FROM platform_iam.flare_iam_employees WHERE id=$1 AND tenant_id IS NOT DISTINCT FROM $2 FOR UPDATE")
-            .bind(subject).bind(org).fetch_optional(&mut **tx).await.map_err(|_|Error::Unavailable)?.ok_or(Error::Unauthorized)?;
+            .bind(subject).bind(tenant).fetch_optional(&mut **tx).await.map_err(|_|Error::Unavailable)?.ok_or(Error::Unauthorized)?;
         let stored: String = e.try_get("email").map_err(|_| Error::Forbidden)?;
         if !e.get::<bool, _>("is_active")
             || email.is_some_and(|email| email != stored)
@@ -164,11 +164,11 @@ impl StaffMail {
         stored
             .parse::<lettre::message::Mailbox>()
             .map_err(|_| Error::bad("employee email is invalid"))?;
-        if let Some(org) = org {
+        if let Some(tenant) = tenant {
             let active: bool = sqlx::query_scalar(
                 "SELECT EXISTS(SELECT 1 FROM platform_catalog_read.tenants WHERE id=$1 AND is_active)",
             )
-            .bind(org)
+            .bind(tenant)
             .fetch_one(&mut **tx)
             .await
             .map_err(|_| Error::Unavailable)?;
@@ -209,14 +209,14 @@ impl StaffMail {
         for old in old {
             sqlx::query("UPDATE platform_iam.staff_mail_outbox SET status='cancelled',payload=NULL,lease_id=NULL,lease_until=NULL WHERE id=$1 AND status='pending'").bind(old).execute(&mut **tx).await.map_err(|_|Error::Unavailable)?;
         }
-        sqlx::query("INSERT INTO platform_iam.staff_mail_tokens(id,subject_id,purpose,token_hash,realm,scope_org_id,password_fingerprint,email_fingerprint,created_at,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)")
-            .bind(&id).bind(subject).bind(purpose).bind(fingerprint(&token)).bind(realm).bind(org).bind(fingerprint(&e.get::<String,_>("password_hash"))).bind(fingerprint(&stored)).bind(now).bind(now+ttl).execute(&mut **tx).await.map_err(|_|Error::Unavailable)?;
-        sqlx::query("INSERT INTO platform_iam.staff_mail_outbox(id,subject_id,scope_org_id,payload,available_at,expires_at) VALUES($1,$2,$3,$4,$5,$6)")
-            .bind(&id).bind(subject).bind(org).bind(payload).bind(now).bind(now+ttl).execute(&mut **tx).await.map_err(|_|Error::Unavailable)?;
+        sqlx::query("INSERT INTO platform_iam.staff_mail_tokens(id,subject_id,purpose,token_hash,realm,scope_tenant_id,password_fingerprint,email_fingerprint,created_at,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)")
+            .bind(&id).bind(subject).bind(purpose).bind(fingerprint(&token)).bind(realm).bind(tenant).bind(fingerprint(&e.get::<String,_>("password_hash"))).bind(fingerprint(&stored)).bind(now).bind(now+ttl).execute(&mut **tx).await.map_err(|_|Error::Unavailable)?;
+        sqlx::query("INSERT INTO platform_iam.staff_mail_outbox(id,subject_id,scope_tenant_id,payload,available_at,expires_at) VALUES($1,$2,$3,$4,$5,$6)")
+            .bind(&id).bind(subject).bind(tenant).bind(payload).bind(now).bind(now+ttl).execute(&mut **tx).await.map_err(|_|Error::Unavailable)?;
         audit(
             tx,
             subject,
-            org,
+            tenant,
             &id,
             if purpose == "invite" {
                 "invitation_queued"
@@ -258,15 +258,15 @@ impl StaffMail {
         let subject:String=sqlx::query_scalar("SELECT subject_id FROM platform_iam.staff_mail_tokens WHERE token_hash=$1 AND realm=$2 AND consumed_at IS NULL AND expires_at>public.ms_now()")
             .bind(fingerprint(token)).bind(realm).fetch_optional(&mut **fence.transaction()).await.map_err(|_|Error::Unavailable)?.ok_or(Error::Unauthorized)?;
         let e=sqlx::query("SELECT tenant_id,password_hash,email,attrs FROM platform_iam.flare_iam_employees WHERE id=$1 AND is_active FOR UPDATE").bind(&subject).fetch_optional(&mut **fence.transaction()).await.map_err(|_|Error::Unavailable)?.ok_or(Error::Unauthorized)?;
-        let org: Option<String> = e.get("tenant_id");
-        if !allowed(policy, org.as_deref()) {
+        let tenant: Option<String> = e.get("tenant_id");
+        if !allowed(policy, tenant.as_deref()) {
             return Err(Error::Unauthorized);
         }
-        if let Some(org) = &org {
+        if let Some(tenant) = &tenant {
             let active: bool = sqlx::query_scalar(
                 "SELECT EXISTS(SELECT 1 FROM platform_catalog_read.tenants WHERE id=$1 AND is_active)",
             )
-            .bind(org)
+            .bind(tenant)
             .fetch_one(&mut **fence.transaction())
             .await
             .map_err(|_| Error::Unavailable)?;
@@ -276,7 +276,7 @@ impl StaffMail {
         }
         let row=sqlx::query("SELECT * FROM platform_iam.staff_mail_tokens WHERE token_hash=$1 AND realm=$2 AND consumed_at IS NULL AND expires_at>public.ms_now() FOR UPDATE")
             .bind(fingerprint(token)).bind(realm).fetch_optional(&mut **fence.transaction()).await.map_err(|_|Error::Unavailable)?.ok_or(Error::Unauthorized)?;
-        if row.get::<Option<String>, _>("scope_org_id") != org
+        if row.get::<Option<String>, _>("scope_tenant_id") != tenant
             || row.get::<String, _>("password_fingerprint")
                 != fingerprint(&e.get::<String, _>("password_hash"))
             || row.get::<String, _>("email_fingerprint")
@@ -309,7 +309,14 @@ impl StaffMail {
         fence
             .prepare_persisted(&self.keys, self.outbox.as_ref(), true)
             .await?;
-        audit(&mut tx, &subject, org.as_deref(), &id, "password_replaced").await?;
+        audit(
+            &mut tx,
+            &subject,
+            tenant.as_deref(),
+            &id,
+            "password_replaced",
+        )
+        .await?;
         let live: bool = sqlx::query_scalar(
             "SELECT expires_at>public.ms_now() FROM platform_iam.staff_mail_tokens WHERE id=$1",
         )

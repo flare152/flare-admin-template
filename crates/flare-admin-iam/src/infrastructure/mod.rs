@@ -14,9 +14,9 @@ impl StaffAuthorityReadModel for Postgres {
     async fn authority(
         &self,
         subject: &str,
-        org: Option<&str>,
+        tenant: Option<&str>,
     ) -> Result<crate::domain::aggregate::staff_authority::StaffAuthority> {
-        Postgres::authority(self, subject, org).await
+        Postgres::authority(self, subject, tenant).await
     }
 }
 impl Postgres {
@@ -24,9 +24,9 @@ impl Postgres {
     pub async fn authority(
         &self,
         subject: &str,
-        org: Option<&str>,
+        tenant: Option<&str>,
     ) -> Result<crate::domain::aggregate::staff_authority::StaffAuthority> {
-        let scope = org
+        let scope = tenant
             .map(crate::domain::aggregate::rbac::role_binding::BindingScope::tenant)
             .transpose()
             .map_err(|_| Error::Unauthorized)?
@@ -73,7 +73,7 @@ impl IdentityReadModel for Postgres {
         if rows.len() != 1 {
             return Err(Error::Unauthorized);
         }
-        let (id, org, hash) = &rows[0];
+        let (id, tenant, hash) = &rows[0];
         if !flare_admin_iam::application::handlers::command::crypto::verify_password(
             &b.password,
             hash,
@@ -82,7 +82,7 @@ impl IdentityReadModel for Postgres {
         {
             return Err(Error::Unauthorized);
         }
-        Ok(self.authority(id, org.as_deref()).await?.actor(id))
+        Ok(self.authority(id, tenant.as_deref()).await?.actor(id))
     }
     async fn profile(&self, a: &Actor) -> Result<Value> {
         // A platform employee may hold a real binding in an tenant while

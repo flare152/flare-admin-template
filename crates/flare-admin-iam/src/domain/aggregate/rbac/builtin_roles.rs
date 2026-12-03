@@ -181,7 +181,7 @@ impl BuiltinRoles {
     }
 
     /// `universe` is the complete persisted permission directory. No new code is
-    /// invented by an allow rule; denial wins, including an org's platform fence.
+    /// invented by an allow rule; denial wins, including a tenant's platform fence.
     pub fn select(
         &self,
         key: &str,

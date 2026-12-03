@@ -233,7 +233,7 @@ async fn authorize(
         .map_err(|_| Error::Forbidden)?
         .unwrap_or(BindingScope::Platform);
     let authority = staff_authority(tx, &actor.id, &scope).await?;
-    if authority.org_id != actor.tenant_id
+    if authority.tenant_id != actor.tenant_id
         || authority.must_change_password
         || !authority.permissions.contains(permission)
     {

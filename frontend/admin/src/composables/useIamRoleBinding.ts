@@ -16,8 +16,8 @@ export const RBAC_EMPLOYEES_ASSIGN_ROLES_MANAGE = 'admin:rbac:employees:assign_r
 
 export type IamRoleBindingSubject = { id: string; username: string; label: string };
 
-/** Employee to role bindings inside the scope `resolveOrg` names (empty: caller's own scope). */
-export function useIamRoleBinding(resolveOrg: () => string) {
+/** Employee to role bindings inside the scope `resolveTenant` names (empty: caller's own scope). */
+export function useIamRoleBinding(resolveTenant: () => string) {
   const auth = useAuthStore();
   const message = useMessage();
 
@@ -41,10 +41,10 @@ export function useIamRoleBinding(resolveOrg: () => string) {
     return u ? t('role.assignmentTitle', { p0: u }) : t('role.assignment');
   });
 
-  const org = () => resolveOrg() || undefined;
+  const tenant = () => resolveTenant() || undefined;
 
   async function syncBoundRoles(employeeId: string) {
-    const ids = (await listEmployeeRoles(employeeId, org())).map((b) => b.role_id);
+    const ids = (await listEmployeeRoles(employeeId, tenant())).map((b) => b.role_id);
     selectedRoleIds.value = [...ids];
     baselineRoleIds.value = [...ids];
   }
@@ -58,7 +58,7 @@ export function useIamRoleBinding(resolveOrg: () => string) {
     baselineRoleIds.value = [];
     rolesLoading.value = true;
     try {
-      const [allRoles] = await Promise.all([listRoles(org()), syncBoundRoles(subject.id)]);
+      const [allRoles] = await Promise.all([listRoles(tenant()), syncBoundRoles(subject.id)]);
       roleSelectOptions.value = allRoles.map((r) => ({
         label: `${r.name} (${r.code})`,
         value: r.id,
@@ -86,8 +86,8 @@ export function useIamRoleBinding(resolveOrg: () => string) {
     }
     rolesSaving.value = true;
     try {
-      for (const id of toAdd) await assignEmployeeRole(row.id, id, org());
-      for (const id of toRemove) await removeEmployeeRole(row.id, id, org());
+      for (const id of toAdd) await assignEmployeeRole(row.id, id, tenant());
+      for (const id of toRemove) await removeEmployeeRole(row.id, id, tenant());
       baselineRoleIds.value = [...selectedRoleIds.value];
       message.success(
         row.id === auth.meId ? t('role.assignmentSaved') : t('role.assignmentSignInRequired'),
