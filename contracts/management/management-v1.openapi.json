@@ -153,12 +153,6 @@
               "null"
             ]
           },
-          "app_id": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "effect_count": {
             "type": "integer"
           },
@@ -203,6 +197,12 @@
           "request_id": {
             "type": "string"
           },
+          "resource_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "result": {
             "description": "Typed HTTP result metadata, not evidence of a business effect.",
             "type": [
@@ -234,7 +234,7 @@
         "required": [
           "request_id",
           "tenant_id",
-          "app_id",
+          "resource_id",
           "actor_id",
           "first_at",
           "last_at",
@@ -3073,7 +3073,7 @@
           },
           {
             "in": "query",
-            "name": "app_id",
+            "name": "resource_id",
             "required": false,
             "schema": {
               "type": "string"

@@ -220,8 +220,12 @@ async fn business(pool: &PgPool) -> anyhow::Result<()> {
         keys.signer.clone(),
         keys.projection_keys.clone(),
         Arc::new(flare_admin_iam::api::RoleChangeOutbox),
+        flare_admin::bootstrap::wire::iam::host().unwrap(),
     );
-    let identity = Identity { pool: pool.clone() };
+    let identity = Identity {
+        pool: pool.clone(),
+        host: flare_admin::bootstrap::wire::iam::host().unwrap(),
+    };
     let actor = identity
         .credentials(&Login {
             username: "ordinary_platform_name".into(),
@@ -619,6 +623,7 @@ async fn staff_crud(
         keys.signer.clone(),
         keys.projection_keys.clone(),
         Arc::new(flare_admin_iam::api::RoleChangeOutbox),
+        flare_admin::bootstrap::wire::iam::host().unwrap(),
     );
     let first = sessions
         .login(&subject, Some("2101"), password, "crud")
@@ -628,7 +633,10 @@ async fn staff_crud(
         first.identity.roles.is_empty(),
         "new account cannot bypass mandatory password change"
     );
-    let identity = Identity { pool: pool.clone() };
+    let identity = Identity {
+        pool: pool.clone(),
+        host: flare_admin::bootstrap::wire::iam::host().unwrap(),
+    };
     let subject_actor = identity
         .authority(&subject, Some("2101"))
         .await?
@@ -932,10 +940,13 @@ async fn staff_crud(
             Err(flare_admin_kernel::api::Error::Unavailable)
         }
     }
-    let actor = Identity { pool: pool.clone() }
-        .authority("2501", None)
-        .await?
-        .actor("2501");
+    let actor = Identity {
+        pool: pool.clone(),
+        host: flare_admin::bootstrap::wire::iam::host().unwrap(),
+    }
+    .authority("2501", None)
+    .await?
+    .actor("2501");
     let failing = StaffManagementCommandHandler::new(
         pool.clone(),
         keys.projection_keys.clone(),
@@ -1024,10 +1035,13 @@ async fn staff_crud(
         404
     );
     // Existing low-privilege platform account cannot impersonate the manager through actor labels.
-    let mut limited = Identity { pool: pool.clone() }
-        .authority("2202", None)
-        .await?
-        .actor("2202");
+    let mut limited = Identity {
+        pool: pool.clone(),
+        host: flare_admin::bootstrap::wire::iam::host().unwrap(),
+    }
+    .authority("2202", None)
+    .await?
+    .actor("2202");
     limited.role = "platform_admin".into();
     assert!(matches!(
         store

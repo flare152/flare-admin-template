@@ -66,13 +66,14 @@ impl flare_admin_kernel::scheduler::infrastructure::run_evidence::RunEvidence fo
 async fn insert(tx: &mut Transaction<'_, Postgres>, event: &Event) -> Result<()> {
     let payload = serde_json::to_vec(event).map_err(|_| Error::Unavailable)?;
     Event::parse(&payload, &format!("flare.audit.v1.{}", event.scope()))?;
-    Store::ingest_in(tx, event, event.tenant_id(), false).await?;
+    // A job states its tenant; a resource-scoped effect belongs to that tenant.
+    Store::ingest_in(tx, event, event.tenant_id(), false, event.tenant_id()).await?;
     Ok(())
 }
 pub async fn effect(
     tx: &mut Transaction<'_, Postgres>,
     tenant: Option<&str>,
-    app: Option<&str>,
+    resource: Option<&str>,
     aggregate: &str,
     id: &str,
     action: &str,
@@ -94,7 +95,7 @@ pub async fn effect(
             tenant.unwrap_or("platform")
         ),
         at_ms: at(tx).await?,
-        scope: app.unwrap_or("platform").into(),
+        scope: resource.unwrap_or("platform").into(),
         job_id: claim.job_id,
         run_id: claim.run_id,
         handler: claim.handler,

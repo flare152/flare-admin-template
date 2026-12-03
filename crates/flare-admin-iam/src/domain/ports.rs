@@ -1,16 +1,20 @@
 //! Outbound ports of the IAM context.
 use async_trait::async_trait;
 use flare_admin_kernel::Result;
+use flare_admin_kernel::resources::TenantResources;
 use serde_json::Value;
 use std::sync::Arc;
 
 use super::aggregate::rbac::permission_catalog::PermissionCatalog;
 
-/// What the host injects into IAM: its permission catalog. The host builds it once at startup
-/// and passes clones to every IAM handler that reads the catalog.
+/// What the host injects into IAM: its permission catalog and its extension ports. The host
+/// builds it once at startup and passes clones to every IAM handler that reads them.
 #[derive(Clone)]
 pub struct IamHost {
     pub catalog: Arc<PermissionCatalog>,
+    /// The resources a tenant owns; a tenant session carries their ids
+    /// (`flare_admin_kernel::api::resources::NoResources` when the host owns none).
+    pub resources: Arc<dyn TenantResources>,
 }
 
 #[async_trait]

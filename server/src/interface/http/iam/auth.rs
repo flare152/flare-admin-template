@@ -21,9 +21,11 @@ pub(crate) fn commands(
     CommandHandler {
         repository: Postgres {
             pool: s.pool.clone(),
+            host: s.iam.clone(),
         },
         read: Postgres {
             pool: s.pool.clone(),
+            host: s.iam.clone(),
         },
         captcha: s.captcha.clone(),
     }
@@ -32,6 +34,7 @@ pub fn queries(s: &AppState) -> QueryHandler<Postgres> {
     QueryHandler {
         read: Postgres {
             pool: s.pool.clone(),
+            host: s.iam.clone(),
         },
     }
 }

@@ -15,6 +15,7 @@ pub async fn run(
         keys.signer.clone(),
         keys.projection_keys.clone(),
         Arc::new(flare_admin_iam::api::RoleChangeOutbox),
+        flare_admin::bootstrap::wire::iam::host().unwrap(),
     )
     .with_break_glass(policy.clone());
     let initial = snapshot(pool).await?;
@@ -29,7 +30,10 @@ pub async fn run(
             .await,
         "BG normal login",
     )?;
-    let store = flare_admin_audit::api::Store { pool: pool.clone() };
+    let store = flare_admin_audit::api::Store::new(
+        pool.clone(),
+        std::sync::Arc::new(flare_admin_kernel::api::resources::NoResources),
+    );
     let forged = flare_admin_audit::api::Event::BreakGlassLogin {
         request_id: "forged-broker-request".into(),
         at_ms: super::now(pool).await?,

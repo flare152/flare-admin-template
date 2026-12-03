@@ -109,7 +109,12 @@ async fn smtp(mail: &StaffMail) -> Check<String> {
 }
 async fn actor(pool: &PgPool, id: &str) -> Check<Actor> {
     Ok(checked(
-        Postgres { pool: pool.clone() }.authority(id, None).await,
+        Postgres {
+            pool: pool.clone(),
+            host: flare_admin::bootstrap::wire::iam::host().unwrap(),
+        }
+        .authority(id, None)
+        .await,
         "mail actor",
     )?
     .actor(id))
@@ -146,6 +151,7 @@ pub async fn run(
         keys.signer.clone(),
         keys.projection_keys.clone(),
         outbox.clone(),
+        flare_admin::bootstrap::wire::iam::host().unwrap(),
     )
     .with_mfa_cipher(Some(Arc::new(checked(
         MfaCipher::from_base64(&STANDARD.encode([73; 32])),

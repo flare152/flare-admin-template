@@ -125,6 +125,7 @@ pub mod localization;
 pub mod fault;
 
 pub mod persistence;
+pub mod resources;
 /// The open unit of work as application ports receive it.
 pub use persistence::unit_of_work::InTx;
 pub mod scheduler;

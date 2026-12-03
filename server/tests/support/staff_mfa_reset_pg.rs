@@ -53,15 +53,19 @@ pub async fn run(pool: &PgPool, keys: &StaffKeys, owner_id: &str) -> Check<()> {
         keys.signer.clone(),
         keys.projection_keys.clone(),
         outbox,
+        flare_admin::bootstrap::wire::iam::host().unwrap(),
     )
     .with_mfa_cipher(Some(Arc::new(checked(
         MfaCipher::from_base64(&STANDARD.encode([73; 32])),
         "reset fixture MFA cipher",
     )?)));
     let owner = checked(
-        (Postgres { pool: pool.clone() })
-            .authority(owner_id, None)
-            .await,
+        (Postgres {
+            pool: pool.clone(),
+            host: flare_admin::bootstrap::wire::iam::host().unwrap(),
+        })
+        .authority(owner_id, None)
+        .await,
         "reset fixture authority",
     )?
     .actor(owner_id);

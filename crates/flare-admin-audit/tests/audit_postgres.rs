@@ -12,12 +12,16 @@ use flare_admin_audit::{
     },
 };
 use flare_admin_kernel::{Error, TenantId};
+use flare_admin_kernel::{
+    InTx,
+    resources::{NoResources, TenantResources},
+};
 use serde_json::{Value, json};
 use sqlx::{
     PgPool,
     postgres::{PgConnectOptions, PgPoolOptions},
 };
-use std::{collections::BTreeSet, str::FromStr, time::Duration};
+use std::{collections::BTreeSet, str::FromStr, sync::Arc, time::Duration};
 
 fn fixed<T, E>(result: std::result::Result<T, E>, id: &str) -> T {
     match result {
@@ -728,7 +732,7 @@ async fn filter_requests(pool: PgPool) {
         "FILTER-schema",
     );
     fixed(tx.commit().await, "FILTER-schema-commit");
-    let store = Store { pool: pool.clone() };
+    let store = Store::new(pool.clone(), Arc::new(NoResources));
     let request =
         |id: &str, at_ms: i64, method: &str, path: &str, reason: Option<&str>| Event::Request {
             request_id: id.into(),
@@ -876,7 +880,89 @@ async fn filter_requests(pool: PgPool) {
             _ => panic!("FILTER-refused: expected the invalid filter error"),
         }
     }
+    resource_scoped_events(&pool, &store).await;
     named("FILTER001");
+}
+
+/// The host owns one resource, `res-1`, under the fixture tenant.
+struct OneResource;
+#[async_trait::async_trait]
+impl TenantResources for OneResource {
+    async fn owned_by(
+        &self,
+        _tx: &mut InTx<'_>,
+        tenant: &str,
+    ) -> flare_admin_kernel::Result<Vec<String>> {
+        Ok(if tenant == FILTER_TENANT {
+            vec!["res-1".into()]
+        } else {
+            Vec::new()
+        })
+    }
+    async fn owner(
+        &self,
+        tx: &mut InTx<'_>,
+        resource: &str,
+    ) -> flare_admin_kernel::Result<Option<String>> {
+        // Read through the caller's transaction, as a real adapter does.
+        let one: i32 = sqlx::query_scalar("SELECT 1")
+            .fetch_one(&mut **tx.transaction())
+            .await
+            .map_err(|_| Error::Unavailable)?;
+        Ok((one == 1 && resource == "res-1").then(|| FILTER_TENANT.into()))
+    }
+}
+
+/// A resource-scoped event lands under the owning tenant with its resource id; an unknown
+/// resource, or any resource without a host port, is refused.
+async fn resource_scoped_events(pool: &PgPool, platform_only: &Store) {
+    let scoped = |id: &str, scope: &str| Event::Result {
+        request_id: id.into(),
+        at_ms: 5000,
+        scope: scope.into(),
+        status: 200,
+        duration_ms: 1,
+        replayed: false,
+    };
+    let owned = Store::new(pool.clone(), Arc::new(OneResource));
+    assert!(fixed(
+        owned.ingest(&scoped("res-known", "res-1")).await,
+        "RES-ingest"
+    ));
+    let (tenant, resource): (Option<String>, Option<String>) = fixed(
+        sqlx::query_as(
+            "SELECT tenant_id::text,resource_id::text FROM platform_audit.management_requests WHERE request_id='res-known'",
+        )
+        .fetch_one(pool)
+        .await,
+        "RES-row",
+    );
+    assert_eq!(
+        (tenant.as_deref(), resource.as_deref()),
+        (Some(FILTER_TENANT), Some("res-1"))
+    );
+    assert_eq!(
+        fixed(
+            listed(
+                &owned,
+                EvidenceFilter {
+                    resource_id: Some("res-1".into()),
+                    ..Default::default()
+                }
+            )
+            .await,
+            "RES-filter"
+        ),
+        ["res-known"]
+    );
+    assert!(owned.ingest(&scoped("res-unknown", "res-2")).await.is_err());
+    assert!(
+        platform_only
+            .ingest(&scoped("res-none", "res-1"))
+            .await
+            .is_err()
+    );
+    named("RES001");
 }
 
 /// One page of the fixture tenant's correlated requests, by request ID; its total is the

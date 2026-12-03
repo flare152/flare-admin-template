@@ -110,6 +110,7 @@ fn seconds(ms: i64) -> u64 {
 pub fn store(s: &AppState) -> Postgres {
     Postgres {
         pool: s.pool.clone(),
+        host: s.iam.clone(),
     }
 }
 pub fn bound_store(s: &AppState) -> BoundStaffSessions {
@@ -118,6 +119,7 @@ pub fn bound_store(s: &AppState) -> BoundStaffSessions {
         s.staff_keys.signer.clone(),
         s.staff_keys.projection_keys.clone(),
         Arc::new(flare_admin_iam::api::RoleChangeOutbox),
+        s.iam.clone(),
     )
     .with_mfa_cipher(s.staff_keys.mfa_cipher.clone())
     .with_break_glass(s.staff_keys.break_glass.clone())

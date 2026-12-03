@@ -10,7 +10,7 @@
               "null"
             ]
           },
-          "app_id": {
+          "resource_id": {
             "type": [
               "string",
               "null"
@@ -91,7 +91,7 @@
         "required": [
           "request_id",
           "tenant_id",
-          "app_id",
+          "resource_id",
           "actor_id",
           "first_at",
           "last_at",
@@ -260,7 +260,7 @@
           },
           {
             "in": "query",
-            "name": "app_id",
+            "name": "resource_id",
             "required": false,
             "schema": {
               "type": "string"

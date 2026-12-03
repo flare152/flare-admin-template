@@ -22,15 +22,19 @@ pub async fn requests(
     Extension(a): Extension<Actor>,
     Query(filter): Query<flare_admin_audit::api::Filter>,
 ) -> ApiResult {
-    ok(flare_admin_audit::api::Store { pool: s.pool }
-        .requests(a.tenant_id.as_deref(), filter)
-        .await?)
+    ok(
+        flare_admin_audit::api::Store::new(s.pool, s.iam.resources.clone())
+            .requests(a.tenant_id.as_deref(), filter)
+            .await?,
+    )
 }
 pub async fn health(State(s): State<AppState>, Extension(a): Extension<Actor>) -> ApiResult {
     if a.tenant_id.is_some() {
         return Err(ApiError::forbidden());
     }
-    ok(flare_admin_audit::api::Store { pool: s.pool }
-        .health()
-        .await?)
+    ok(
+        flare_admin_audit::api::Store::new(s.pool, s.iam.resources.clone())
+            .health()
+            .await?,
+    )
 }

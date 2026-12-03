@@ -166,13 +166,20 @@ async fn business(pool: &PgPool, mode: u8) -> Check<()> {
         keys.signer.clone(),
         keys.projection_keys.clone(),
         outbox.clone(),
+        flare_admin::bootstrap::wire::iam::host().unwrap(),
     );
     let cipher = Arc::new(checked(
         MfaCipher::from_base64(&STANDARD.encode([73; 32])),
         "MFA cipher fixture",
     )?);
-    let owner = BoundStaffSessions::new(pool.clone(), keys.signer, keys.projection_keys, outbox)
-        .with_mfa_cipher(Some(cipher));
+    let owner = BoundStaffSessions::new(
+        pool.clone(),
+        keys.signer,
+        keys.projection_keys,
+        outbox,
+        flare_admin::bootstrap::wire::iam::host().unwrap(),
+    )
+    .with_mfa_cipher(Some(cipher));
     let first = checked(
         owner
             .login(&id, None, "owned-bootstrap-password", "first")
@@ -185,7 +192,10 @@ async fn business(pool: &PgPool, mode: u8) -> Check<()> {
             .await,
         "MFA second session",
     )?;
-    let identity = Postgres { pool: pool.clone() };
+    let identity = Postgres {
+        pool: pool.clone(),
+        host: flare_admin::bootstrap::wire::iam::host().unwrap(),
+    };
     let actor = checked(identity.authority(&id, None).await, "MFA actual actor")?.actor(&id);
     let before = snapshot(pool).await?;
     require(

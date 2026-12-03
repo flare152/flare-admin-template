@@ -316,7 +316,7 @@ CREATE TABLE platform_audit.management_events (
     source text NOT NULL,
     payload jsonb NOT NULL,
     tenant_id character varying(20),
-    app_id character varying(32),
+    resource_id character varying(64),
     received_at bigint DEFAULT public.ms_now() NOT NULL,
     actor_id text,
     at_ms bigint NOT NULL,
@@ -333,7 +333,7 @@ ALTER TABLE platform_audit.management_events OWNER TO platform_audit_owner;
 CREATE TABLE platform_audit.management_requests (
     request_id text NOT NULL,
     tenant_id character varying(20),
-    app_id character varying(32),
+    resource_id character varying(64),
     actor_id text,
     first_at bigint NOT NULL
 );
@@ -949,7 +949,7 @@ CREATE VIEW platform_audit.management_request_summaries WITH (security_invoker='
     COALESCE(m.tenant_id, ( SELECT max((e.tenant_id)::text) AS max
            FROM platform_audit.management_events e
           WHERE (e.request_id = m.request_id)))::character varying(20) AS tenant_id,
-    m.app_id,
+    m.resource_id,
     COALESCE(m.actor_id, ( SELECT max(e.actor_id) AS max
            FROM platform_audit.management_events e
           WHERE (e.request_id = m.request_id))) AS actor_id,
@@ -1391,14 +1391,14 @@ ALTER TABLE ONLY platform_kernel.flare_jobs
 -- Name: management_critical_login_feed; Type: INDEX; Schema: platform_audit; Owner: platform_audit_owner
 --
 
-CREATE INDEX management_critical_login_feed ON platform_audit.management_events USING btree (received_at DESC, request_id DESC) WHERE ((tenant_id IS NULL) AND (app_id IS NULL) AND (phase = 'effect'::text) AND (source = 'platform-iam'::text) AND ((payload ->> 'event'::text) = 'flare.audit.break_glass_login.v1'::text));
+CREATE INDEX management_critical_login_feed ON platform_audit.management_events USING btree (received_at DESC, request_id DESC) WHERE ((tenant_id IS NULL) AND (resource_id IS NULL) AND (phase = 'effect'::text) AND (source = 'platform-iam'::text) AND ((payload ->> 'event'::text) = 'flare.audit.break_glass_login.v1'::text));
 
 
 --
 -- Name: management_requests_scope; Type: INDEX; Schema: platform_audit; Owner: platform_audit_owner
 --
 
-CREATE INDEX management_requests_scope ON platform_audit.management_requests USING btree (tenant_id, app_id, request_id);
+CREATE INDEX management_requests_scope ON platform_audit.management_requests USING btree (tenant_id, resource_id, request_id);
 
 
 --

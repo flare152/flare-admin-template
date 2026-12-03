@@ -2,13 +2,14 @@
 //! Exact permission grants only; navigation hierarchy never grants authority.
 use crate::domain::aggregate::rbac::permission_catalog::PermissionCatalog;
 use crate::domain::aggregate::rbac::role_binding::BindingScope;
+use crate::domain::ports::IamHost;
 use crate::domain::{
     Actor, aggregate::staff_authority::StaffAuthority, credential_change_required,
 };
 use crate::infrastructure::postgres_write::role_bundle::{
     Bundle, IamKeys, MAX_PERMISSIONS_PER_ROLE, RoleBundleTransaction,
 };
-use flare_admin_kernel::{Error, Result};
+use flare_admin_kernel::{Error, InTx, Result, resources};
 use serde::Deserialize;
 use sqlx::{Postgres, Row, Transaction};
 use std::collections::BTreeSet;
@@ -59,6 +60,24 @@ pub async fn staff_authority(
         .map_err(|_| Error::Unavailable)?;
     if authority.role_ids.len() > 128 {
         return Err(Error::bad("staff role count exceeds token contract"));
+    }
+    Ok(authority)
+}
+
+/// [`staff_authority`] completed by the host in the same transaction: a tenant scope also
+/// carries the resource ids the tenant owns (`IamHost::resources`). Sessions, delegations and
+/// HTTP authentication read this; permission checks for IAM's own writes read
+/// [`staff_authority`].
+pub async fn extended_authority(
+    tx: &mut Transaction<'static, Postgres>,
+    host: &IamHost,
+    subject: &str,
+    scope: &BindingScope,
+) -> Result<StaffAuthority> {
+    let mut authority = staff_authority(tx, subject, scope).await?;
+    if let BindingScope::Tenant(tenant) = scope {
+        authority.resource_ids =
+            resources::owned_by(host.resources.as_ref(), &mut InTx::new(tx), tenant).await?;
     }
     Ok(authority)
 }

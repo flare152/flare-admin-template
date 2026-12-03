@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 #[derive(Clone)]
 pub struct Postgres {
     pub pool: sqlx::PgPool,
+    pub host: crate::domain::ports::IamHost,
 }
 #[async_trait]
 impl StaffAuthorityReadModel for Postgres {
@@ -20,7 +21,8 @@ impl StaffAuthorityReadModel for Postgres {
     }
 }
 impl Postgres {
-    /// One authoritative snapshot, shared by HTTP authentication and PAT introspection.
+    /// One authoritative snapshot, shared by HTTP authentication and PAT introspection; it
+    /// carries what the host adds (`extended_authority`).
     pub async fn authority(
         &self,
         subject: &str,
@@ -33,8 +35,8 @@ impl Postgres {
             .unwrap_or(crate::domain::aggregate::rbac::role_binding::BindingScope::Platform);
         let mut tx = self.pool.begin().await.map_err(map_error)?;
         let authority =
-            crate::infrastructure::postgres_write::rbac::pg::role_bindings::staff_authority(
-                &mut tx, subject, &scope,
+            crate::infrastructure::postgres_write::rbac::pg::role_bindings::extended_authority(
+                &mut tx, &self.host, subject, &scope,
             )
             .await?;
         if authority.role_ids.is_empty() && !authority.must_change_password {

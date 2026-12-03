@@ -6,6 +6,7 @@ use flare_admin_iam::api::role_bindings as store;
 use flare_admin_iam::api::{IamKeys, RoleBundleTransaction};
 use flare_admin_iam::api::{StaffResources, StaffSessionIdentity};
 use flare_admin_kernel::api::Error;
+use flare_admin_kernel::api::{InTx, resources::TenantResources};
 use sqlx::{Connection, PgConnection, PgPool};
 use std::sync::Arc;
 use std::time::Duration;
@@ -219,6 +220,44 @@ async fn run() -> Check<()> {
             .await
             .is_err(),
         "BIND tenant employee became platform staff",
+    )?;
+    // The host completes a tenant authority with the resources it owns, read in the same
+    // transaction; a port that breaks its contract fails closed.
+    let base = check(flare_admin::bootstrap::wire::iam::host(), "BIND host")?;
+    let hosted = |resources: Arc<dyn TenantResources>| flare_admin_iam::api::IamHost {
+        resources,
+        ..base.clone()
+    };
+    let extended = check(
+        store::extended_authority(
+            &mut tx,
+            &hosted(Arc::new(Owned(&["a", "b"]))),
+            "2203",
+            &tenant,
+        )
+        .await,
+        "BIND extended authority failed",
+    )?;
+    require(
+        extended.resource_ids == ["a", "b"] && extended.permissions == authority.permissions,
+        "BIND extended authority lost the tenant's resources",
+    )?;
+    require(
+        store::extended_authority(&mut tx, &base, "2203", &tenant)
+            .await
+            .is_ok_and(|a| a.resource_ids.is_empty()),
+        "BIND no-op resources added ids",
+    )?;
+    require(
+        store::extended_authority(
+            &mut tx,
+            &hosted(Arc::new(Owned(&["b", "a"]))),
+            "2203",
+            &tenant,
+        )
+        .await
+        .is_err(),
+        "BIND unsorted resources accepted",
     )?;
     check(tx.rollback().await, "BIND authority rollback failed")?;
     pass("BIND003");
@@ -759,6 +798,7 @@ async fn run() -> Check<()> {
         crypto.signer.clone(),
         keys.clone(),
         Arc::new(Outbox),
+        flare_admin::bootstrap::wire::iam::host().unwrap(),
     ));
     let before = dump(&pool).await?;
     for (tenant_id, presented) in [
@@ -1244,5 +1284,36 @@ async fn execute_in(tx: &mut sqlx::Transaction<'_, sqlx::Postgres>, sql: &str) -
 async fn role_bindings_target_real_pg() {
     if let Err(id) = run().await {
         panic!("{id}");
+    }
+}
+
+/// Owns the listed resources for tenant 2101, after reading that tenant in the caller's snapshot.
+struct Owned(&'static [&'static str]);
+#[async_trait::async_trait]
+impl TenantResources for Owned {
+    async fn owned_by(
+        &self,
+        tx: &mut InTx<'_>,
+        tenant: &str,
+    ) -> flare_admin_kernel::api::Result<Vec<String>> {
+        let known: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM platform_catalog_read.tenants WHERE id=$1)",
+        )
+        .bind(tenant)
+        .fetch_one(&mut **tx.transaction())
+        .await
+        .map_err(|_| Error::Unavailable)?;
+        Ok(if known && tenant == "2101" {
+            self.0.iter().map(|id| id.to_string()).collect()
+        } else {
+            Vec::new()
+        })
+    }
+    async fn owner(
+        &self,
+        _tx: &mut InTx<'_>,
+        _resource: &str,
+    ) -> flare_admin_kernel::api::Result<Option<String>> {
+        Ok(None)
     }
 }

@@ -9,7 +9,10 @@ use crate::domain::aggregate::staff_session::{
     AllResources, StaffAccessWindow, StaffResources, StaffSessionIdentity, StaffSessionSigner,
 };
 use crate::domain::fingerprint;
-use crate::infrastructure::postgres_write::rbac::pg::role_bindings::staff_authority;
+use crate::domain::ports::IamHost;
+use crate::infrastructure::postgres_write::rbac::pg::role_bindings::{
+    extended_authority, staff_authority,
+};
 use crate::{
     application::handlers::command::staff_sessions::random_nonce,
     domain::aggregate::refresh_lifetime::RefreshLifetime,
@@ -58,6 +61,7 @@ pub struct BoundStaffSessions {
     outbox: Arc<dyn ProjectionOutbox>,
     mfa_cipher: Option<Arc<super::super::adapters::mfa_cipher_aes::MfaCipher>>,
     break_glass: break_glass::Policy,
+    host: IamHost,
 }
 impl BoundStaffSessions {
     pub fn new(
@@ -65,8 +69,10 @@ impl BoundStaffSessions {
         signer: Arc<StaffSessionSigner>,
         keys: IamKeys,
         outbox: Arc<dyn ProjectionOutbox>,
+        host: IamHost,
     ) -> Self {
         Self {
+            host,
             pool,
             signer,
             keys,
@@ -129,7 +135,7 @@ impl BoundStaffSessions {
         fence
             .prepare_persisted(&self.keys, self.outbox.as_ref(), false)
             .await?;
-        let authority = current(&mut tx, subject, home.as_deref()).await?;
+        let authority = current(&mut tx, &self.host, subject, home.as_deref()).await?;
         let issued = self
             .issue_login_in_tx(&mut tx, subject, authority, attempt_key, None)
             .await?;
@@ -263,7 +269,7 @@ impl BoundStaffSessions {
         fence
             .prepare_persisted(&self.keys, self.outbox.as_ref(), false)
             .await?;
-        let authority = current(&mut tx, &subject, home.as_deref()).await?;
+        let authority = current(&mut tx, &self.host, &subject, home.as_deref()).await?;
         let issued = self.sign(
             &subject,
             authority,
@@ -367,7 +373,7 @@ impl BoundStaffSessions {
         if home != actor.tenant_id {
             return Err(Error::Unauthorized);
         }
-        current(fence.transaction(), &actor.id, home.as_deref()).await?;
+        current(fence.transaction(), &self.host, &actor.id, home.as_deref()).await?;
         let old_email: Option<String> =
             sqlx::query_scalar("SELECT email FROM platform_iam.flare_iam_employees WHERE id=$1")
                 .bind(&actor.id)
@@ -591,17 +597,31 @@ async fn lock_employee(
     .map_err(|_| Error::Unavailable)?
     .ok_or(Error::Unauthorized)
 }
-async fn current(
+/// The home-scope authority with catalog codes only, for checks that issue nothing.
+async fn current_codes(
     tx: &mut Transaction<'_, Postgres>,
     subject: &str,
     home: Option<&str>,
 ) -> Result<StaffAuthority> {
-    let scope = home
+    staff_authority(tx, subject, &home_scope(home)?).await
+}
+
+fn home_scope(home: Option<&str>) -> Result<BindingScope> {
+    Ok(home
         .map(BindingScope::tenant)
         .transpose()
         .map_err(|_| Error::Unauthorized)?
-        .unwrap_or(BindingScope::Platform);
-    staff_authority(tx, subject, &scope).await
+        .unwrap_or(BindingScope::Platform))
+}
+
+/// The home-scope authority a session or delegation is issued from.
+async fn current(
+    tx: &mut Transaction<'static, Postgres>,
+    host: &IamHost,
+    subject: &str,
+    home: Option<&str>,
+) -> Result<StaffAuthority> {
+    extended_authority(tx, host, subject, &home_scope(home)?).await
 }
 
 async fn still_valid(tx: &mut Transaction<'_, Postgres>, expires_at: i64) -> Result<()> {

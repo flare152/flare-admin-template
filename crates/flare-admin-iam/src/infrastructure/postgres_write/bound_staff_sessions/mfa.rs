@@ -238,7 +238,7 @@ pub(in crate::infrastructure) async fn lock_interactive(
     allow_password_change: bool,
 ) -> Result<(i64, String)> {
     lock_employee(tx, subject).await?;
-    let authority = current(tx, subject, tenant).await?;
+    let authority = current_codes(tx, subject, tenant).await?;
     if authority.must_change_password {
         if !allow_password_change {
             return Err(Error::Forbidden);
@@ -312,7 +312,7 @@ impl BoundStaffSessions {
         {
             return Err(Error::Unauthorized);
         }
-        let authority = current(&mut tx, subject, tenant).await?;
+        let authority = current_codes(&mut tx, subject, tenant).await?;
         let c = credential(&mut tx, subject)
             .await?
             .filter(|c| c.enabled.is_some())
@@ -379,7 +379,8 @@ impl BoundStaffSessions {
         let row=sqlx::query("SELECT * FROM platform_iam.flare_staff_mfa_challenges WHERE challenge_hash=$1 FOR UPDATE")
             .bind(&hash).fetch_one(&mut **fence.transaction()).await.map_err(|_|Error::Unavailable)?;
         let tenant: Option<String> = row.get("scope_tenant_id");
-        let authority = current(fence.transaction(), &subject, tenant.as_deref()).await?;
+        let authority =
+            current(fence.transaction(), &self.host, &subject, tenant.as_deref()).await?;
         let now = authority.now_ms;
         let c = credential(fence.transaction(), &subject)
             .await?
@@ -437,7 +438,7 @@ impl BoundStaffSessions {
         fence
             .prepare_persisted(&self.keys, self.outbox.as_ref(), false)
             .await?;
-        let authority = current(&mut tx, &subject, tenant.as_deref()).await?;
+        let authority = current(&mut tx, &self.host, &subject, tenant.as_deref()).await?;
         let issued = self
             .issue_login_in_tx(
                 &mut tx,

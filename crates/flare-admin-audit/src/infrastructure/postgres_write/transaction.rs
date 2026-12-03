@@ -54,7 +54,7 @@ pub async fn break_glass_login(
     };
     let bytes = serde_json::to_vec(&event).map_err(|_| Error::Unavailable)?;
     Event::parse(&bytes, "flare.audit.v1.platform")?;
-    Store::ingest_in(tx, &event, None, false).await?;
+    Store::ingest_in(tx, &event, None, false, None).await?;
     Ok(())
 }
 /// Password/MFA challenges have no authenticated HTTP actor yet. Correlate the
@@ -123,7 +123,7 @@ async fn identity_aggregate_effect(
     };
     let bytes = serde_json::to_vec(&event).map_err(|_| Error::Unavailable)?;
     Event::parse(&bytes, "flare.audit.v1.platform")?;
-    Store::ingest_in(tx, &event, tenant, false).await?;
+    Store::ingest_in(tx, &event, tenant, false, None).await?;
     Ok(())
 }
 /// Actual worker lease identity, not the recipient, an invented API Key or a
@@ -155,7 +155,7 @@ pub async fn staff_mail_delivery(
     };
     let bytes = serde_json::to_vec(&event).map_err(|_| Error::Unavailable)?;
     Event::parse(&bytes, "flare.audit.v1.platform")?;
-    Store::ingest_in(tx, &event, tenant, false).await?;
+    Store::ingest_in(tx, &event, tenant, false, None).await?;
     Ok(())
 }
 impl WriteContext {
@@ -172,7 +172,7 @@ impl WriteContext {
 pub async fn record_current(
     tx: &mut Transaction<'_, Postgres>,
     tenant: Option<&str>,
-    app: Option<&str>,
+    resource: Option<&str>,
     aggregate: &str,
     id: &str,
     action: &str,
@@ -180,14 +180,14 @@ pub async fn record_current(
     let actor = WriteContext::capture()
         .map(|c| c.actor_id)
         .unwrap_or_default();
-    record(tx, &actor, tenant, app, aggregate, id, action).await
+    record(tx, &actor, tenant, resource, aggregate, id, action).await
 }
 
 pub async fn record(
     tx: &mut Transaction<'_, Postgres>,
     actor: &str,
     tenant: Option<&str>,
-    app: Option<&str>,
+    resource: Option<&str>,
     aggregate: &str,
     id: &str,
     action: &str,
@@ -196,7 +196,7 @@ pub async fn record(
         return super::super::postgres_read::jobs::effect(
             tx,
             tenant,
-            app,
+            resource,
             aggregate,
             id,
             action,
@@ -216,12 +216,13 @@ pub async fn record(
         .fetch_one(&mut **tx)
         .await
         .map_err(|_| Error::Unavailable)?;
-    let event = staff_effect(&context, at_ms, app, aggregate, id, action);
+    let event = staff_effect(&context, at_ms, resource, aggregate, id, action);
     // Same strict payload boundary as consumed events; never serialize a body,
     // password, token, role bundle or arbitrary domain object into audit JSON.
     let payload = serde_json::to_vec(&event).map_err(|_| Error::Unavailable)?;
     Event::parse(&payload, &format!("flare.audit.v1.{}", event.scope()))?;
-    Store::ingest_in(tx, &event, tenant, false).await?;
+    // The writer changed the resource in this transaction and states its owning tenant.
+    Store::ingest_in(tx, &event, tenant, false, tenant).await?;
     Ok(())
 }
 
@@ -230,7 +231,7 @@ pub async fn record(
 fn staff_effect(
     context: &WriteContext,
     at_ms: i64,
-    app: Option<&str>,
+    resource: Option<&str>,
     aggregate: &str,
     id: &str,
     action: &str,
@@ -238,7 +239,7 @@ fn staff_effect(
     Event::Effect {
         request_id: context.request_id.clone(),
         at_ms,
-        scope: app.unwrap_or("platform").into(),
+        scope: resource.unwrap_or("platform").into(),
         source: "platform".into(),
         actor_id: context.actor_id.clone(),
         actor_type: "staff".into(),
@@ -260,7 +261,7 @@ mod tests {
             request_id: id.into(),
             actor_id: "11".into(),
             actor_tenant: Some("101".into()),
-            permission: Some("catalog:applications:create".into()),
+            permission: Some("catalog:resources:create".into()),
             reason: None,
         }
     }
@@ -270,7 +271,7 @@ mod tests {
             reason: Some("停用测试".into()),
             ..context("stated")
         };
-        let effect = staff_effect(&stated, 7, Some("201"), "application", "201", "suspended");
+        let effect = staff_effect(&stated, 7, Some("201"), "resource", "201", "suspended");
         let payload = serde_json::to_vec(&effect).unwrap();
         Event::parse(&payload, "flare.audit.v1.201").unwrap();
         let payload: serde_json::Value = serde_json::from_slice(&payload).unwrap();

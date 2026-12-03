@@ -73,6 +73,7 @@ pub async fn run(
         keys.signer.clone(),
         keys.projection_keys.clone(),
         outbox.clone(),
+        flare_admin::bootstrap::wire::iam::host().unwrap(),
     )
     .with_mfa_cipher(Some(Arc::new(checked(
         MfaCipher::from_base64(&STANDARD.encode([73; 32])),
@@ -80,7 +81,10 @@ pub async fn run(
     )?)));
     let manager =
         StaffManagementCommandHandler::new(pool.clone(), keys.projection_keys.clone(), outbox);
-    let identity = Postgres { pool: pool.clone() };
+    let identity = Postgres {
+        pool: pool.clone(),
+        host: flare_admin::bootstrap::wire::iam::host().unwrap(),
+    };
     let reviewer = checked(
         identity.authority(owner_id, None).await,
         "JTP actual reviewer",

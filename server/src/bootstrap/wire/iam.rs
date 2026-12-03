@@ -1,14 +1,17 @@
 use flare_admin_iam::api::{IamHost, IamKeys, PermissionCatalog, role_bundle};
+use flare_admin_kernel::api::resources::NoResources;
 use std::sync::Arc;
 
 /// The template's permission catalog, exported from the route table (`make contract`).
 pub const PERMISSION_CATALOG: &str =
     include_str!("../../../../contracts/admin/permissions.catalog.json");
 
-/// IAM's host: the template's own catalog. Built once per process.
+/// IAM's host: the template's own catalog and the no-op extension ports (the template owns no
+/// tenant resources). Built once per process.
 pub fn host() -> anyhow::Result<IamHost> {
     Ok(IamHost {
         catalog: Arc::new(PermissionCatalog::parse(PERMISSION_CATALOG)?),
+        resources: Arc::new(NoResources),
     })
 }
 
