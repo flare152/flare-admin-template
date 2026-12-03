@@ -64,6 +64,44 @@ fn job(name: &str, global: bool) -> Job {
         params: json!({"fixture":"KJPG"}),
     }))
 }
+/// A job names a handler registered for its own scope: an unregistered handler, a platform-only
+/// handler on a tenant job and a tenant-only handler on a platform job are refused by the
+/// database. `dictionary.statistics` is the fixture's tenant handler.
+async fn handlers_registered(pool: &PgPool) {
+    let registered: Vec<(String, bool)> = db(sqlx::query_as(
+        "SELECT handler::text,platform FROM platform_kernel.job_handlers ORDER BY 1",
+    )
+    .fetch_all(pool)
+    .await);
+    assert!(
+        registered.contains(&("dictionary.statistics".into(), false))
+            && registered.contains(&("system.heartbeat".into(), true)),
+        "KJPG requires the fixture's tenant handler"
+    );
+    for (owner, handler) in [
+        ("*", "kjpg.unregistered"),
+        ("1", "kjpg.unregistered"),
+        ("1", "system.heartbeat"),
+        ("*", "dictionary.statistics"),
+    ] {
+        let mut tx = db(pool.begin().await);
+        let refused = sqlx::query("INSERT INTO platform_kernel.flare_jobs(tenant_id,name,handler,cron,next_run_at) VALUES($1,'kjpg-refused',$2,'0 * * * * *',0)")
+            .bind(owner)
+            .bind(handler)
+            .execute(&mut *tx)
+            .await;
+        db(tx.rollback().await);
+        assert!(
+            refused
+                .as_ref()
+                .err()
+                .and_then(|error| error.as_database_error())
+                .and_then(|error| error.code())
+                .is_some_and(|code| code == "23503"),
+            "KJPG {owner}/{handler} must be refused by the handler registry"
+        );
+    }
+}
 fn tenant(id: &str) -> TenantId {
     ok(TenantId::new(id))
 }
@@ -380,10 +418,12 @@ async fn run() {
         .is_ok(),
         "KJPG requires this build's initial model"
     );
-    // The tenant reference crosses contexts, so it is checked by the adapters, not a foreign key.
-    let (constraints, foreign): (i64, i64) = db(sqlx::query_as("SELECT count(*) FILTER (WHERE conname IN ('flare_jobs_owner_valid','flare_jobs_handler_scope')),count(*) FILTER (WHERE contype='f') FROM pg_constraint WHERE conrelid='platform_kernel.flare_jobs'::regclass").fetch_one(&pool).await);
+    // The tenant reference crosses contexts, so it is checked by the adapters, not a foreign
+    // key; the only foreign key is the kernel's own handler registry.
+    let (constraints, foreign): (i64, i64) = db(sqlx::query_as("SELECT count(*) FILTER (WHERE conname IN ('flare_jobs_owner_valid','flare_jobs_handler_registered')),count(*) FILTER (WHERE contype='f' AND confrelid<>'platform_kernel.job_handlers'::regclass) FROM pg_constraint WHERE conrelid='platform_kernel.flare_jobs'::regclass").fetch_one(&pool).await);
     assert!(constraints == 2, "KJPG initial constraints must remain");
     assert!(foreign == 0, "KJPG no cross-context foreign key");
+    handlers_registered(&pool).await;
     let mut denied_ddl = db(pool.begin().await);
     let denied = sqlx::query("CREATE TABLE platform_kernel.kjpg_denied_probe(value integer)")
         .execute(&mut *denied_ddl)

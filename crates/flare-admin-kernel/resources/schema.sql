@@ -120,6 +120,20 @@ CREATE TABLE platform_kernel.flare_job_runs (
 ALTER TABLE platform_kernel.flare_job_runs OWNER TO platform_kernel_owner;
 
 --
+-- Name: job_handlers; Type: TABLE; Schema: platform_kernel; Owner: platform_kernel_owner
+--
+-- The job handlers the host registers, each for platform jobs or for tenant jobs. Each context
+-- seeds the rows of the handlers it owns; a job names a registered handler of its own scope.
+
+CREATE TABLE platform_kernel.job_handlers (
+    handler character varying(128) NOT NULL,
+    platform boolean NOT NULL
+);
+
+
+ALTER TABLE platform_kernel.job_handlers OWNER TO platform_kernel_owner;
+
+--
 -- Name: flare_jobs; Type: TABLE; Schema: platform_kernel; Owner: platform_kernel_owner
 --
 
@@ -138,7 +152,7 @@ CREATE TABLE platform_kernel.flare_jobs (
     created_at bigint DEFAULT public.ms_now() CONSTRAINT sys_jobs_created_at_not_null NOT NULL,
     updated_at bigint DEFAULT public.ms_now() CONSTRAINT sys_jobs_updated_at_not_null NOT NULL,
     tenant_ref character varying(20) GENERATED ALWAYS AS (NULLIF((tenant_id)::text, '*'::text)) STORED,
-    CONSTRAINT flare_jobs_handler_scope CHECK ((((tenant_id)::text = '*'::text) = ((handler)::text = ANY ((ARRAY['system.heartbeat'::character varying, 'role_bundle_publish'::character varying, 'iam_retention'::character varying])::text[])))),
+    is_platform boolean GENERATED ALWAYS AS (((tenant_id)::text = '*'::text)) STORED,
     CONSTRAINT flare_jobs_owner_valid CHECK ((((tenant_id)::text = '*'::text) OR ((tenant_id)::text ~ '^[0-9]{1,20}$'::text)))
 );
 
@@ -267,6 +281,22 @@ ALTER TABLE ONLY platform_kernel.flare_command_idempotency
 
 
 --
+-- Name: job_handlers job_handlers_pkey; Type: CONSTRAINT; Schema: platform_kernel; Owner: platform_kernel_owner
+--
+
+ALTER TABLE ONLY platform_kernel.job_handlers
+    ADD CONSTRAINT job_handlers_pkey PRIMARY KEY (handler, platform);
+
+
+--
+-- Name: flare_jobs flare_jobs_handler_registered; Type: FK CONSTRAINT; Schema: platform_kernel; Owner: platform_kernel_owner
+--
+
+ALTER TABLE ONLY platform_kernel.flare_jobs
+    ADD CONSTRAINT flare_jobs_handler_registered FOREIGN KEY (handler, is_platform) REFERENCES platform_kernel.job_handlers(handler, platform);
+
+
+--
 -- Name: flare_jobs sys_jobs_pkey; Type: CONSTRAINT; Schema: platform_kernel; Owner: platform_kernel_owner
 --
 
@@ -357,6 +387,15 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE platform_kernel.flare_job_runs TO pla
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE platform_kernel.flare_command_idempotency TO platform_api;
 GRANT SELECT ON TABLE platform_kernel.flare_command_idempotency TO platform_reader;
+
+
+--
+-- Name: TABLE job_handlers; Type: ACL; Schema: platform_kernel; Owner: platform_kernel_owner
+--
+
+GRANT SELECT ON TABLE platform_kernel.job_handlers TO platform_api;
+GRANT SELECT ON TABLE platform_kernel.job_handlers TO platform_reader;
+GRANT SELECT ON TABLE platform_kernel.job_handlers TO platform_worker;
 
 
 --

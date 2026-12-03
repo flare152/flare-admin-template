@@ -222,6 +222,62 @@ mod tests {
         }
     }
 
+    /// Each context seeded its own handlers, and the registry holds the database invariant: an
+    /// unregistered handler, a platform-only handler on a tenant job and a tenant-only handler
+    /// on a platform job are all refused. Rolled back.
+    async fn handler_registry(migrator: &PgPool) {
+        let registered: Vec<(String, bool)> = sqlx::query_as(
+            "SELECT handler::text,platform FROM platform_kernel.job_handlers ORDER BY 1",
+        )
+        .fetch_all(migrator)
+        .await
+        .unwrap();
+        assert_eq!(
+            registered,
+            [
+                ("iam_retention".into(), true),
+                ("role_bundle_publish".into(), true),
+                ("system.heartbeat".into(), true),
+            ]
+        );
+        let mut tx = migrator.begin().await.unwrap();
+        sqlx::query(
+            "INSERT INTO platform_kernel.job_handlers VALUES('initial.tenant_probe',false)",
+        )
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        let insert = "INSERT INTO platform_kernel.flare_jobs(tenant_id,name,handler,cron,next_run_at) VALUES($1,$2,$3,'0 * * * * *',0)";
+        for (owner, handler, accepted) in [
+            ("1", "initial.tenant_probe", true),
+            ("*", "initial.unregistered", false),
+            ("1", "initial.unregistered", false),
+            ("1", "system.heartbeat", false),
+            ("*", "initial.tenant_probe", false),
+        ] {
+            let mut probe = sqlx::Acquire::begin(&mut *tx).await.unwrap();
+            let result = sqlx::query(insert)
+                .bind(owner)
+                .bind(format!("probe-{owner}-{handler}"))
+                .bind(handler)
+                .execute(&mut *probe)
+                .await;
+            probe.rollback().await.unwrap();
+            let refused = result
+                .as_ref()
+                .err()
+                .and_then(|error| error.as_database_error())
+                .and_then(|error| error.code())
+                .is_some_and(|code| code == "23503");
+            assert_eq!(
+                (result.is_ok(), refused),
+                (accepted, !accepted),
+                "{owner}/{handler}"
+            );
+        }
+        tx.rollback().await.unwrap();
+    }
+
     #[tokio::test]
     #[ignore = "requires a fresh owned local initial-schema PG cluster"]
     async fn fresh_schema_atomic_bootstrap_and_runtime_purposes() {
@@ -331,6 +387,7 @@ mod tests {
             3,
             "every platform-only handler of seeds.sql"
         );
+        handler_registry(&migrator).await;
         assert_eq!(
             sqlx::query_scalar::<_, i64>("SELECT count(*) FROM platform_iam.flare_iam_employees")
                 .fetch_one(&migrator)

@@ -1,9 +1,7 @@
 -- System rows of platform_kernel only: no employee, tenant or business data.
 
--- The registered platform-only handlers. Editable through the normal API.
+-- The kernel's own platform handler (`jobs::Heartbeat`) and its default job, editable through
+-- the normal API. A host that runs these seeds registers `Heartbeat` in its job registry.
+INSERT INTO platform_kernel.job_handlers(handler,platform) VALUES ('system.heartbeat',true);
 INSERT INTO platform_kernel.flare_jobs(tenant_id,name,handler,cron,enabled,next_run_at)
- SELECT '*',name,handler,cron,true,public.ms_now()+5000 FROM (VALUES
- ('系统心跳检查','system.heartbeat','0 */5 * * * *'),
- ('角色权限包发布','role_bundle_publish','*/5 * * * * *'),
- ('员工会话与登录记录清理','iam_retention','0 30 3 * * *')
- ) AS defaults(name,handler,cron);
+ VALUES ('*','系统心跳检查','system.heartbeat','0 */5 * * * *',true,public.ms_now()+5000);

@@ -183,6 +183,9 @@ def suites(platform, bare, scratch):
 
     def scheduler():
         database, owner, migrator, runtime = context("kj")
+        # The template registers no tenant job handler; the scheduler test needs one.
+        platform.psql("INSERT INTO platform_kernel.job_handlers(handler,platform)"
+                      " VALUES('dictionary.statistics',false);", database)
         return {"PLATFORM_CONTEXT_TEST_DATABASE_URL": platform.url(runtime, database),
                 "PLATFORM_CONTEXT_TEST_OWNER": owner,
                 "PLATFORM_CONTEXT_TEST_DATABASE_OWNER": migrator}

@@ -64,7 +64,7 @@ make web
 
 ## 注册任务处理器
 
-实现 `flare_admin_kernel::api::scheduler::application::TaskHandler`，提供 code、label、scope 和 execute(&Claim)，在 `server/src/bootstrap/wire/scheduler.rs` 的 registry 注册，并把处理器码加入 `crates/flare-admin-kernel/resources/schema.sql` 中 `flare_jobs_handler_scope` 约束（平台级任务同时在 `crates/flare-admin-kernel/resources/seeds.sql` 给出默认行）。任务下拉列表与校验共用注册表。
+实现 `flare_admin_kernel::api::scheduler::application::TaskHandler`，提供 code、label、scope 和 execute(&Claim)，在 `server/src/bootstrap/wire/scheduler.rs` 的 registry 注册，并在拥有它的上下文的 `resources/seeds.sql` 里登记 `platform_kernel.job_handlers(handler, platform)` 一行（平台级任务同时给出默认任务行），任务的处理器与范围由数据库外键 `flare_jobs_handler_registered` 校验。任务下拉列表与校验共用注册表。
 
 Claim 包含可信的租户、run_id、params。处理器调用其他模块的应用接口，不越界查询表、不执行用户提交的 shell/SQL。参数解析为有类型 DTO 并验证；副作用以 run_id 或业务唯一键去重。
 
