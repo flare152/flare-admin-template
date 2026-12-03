@@ -45,6 +45,29 @@ const REQUESTS: &str = "WITH j AS (SELECT COALESCE(m.request_id,l.request_id) re
 /// `$1` tenant, `$2` resource, `$3` actor, `$4` request ID, `$5`/`$6` time range, `$7`
 /// methods, `$8` states, `$9` keyword. `position` keeps `%` and `_` literal, unlike `ILIKE`.
 const CONDITION: &str = "($1::text IS NULL OR r.tenant_id=$1) AND ($2::text IS NULL OR EXISTS(SELECT 1 FROM platform_audit.management_events e WHERE e.request_id=r.request_id AND e.resource_id=$2)) AND ($3::text IS NULL OR r.actor_id=$3) AND ($4::text IS NULL OR r.request_id=$4) AND ($5::bigint IS NULL OR r.last_at>=$5) AND ($6::bigint IS NULL OR r.last_at<=$6) AND ($7::text[] IS NULL OR r.request->>'method'=ANY($7)) AND ($8::text[] IS NULL OR r.state=ANY($8)) AND ($9::text IS NULL OR position(lower($9) in lower(r.request_id))>0 OR position(lower($9) in lower(r.request->>'path'))>0 OR position(lower($9) in lower(r.request->>'actor_name'))>0 OR position(lower($9) in lower(r.request->>'reason'))>0 OR EXISTS(SELECT 1 FROM platform_audit.management_events e WHERE e.request_id=r.request_id AND e.phase='effect' AND (position(lower($9) in lower(e.payload->>'aggregate_id'))>0 OR position(lower($9) in lower(e.payload->>'reason'))>0)))";
+/// A resource an audit effect is scoped to, with the host port that says which tenant owns
+/// it. Writers never state the owner of a resource themselves.
+pub struct ResourceScope<'a> {
+    pub id: &'a str,
+    pub owners: &'a dyn TenantResources,
+}
+
+/// The tenant that owns `scope`'s resource, read through the host port in `tx`; `None` for a
+/// platform-scoped write. An unknown resource is refused.
+pub(crate) async fn resource_owner(
+    tx: &mut Transaction<'static, Postgres>,
+    scope: Option<&ResourceScope<'_>>,
+) -> Result<Option<String>> {
+    let Some(scope) = scope else {
+        return Ok(None);
+    };
+    let id = flare_admin_kernel::resources::resource_id(scope.id)?;
+    let owner = scope.owners.owner(&mut InTx::new(tx), id).await?;
+    owner
+        .map(Some)
+        .ok_or_else(|| Error::bad("audit resource is unknown"))
+}
+
 /// The resource an event is scoped to; `None` for the platform scope.
 fn resource(event: &Event) -> Option<&str> {
     (event.scope() != "platform").then_some(event.scope())

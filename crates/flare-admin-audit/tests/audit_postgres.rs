@@ -894,10 +894,16 @@ async fn filter_requests(pool: PgPool) {
 /// stands alone, a staff change joins its request, a resource change lands under its owner, and
 /// an action outside the recording context is refused before anything is written.
 async fn recorded_changes(pool: &PgPool) {
-    use flare_admin_audit::infrastructure::postgres_write::transaction::{
-        Change, WriteContext, record_change,
+    use flare_admin_audit::infrastructure::postgres_write::{
+        events::ResourceScope,
+        transaction::{Change, WriteContext, record, record_change},
     };
-    let change = |action: &'static str, resource: Option<(&'static str, &'static str)>| Change {
+    static OWNERS: OneResource = OneResource;
+    let scoped = |id: &'static str| ResourceScope {
+        id,
+        owners: &OWNERS,
+    };
+    let change = |action: &'static str, resource: Option<ResourceScope<'static>>| Change {
         action,
         aggregate: "change_set",
         aggregate_id: "cs-1",
@@ -905,6 +911,13 @@ async fn recorded_changes(pool: &PgPool) {
         summary: "items=2",
         affected: 2,
         resource,
+    };
+    let staff = || WriteContext {
+        request_id: "chg-refused".into(),
+        actor_id: "9801".into(),
+        actor_tenant: None,
+        permission: None,
+        reason: None,
     };
     let mut tx = fixed(pool.begin().await, "CHG-begin");
     fixed(
@@ -921,7 +934,7 @@ async fn recorded_changes(pool: &PgPool) {
         }
         .run(record_change(
             &mut tx,
-            change("signing.published", Some(("res-1", FILTER_TENANT))),
+            change("signing.published", Some(scoped("res-1"))),
             "signing",
         ))
         .await,
@@ -932,6 +945,34 @@ async fn recorded_changes(pool: &PgPool) {
             .await
             .is_err()
     );
+    // The owner comes from the port: an unknown resource, or a writer acting in another
+    // tenant than the resource's owner, is refused.
+    assert!(
+        record_change(
+            &mut tx,
+            change("signing.published", Some(scoped("res-2"))),
+            "signing"
+        )
+        .await
+        .is_err()
+    );
+    for stated in [Some("990999"), None] {
+        let refused = staff()
+            .run(record(
+                &mut tx,
+                "9801",
+                stated,
+                Some(scoped("res-1")),
+                "change_set",
+                "cs-2",
+                "updated",
+            ))
+            .await;
+        assert!(
+            matches!(refused, Err(Error::Validation(ref m)) if m == "audit effect resource ownership mismatch"),
+            "{stated:?}"
+        );
+    }
     fixed(tx.commit().await, "CHG-commit");
     let rows: Vec<(String, Option<String>, Option<String>, Value)> = fixed(
         sqlx::query_as(

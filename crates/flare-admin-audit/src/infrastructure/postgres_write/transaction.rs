@@ -1,6 +1,6 @@
 //! Request correlation is scoped by the authenticated composition root. Effects
 //! borrow the business transaction; no detached publication or second commit.
-use super::events::Store;
+use super::events::{ResourceScope, Store, resource_owner};
 use crate::domain::events::Event;
 use flare_admin_kernel::{Error, Result};
 use sqlx::{Postgres, Transaction};
@@ -67,7 +67,17 @@ pub async fn staff_mfa_effect(
     action: &str,
 ) -> Result<()> {
     if WriteContext::capture().is_some() {
-        return record(tx, subject, tenant, None, "staff_mfa", credential, action).await;
+        return record_resolved(
+            tx,
+            subject,
+            tenant,
+            None,
+            None,
+            "staff_mfa",
+            credential,
+            action,
+        )
+        .await;
     }
     identity_aggregate_effect(tx, subject, tenant, credential, "staff_mfa", action).await
 }
@@ -82,7 +92,10 @@ pub async fn staff_command_assurance_effect(
 ) -> Result<()> {
     const AGGREGATE: &str = "staff_command_assurance";
     if WriteContext::capture().is_some() {
-        return record(tx, subject, tenant, None, AGGREGATE, command_id, action).await;
+        return record_resolved(
+            tx, subject, tenant, None, None, AGGREGATE, command_id, action,
+        )
+        .await;
     }
     identity_aggregate_effect(tx, subject, tenant, command_id, AGGREGATE, action).await
 }
@@ -95,10 +108,11 @@ pub async fn staff_mail_effect(
     action: &str,
 ) -> Result<()> {
     if let Some(context) = WriteContext::capture() {
-        return record(
+        return record_resolved(
             tx,
             &context.actor_id,
             tenant,
+            None,
             None,
             "staff_mail",
             id,
@@ -185,9 +199,9 @@ impl WriteContext {
 /// Only mutation paths call this, after their actual change and before COMMIT.
 /// Replay/no-op branches deliberately do not create another committed effect.
 pub async fn record_current(
-    tx: &mut Transaction<'_, Postgres>,
+    tx: &mut Transaction<'static, Postgres>,
     tenant: Option<&str>,
-    resource: Option<&str>,
+    resource: Option<ResourceScope<'_>>,
     aggregate: &str,
     id: &str,
     action: &str,
@@ -198,20 +212,50 @@ pub async fn record_current(
     record(tx, &actor, tenant, resource, aggregate, id, action).await
 }
 
+/// A staff request's effect (or, outside one, the running job's). A resource-scoped effect
+/// is recorded only when the host port names `tenant` as the resource's owner.
 pub async fn record(
+    tx: &mut Transaction<'static, Postgres>,
+    actor: &str,
+    tenant: Option<&str>,
+    resource: Option<ResourceScope<'_>>,
+    aggregate: &str,
+    id: &str,
+    action: &str,
+) -> Result<()> {
+    let owner = owned_by(tx, resource.as_ref(), tenant).await?;
+    let resource = resource.as_ref().map(|r| r.id);
+    record_resolved(
+        tx,
+        actor,
+        tenant,
+        resource,
+        owner.as_deref(),
+        aggregate,
+        id,
+        action,
+    )
+    .await
+}
+
+/// [`record`] once a resource's owner was read through the port (`None` when platform-scoped).
+#[allow(clippy::too_many_arguments)]
+async fn record_resolved(
     tx: &mut Transaction<'_, Postgres>,
     actor: &str,
     tenant: Option<&str>,
     resource: Option<&str>,
+    owner: Option<&str>,
     aggregate: &str,
     id: &str,
     action: &str,
 ) -> Result<()> {
     let Ok(context) = CONTEXT.try_with(Clone::clone) else {
-        return super::super::postgres_read::jobs::effect(
+        return super::super::postgres_read::jobs::effect_resolved(
             tx,
             tenant,
             resource,
+            owner,
             aggregate,
             id,
             action,
@@ -236,9 +280,21 @@ pub async fn record(
     // password, token, role bundle or arbitrary domain object into audit JSON.
     let payload = serde_json::to_vec(&event).map_err(|_| Error::Unavailable)?;
     Event::parse(&payload, &format!("flare.audit.v1.{}", event.scope()))?;
-    // The writer changed the resource in this transaction and states its owning tenant.
-    Store::ingest_in(tx, &event, tenant, false, tenant).await?;
+    Store::ingest_in(tx, &event, tenant, false, owner).await?;
     Ok(())
+}
+
+/// The port's owner of a resource-scoped write, which must be the tenant the writer acts in.
+pub(crate) async fn owned_by(
+    tx: &mut Transaction<'static, Postgres>,
+    resource: Option<&ResourceScope<'_>>,
+    tenant: Option<&str>,
+) -> Result<Option<String>> {
+    let owner = resource_owner(tx, resource).await?;
+    if owner.is_some() && owner.as_deref() != tenant {
+        return Err(Error::bad("audit effect resource ownership mismatch"));
+    }
+    Ok(owner)
 }
 
 /// The effect [`record`] commits for a staff request: its correlation, actor, permission and
@@ -279,16 +335,16 @@ pub struct Change<'a> {
     pub summary: &'a str,
     /// How many items the change reached.
     pub affected: u32,
-    /// The resource the change is scoped to, with the tenant that owns it; the writer changed
-    /// it in this transaction. `None` records a platform-scoped change.
-    pub resource: Option<(&'a str, &'a str)>,
+    /// The resource the change is scoped to; its owning tenant comes from the host port.
+    /// `None` records a platform-scoped change.
+    pub resource: Option<ResourceScope<'a>>,
 }
 
 /// Records `change` inside the caller's transaction. A staff request is attributed to its
 /// actor; outside one (a worker) each record stands alone, because a retried change set repeats
 /// the same action on the same aggregate.
 pub async fn record_change(
-    tx: &mut Transaction<'_, Postgres>,
+    tx: &mut Transaction<'static, Postgres>,
     change: Change<'_>,
     context: &str,
 ) -> Result<()> {
@@ -299,6 +355,7 @@ pub async fn record_change(
     {
         return Err(Error::bad("change action must belong to its context"));
     }
+    let owner = resource_owner(tx, change.resource.as_ref()).await?;
     let at_ms: i64 = sqlx::query_scalar("SELECT public.ms_now()")
         .fetch_one(&mut **tx)
         .await
@@ -323,7 +380,7 @@ pub async fn record_change(
     let event = Event::AccessChange {
         request_id,
         at_ms,
-        scope: change.resource.map_or("platform", |(id, _)| id).into(),
+        scope: change.resource.as_ref().map_or("platform", |r| r.id).into(),
         source: source.into(),
         actor_id,
         permission,
@@ -336,8 +393,7 @@ pub async fn record_change(
     };
     let payload = serde_json::to_vec(&event).map_err(|_| Error::Unavailable)?;
     Event::parse(&payload, &format!("flare.audit.v1.{}", event.scope()))?;
-    let owner = change.resource.map(|(_, tenant)| tenant);
-    Store::ingest_in(tx, &event, owner, false, owner).await?;
+    Store::ingest_in(tx, &event, owner.as_deref(), false, owner.as_deref()).await?;
     Ok(())
 }
 

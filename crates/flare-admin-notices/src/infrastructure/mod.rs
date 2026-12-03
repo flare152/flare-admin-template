@@ -108,7 +108,7 @@ impl AnnouncementRepository for Postgres {
     }
 }
 async fn audit_in(
-    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    tx: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     audience: &Audience,
     id: &str,
     action: &str,

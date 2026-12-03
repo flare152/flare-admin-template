@@ -1,6 +1,7 @@
 //! Scheduler run evidence borrows claim/finish transactions; effects borrow
 //! their domain transaction. A global sweep partitions child evidence by tenant.
-use super::super::postgres_write::events::Store;
+use super::super::postgres_write::events::{ResourceScope, Store};
+use super::super::postgres_write::transaction::owned_by;
 use crate::domain::events::Event;
 use flare_admin_kernel::{
     Error, Result,
@@ -42,7 +43,7 @@ impl flare_admin_kernel::scheduler::infrastructure::run_evidence::RunEvidence fo
             handler: claim.handler.clone(),
             tenant_id: claim_tenant(claim),
         };
-        insert(tx, &event).await
+        insert(tx, &event, None).await
     }
     async fn finished(
         &self,
@@ -60,20 +61,52 @@ impl flare_admin_kernel::scheduler::infrastructure::run_evidence::RunEvidence fo
             tenant_id: claim_tenant(claim),
             outcome: status.into(),
         };
-        insert(tx, &event).await
+        insert(tx, &event, None).await
     }
 }
-async fn insert(tx: &mut Transaction<'_, Postgres>, event: &Event) -> Result<()> {
+async fn insert(
+    tx: &mut Transaction<'_, Postgres>,
+    event: &Event,
+    owner: Option<&str>,
+) -> Result<()> {
     let payload = serde_json::to_vec(event).map_err(|_| Error::Unavailable)?;
     Event::parse(&payload, &format!("flare.audit.v1.{}", event.scope()))?;
-    // A job states its tenant; a resource-scoped effect belongs to that tenant.
-    Store::ingest_in(tx, event, event.tenant_id(), false, event.tenant_id()).await?;
+    Store::ingest_in(tx, event, event.tenant_id(), false, owner).await?;
     Ok(())
 }
+/// The running job's effect. A resource-scoped effect is recorded only when the host port
+/// names `tenant` as the resource's owner.
 pub async fn effect(
+    tx: &mut Transaction<'static, Postgres>,
+    tenant: Option<&str>,
+    resource: Option<ResourceScope<'_>>,
+    aggregate: &str,
+    id: &str,
+    action: &str,
+    outcome: &str,
+) -> Result<()> {
+    let owner = owned_by(tx, resource.as_ref(), tenant).await?;
+    let resource = resource.as_ref().map(|r| r.id);
+    effect_resolved(
+        tx,
+        tenant,
+        resource,
+        owner.as_deref(),
+        aggregate,
+        id,
+        action,
+        outcome,
+    )
+    .await
+}
+
+/// [`effect`] once a resource's owner was read through the port.
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn effect_resolved(
     tx: &mut Transaction<'_, Postgres>,
     tenant: Option<&str>,
     resource: Option<&str>,
+    owner: Option<&str>,
     aggregate: &str,
     id: &str,
     action: &str,
@@ -105,5 +138,5 @@ pub async fn effect(
         action: action.into(),
         outcome: outcome.into(),
     };
-    insert(tx, &event).await
+    insert(tx, &event, owner).await
 }

@@ -23,7 +23,7 @@ pub use crate::domain::read_repo::AuditFilter;
 pub use crate::infrastructure::Postgres;
 pub use crate::infrastructure::postgres_read::overview::operations_in_tx;
 pub use crate::infrastructure::postgres_write::events::Filter;
-pub use crate::infrastructure::postgres_write::events::Store;
+pub use crate::infrastructure::postgres_write::events::{ResourceScope, Store};
 pub use crate::infrastructure::postgres_write::transaction::WriteContext;
 pub use crate::infrastructure::postgres_write::transaction::request_scope;
 

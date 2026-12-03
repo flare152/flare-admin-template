@@ -52,7 +52,7 @@ async fn view(tx: &mut Transaction<'_, Postgres>, id: &str) -> Result<Value> {
     .map_err(|_| Error::Unavailable)
 }
 async fn audit(
-    tx: &mut Transaction<'_, Postgres>,
+    tx: &mut Transaction<'static, Postgres>,
     actor: &Actor,
     scope: &BindingScope,
     id: &str,
