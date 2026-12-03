@@ -31,6 +31,9 @@ pub struct IamHost {
 /// back, or dispatch network effects; the two calls keep allocation -> payload -> insert order.
 #[async_trait]
 pub trait ProjectionOutbox: Send + Sync {
+    /// The next role-bundle version. It becomes the sessions' permission version, so it must be
+    /// strictly greater than every version this outbox returned before (gaps are fine); a
+    /// version at or below the published one refuses the publication.
     async fn next_version(&self, tx: &mut InTx<'_>) -> Result<i64>;
 
     /// Persist the role-change event for `version`. The routing belongs to the implementation,

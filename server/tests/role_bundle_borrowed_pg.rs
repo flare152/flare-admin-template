@@ -77,6 +77,24 @@ impl RoleGrants for HostGrants {
     }
 }
 
+/// A host outbox that always returns the same version and records what it receives.
+struct Fixed(i64, Mutex<Vec<i64>>);
+#[async_trait::async_trait]
+impl ProjectionOutbox for Fixed {
+    async fn next_version(&self, _: &mut InTx<'_>) -> flare_admin_kernel::api::Result<i64> {
+        Ok(self.0)
+    }
+    async fn insert_role_bundle(
+        &self,
+        _: &mut InTx<'_>,
+        version: i64,
+        _: &Value,
+    ) -> flare_admin_kernel::api::Result<()> {
+        self.1.lock().unwrap().push(version);
+        Ok(())
+    }
+}
+
 /// A host that also answers for the platform role it was never asked about.
 struct Stray;
 #[async_trait::async_trait]
@@ -529,6 +547,46 @@ async fn run() -> Checked<()> {
         "BRB010 host outbox did not own the role change",
     )?;
     pass("BRB010");
+
+    // A host outbox whose version does not move past the published one is refused before it
+    // receives anything; the caller's transaction then rolls back whole.
+    let current: i64 = checked(
+        sqlx::query_scalar("SELECT version FROM platform_iam.flare_role_bundle_state")
+            .fetch_one(&pool)
+            .await,
+        "BRB published version unavailable",
+    )?;
+    for stale in [current, current - 1] {
+        let before = snapshot(&pool).await?;
+        let backwards = Arc::new(Fixed(stale, Mutex::default()));
+        let hosted = IamHost {
+            outbox: backwards.clone(),
+            ..host.clone()
+        };
+        let mut tx = checked(
+            pool.begin().await,
+            "BRB stale version transaction unavailable",
+        )?;
+        let mut fenced = checked(
+            RoleBundleTransaction::lock(&mut tx).await,
+            "BRB stale version lock failed",
+        )?;
+        checked(sqlx::query("WITH permission AS (INSERT INTO platform_iam.flare_iam_permissions(code,name,resource_type,visible) VALUES('admin:brb:stale','fixture','api',false) RETURNING id) INSERT INTO platform_iam.flare_iam_role_permissions(role_id,permission_id) SELECT r.id,p.id FROM platform_iam.flare_iam_roles r CROSS JOIN permission p WHERE r.builtin_key='platform_admin'")
+            .execute(&mut **fenced.transaction()).await, "BRB stale version write failed")?;
+        require(
+            matches!(
+                fenced.prepare(&hosted, &keys, false).await,
+                Err(flare_admin_kernel::api::Error::Unavailable)
+            ),
+            "BRB014 a non-increasing host version was accepted",
+        )?;
+        checked(tx.rollback().await, "BRB stale version rollback failed")?;
+        require(
+            backwards.1.lock().unwrap().is_empty() && snapshot(&pool).await? == before,
+            "BRB014 a refused host version left an event or effects",
+        )?;
+    }
+    pass("BRB014");
 
     // Host grants join each tenant role's bundle entry and its hash; platform roles get none.
     checked(sqlx::raw_sql("INSERT INTO platform_catalog.tenants(id,code,name) VALUES('18000010','brb-host-fixture','fixture');

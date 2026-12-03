@@ -235,6 +235,10 @@ async fn prepare_locked(
     }
     let mut port = InTx::of(tx);
     let version = outbox.next_version(&mut port).await?;
+    // The version is the sessions' permission version: it may only move forward.
+    if version <= previous.as_ref().map_or(0, |(_, v)| *v) {
+        return Err(Error::Unavailable);
+    }
     let payload = bundle.event(version);
     outbox
         .insert_role_bundle(&mut port, version, &payload)

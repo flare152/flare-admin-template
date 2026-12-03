@@ -67,7 +67,7 @@
     "crates/flare-admin-iam/src/infrastructure/postgres_write/rbac/pg/permission_catalog.rs": "6c7cb92961cb0c0447a8c63924767b05f32ab25c31b11e776c062f5add7d6620",
     "crates/flare-admin-iam/src/infrastructure/postgres_write/rbac/pg/role_bindings.rs": "92b714a3bace53b845725dbf6af9691a77ab475bf0edfdd477b457a0f38c8ca2",
     "crates/flare-admin-iam/src/infrastructure/postgres_write/retention.rs": "7b3493bf433b98fd0ed2f72d6610e3357e1300ee4984fde709bf31d368219c8c",
-    "crates/flare-admin-iam/src/infrastructure/postgres_write/role_bundle.rs": "7276912bca299169f663e5c830170eae602d045d75170b6d1cc91d3a87d51de7",
+    "crates/flare-admin-iam/src/infrastructure/postgres_write/role_bundle.rs": "2c7637b360cb300900ec37f9d3d0397029d55eb5c410e7d441c2f71c7e18f895",
     "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_mail.rs": "4503e7c8aa556e79f4bcb8b2b2879f20799825f13ca75b4c5b240af6b5a98c95",
     "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_mail/delivery.rs": "3c553e7b03236ea06b660aa554bf2ba7972c0f0206750f713fc89d7de3316c1d",
     "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_mail/owner.rs": "0fa8e64568a8eb9f8d93e80374b6603451a355005a48738b1cfbae0518907eef",
