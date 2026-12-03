@@ -66,7 +66,6 @@ pub use crate::infrastructure::postgres_write::id_lease::initialize;
 pub use crate::infrastructure::postgres_write::login_domains::TenantParentGuard;
 pub use crate::infrastructure::postgres_write::login_domains::Writer;
 pub use crate::infrastructure::postgres_write::rbac::overview::employees_in_tx;
-pub use crate::infrastructure::postgres_write::rbac::pg::role_bindings::extended_authority;
 pub use crate::infrastructure::postgres_write::rbac::pg::role_bindings::lock_tenant_role;
 pub use crate::infrastructure::postgres_write::rbac::pg::role_bindings::require_resource_permission;
 pub use crate::infrastructure::postgres_write::rbac::pg::role_bindings::revoke_role_access_tokens;
