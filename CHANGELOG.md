@@ -1,5 +1,15 @@
 # 变更记录
 
+## v0.2.5（未发布）
+
+内置角色改由宿主目录声明，IM 控制台的 11 个内置角色（多出 sre、support_operator、billing_ops、im_admin、im_operator）可以直接初始化。接入方式见 README「宿主如何接入」。
+
+- iam 新表 `platform_iam.builtin_roles(key, scope_type)`（主键 `key`，唯一 `(key, scope_type)`，iam 所有，运行角色只读）。`flare_iam_roles` 删除写死模板六个键的 `flare_iam_roles_builtin_key_check` 与 `flare_iam_roles_builtin_scope`，改为只校验键的形状，并加外键 `flare_iam_roles_builtin_role_fkey (builtin_key, scope_type) → builtin_roles(key, scope_type)`：目录之外的键与范围不对的内置角色都被拒绝（23503），自定义角色的 `builtin_key` 为 NULL 不受约束。
+- `permission_catalog::sync` / `sync_in_transaction` 按目录 `builtin_roles` 写这张表（只在不一致时写）：新增、改范围、删除不再声明的键；仍被角色引用的键删不掉、范围改不了，同步失败而不是静默删除。`permission_catalog::validate` 同时要求这张表与目录完全一致。`seed_new_defaults`（因而 `initialization::initialize`）在内置角色未同步时以 `Conflict` 拒绝；模板的初始化顺序本来就是先同步目录再建内置角色。目录里的内置角色键最长 64 字节。
+- `permission_catalog_pg` 新增 CBR001–005：模板初始化后表里正好是模板六个角色且运行角色只读；未同步就播种被拒；带 `sre`（平台）与 `im_admin`（租户）的宿主目录同步、校验、播种出这两个角色而模板目录校验报漂移；目录外的键与错范围的键被外键拒绝；仍在用的键删不掉、不用后同步回模板目录。
+
+无存量迁移：旧开发库重建。
+
 ## v0.2.4（2026-12-03）
 
 补上 IM 控制台改用 `flare-admin-iam` 替换自有 IAM 时缺的四处。接入方式见 README「宿主如何接入」。
