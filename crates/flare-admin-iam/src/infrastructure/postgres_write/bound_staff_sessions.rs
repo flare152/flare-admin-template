@@ -21,6 +21,7 @@ use flare_admin_kernel::{Error, Result};
 use sqlx::{PgPool, Postgres, Row, Transaction};
 use std::{collections::BTreeSet, sync::Arc};
 pub mod break_glass;
+pub mod command_assurance;
 pub mod jit;
 pub mod mfa;
 

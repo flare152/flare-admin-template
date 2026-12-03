@@ -9,7 +9,7 @@ pub mod jobs {
 pub mod transaction {
     pub use crate::infrastructure::postgres_write::transaction::{
         WriteContext, break_glass_login, identity_effect, record, record_current,
-        staff_mail_delivery, staff_mail_effect, staff_mfa_effect,
+        staff_command_assurance_effect, staff_mail_delivery, staff_mail_effect, staff_mfa_effect,
     };
 }
 pub use crate::application::handlers::command::CommandHandler;

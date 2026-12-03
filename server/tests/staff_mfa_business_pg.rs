@@ -359,7 +359,54 @@ async fn business(pool: &PgPool, mode: u8) -> Check<()> {
         after == verified && rotated.sid == session.sid,
         "MFP015 refresh preserves assurance timestamp",
     )?;
+    // Command assurance: a fresh MFA session is assured for one command, rechecked before the
+    // host acts; a different command, an empty id or a stale session is refused.
+    let assured = checked(
+        owner
+            .command_assurance(&id, None, &rotated.sid, "cmd-1")
+            .await,
+        "MFA command assurance",
+    )?;
+    require(
+        assured.verified_at_ms() == verified.unwrap_or_default()
+            && assured.credential_revision().parse::<i64>().is_ok(),
+        "MFP040 assurance carries the verified credential",
+    )?;
+    checked(
+        owner
+            .recheck_command_assurance(&id, None, &rotated.sid, "cmd-1", &assured)
+            .await,
+        "MFA command recheck",
+    )?;
+    require(
+        owner
+            .recheck_command_assurance(&id, None, &rotated.sid, "cmd-2", &assured)
+            .await
+            .is_err()
+            && owner
+                .command_assurance(&id, None, &rotated.sid, "")
+                .await
+                .is_err(),
+        "MFP041 assurance bound to its command",
+    )?;
+    let evidence: i64 = checked(
+        sqlx::query_scalar(
+            "SELECT count(*) FROM platform_audit.management_events
+             WHERE payload->>'aggregate'='staff_command_assurance' AND payload->>'aggregate_id'='cmd-1'",
+        )
+        .fetch_one(pool)
+        .await,
+        "MFA assurance evidence",
+    )?;
+    require(evidence == 2, "MFP042 issue and recheck are audited")?;
     advance(pool, 300_001).await?;
+    require(
+        owner
+            .command_assurance(&id, None, &rotated.sid, "cmd-3")
+            .await
+            .is_err(),
+        "MFP043 stale MFA cannot assure a command",
+    )?;
     require(
         identity
             .issue_personal_token_for_session(

@@ -71,6 +71,21 @@ pub async fn staff_mfa_effect(
     }
     identity_aggregate_effect(tx, subject, tenant, credential, "staff_mfa", action).await
 }
+/// IAM has admitted a command assurance request. Always records evidence, even outside HTTP
+/// correlation; the bearer proof and the command body are never fields.
+pub async fn staff_command_assurance_effect(
+    tx: &mut Transaction<'_, Postgres>,
+    subject: &str,
+    tenant: Option<&str>,
+    command_id: &str,
+    action: &str,
+) -> Result<()> {
+    const AGGREGATE: &str = "staff_command_assurance";
+    if WriteContext::capture().is_some() {
+        return record(tx, subject, tenant, None, AGGREGATE, command_id, action).await;
+    }
+    identity_aggregate_effect(tx, subject, tenant, command_id, AGGREGATE, action).await
+}
 /// IAM has already locked and validated this subject. No token/mail body is recorded.
 pub async fn staff_mail_effect(
     tx: &mut Transaction<'_, Postgres>,
