@@ -25,6 +25,7 @@ impl AppState {
             self.staff_keys.projection_keys.clone(),
             Arc::new(flare_admin_iam::api::RoleChangeOutbox),
             self.iam.clone(),
+            Arc::new(flare_admin_tenancy::api::NoTenantHook),
         )
     }
     pub fn notices(&self) -> flare_admin_notices::api::Postgres {

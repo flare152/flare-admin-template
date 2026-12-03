@@ -6,6 +6,7 @@ pub use crate::domain::aggregate::{
     CreateTenant, InitialOwner, TENANTS_CREATE, TENANTS_READ, TENANTS_UPDATE, UpdateTenant, code,
     name, request_key,
 };
+pub use crate::domain::ports::{NoTenantHook, TenantHook};
 pub use crate::domain::read_repo::TenantReadModel;
 pub use crate::domain::write_repo::TenantRepository;
 pub use crate::infrastructure::Postgres;

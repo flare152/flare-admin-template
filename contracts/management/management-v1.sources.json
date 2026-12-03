@@ -15,8 +15,8 @@
   "operations": 89,
   "sha256": "c15da71b82865010d24afcd9126fee9a2b51ff85dca233458131e6830636d0b2",
   "sources": {
-    "contracts/admin/fragments/platform-routes.json": "6d61b120c985f81f498e8e450bdb62367b333a8d1991ffa2ae47eb76ff16cfe2",
-    "contracts/admin/permissions.catalog.json": "9ffaa7acb817b71846a87b18803360928ef08a91d98ba8bf1f0afd19e54e4f70",
+    "contracts/admin/fragments/platform-routes.json": "2e1565f3abf1cfb8887eda4eb486fa9308f22da46856d92e19104b4ac6a66ce2",
+    "contracts/admin/permissions.catalog.json": "72b8f7b2205403c057966893fb22f54efdc9d2e20192e4b1d6d9a46e2cf1a041",
     "crates/flare-admin-asset/src/application/queries.rs": "41566cc460035f0ab2a3cb570b06199d1790960f4dd219d2bd80c9845f1d355c",
     "crates/flare-admin-asset/src/domain.rs": "90ae08f5d96a87034c75ed639a962b026e1bf5ef930b4daf5fcc4b1b0e28ca0c",
     "crates/flare-admin-asset/src/infrastructure.rs": "8cb40d04c5e995742565e6acc95a5d6300eff07684fe16a2fbe0d595aa08bfa8",
@@ -93,7 +93,7 @@
     "server/src/interface/http/notices/mod.rs": "5a661ef807142eadeef1639542cc27a1032ac9683c49145703661a96333fc5e1",
     "server/src/interface/http/routes.rs": "7e6790ed448496de9927f8adb5f6b93fa824124c4d267145734448a464bece24",
     "server/src/interface/http/settings/mod.rs": "48aaa0f0fac27a16ccd4e6847164bcc579aaea96a11f0fbe0bee36de95dd3b2c",
-    "server/src/lib.rs": "112ef5e2953f287020eff3b63dd243b847ee4f26b93b9abf8035ff307bcf11e1"
+    "server/src/lib.rs": "eb57c926ef12e4fcd8162728e0319843ca66b4c3554c50207080a59fe93df856"
   },
   "version": "1.0.0"
 }

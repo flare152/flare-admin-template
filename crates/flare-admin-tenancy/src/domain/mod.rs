@@ -1,4 +1,5 @@
 pub mod aggregate;
+pub mod ports;
 pub mod read_repo;
 pub mod write_repo;
 pub use flare_admin_iam::api::Actor;

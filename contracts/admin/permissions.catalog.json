@@ -964,7 +964,7 @@
   "schema": "flare.admin.permissions/v1",
   "source_files": {
     "server/src/interface/http/routes.rs": "7e6790ed448496de9927f8adb5f6b93fa824124c4d267145734448a464bece24",
-    "server/src/lib.rs": "112ef5e2953f287020eff3b63dd243b847ee4f26b93b9abf8035ff307bcf11e1"
+    "server/src/lib.rs": "eb57c926ef12e4fcd8162728e0319843ca66b4c3554c50207080a59fe93df856"
   },
   "version": 1
 }
