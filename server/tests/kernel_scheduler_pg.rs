@@ -377,8 +377,10 @@ async fn run() {
             .is_ok(),
         "KJPG requires this build's initial model"
     );
-    let constraints: i64 = db(sqlx::query_scalar("SELECT count(*) FROM pg_constraint WHERE conrelid='platform_kernel.flare_jobs'::regclass AND conname IN ('flare_jobs_tenant_ref_fkey','flare_jobs_owner_valid','flare_jobs_handler_scope')").fetch_one(&pool).await);
-    assert!(constraints == 3, "KJPG initial constraints must remain");
+    // The tenant reference crosses contexts, so it is checked by the adapters, not a foreign key.
+    let (constraints, foreign): (i64, i64) = db(sqlx::query_as("SELECT count(*) FILTER (WHERE conname IN ('flare_jobs_owner_valid','flare_jobs_handler_scope')),count(*) FILTER (WHERE contype='f') FROM pg_constraint WHERE conrelid='platform_kernel.flare_jobs'::regclass").fetch_one(&pool).await);
+    assert!(constraints == 2, "KJPG initial constraints must remain");
+    assert!(foreign == 0, "KJPG no cross-context foreign key");
     let mut denied_ddl = db(pool.begin().await);
     let denied = sqlx::query("CREATE TABLE platform_kernel.kjpg_denied_probe(value integer)")
         .execute(&mut *denied_ddl)
