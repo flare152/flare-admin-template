@@ -8,7 +8,7 @@
 2. domain 定义聚合与值对象，构造时验证规则；不引用 HTTP、数据库或其他模块。
 3. application 定义写仓储与读取端口。CommandHandler 先构造/修改聚合再调用仓储；QueryHandler 只能依赖读模型。
 4. infrastructure 实现端口。所有租户业务查询包含 tenant_id；多表写操作在单个事务内提交；唯一约束覆盖租户键。
-5. 在 `initial/schema.sql` 增加 `platform_<context>` schema、`platform_<context>_owner` 角色所有的表与授权（api / worker 读写，reader 只读），并把 owner 角色加入 `server/resources/db-roles.sql`、`server/src/bootstrap/initial/db_roles.rs` 与 `server/src/bootstrap/wire/pools.rs` 的清单。SQL 一律写 `platform_<context>.<表>`：运行连接的 search_path 只有 `pg_catalog,public`，`scripts/check-architecture.py` 检查。
+5. 在本 crate 的 `resources/schema.sql`（经 `api::SCHEMA` 导出，并按依赖顺序登记进 `server/src/bootstrap/initial/schema.rs` 的 `SCHEMAS`）增加 `platform_<context>` schema、`platform_<context>_owner` 角色所有的表与授权（api / worker 读写，reader 只读），并把 owner 角色加入 `server/resources/db-roles.sql`、`server/src/bootstrap/initial/db_roles.rs` 与 `server/src/bootstrap/wire/pools.rs` 的清单。SQL 一律写 `platform_<context>.<表>`：运行连接的 search_path 只有 `pg_catalog,public`，`scripts/check-architecture.py` 检查。
 6. 在 `server/src/interface/http/<context>/` 写薄处理函数（取 Actor → 调处理器 → 映射响应），在 `routes.rs` 登记每条路由的方法、路径、命令或查询、权限码与标记。
 7. 在 `contracts/management/fragments/<context>.json` 写请求与响应契约，运行 `make contract`，评审路由快照、权限目录和契约的差异。
 8. 增加领域规则单测与隔离/事务集成测试，运行 make check 与 make test。
@@ -64,7 +64,7 @@ make web
 
 ## 注册任务处理器
 
-实现 `flare_admin_kernel::api::scheduler::application::TaskHandler`，提供 code、label、scope 和 execute(&Claim)，在 `server/src/bootstrap/wire/scheduler.rs` 的 registry 注册，并把处理器码加入 `initial/schema.sql` 中 `flare_jobs_handler_scope` 约束（平台级任务同时在 `initial/seeds.sql` 给出默认行）。任务下拉列表与校验共用注册表。
+实现 `flare_admin_kernel::api::scheduler::application::TaskHandler`，提供 code、label、scope 和 execute(&Claim)，在 `server/src/bootstrap/wire/scheduler.rs` 的 registry 注册，并把处理器码加入 `crates/flare-admin-kernel/resources/schema.sql` 中 `flare_jobs_handler_scope` 约束（平台级任务同时在 `crates/flare-admin-kernel/resources/seeds.sql` 给出默认行）。任务下拉列表与校验共用注册表。
 
 Claim 包含可信的租户、run_id、params。处理器调用其他模块的应用接口，不越界查询表、不执行用户提交的 shell/SQL。参数解析为有类型 DTO 并验证；副作用以 run_id 或业务唯一键去重。
 

@@ -3,7 +3,6 @@ use flare_admin_kernel::api::persistence::id_lease::{
     IdLeaseGuard, LeasedSnowflake, acquire_id_lease,
 };
 use std::sync::Arc;
-pub const TARGET_SCHEMA: &str = include_str!("../../../resources/id-leases.sql");
 struct Source(Arc<LeasedSnowflake>);
 impl flare_admin_kernel::snowflake::IdSource for Source {
     fn is_retired(&self) -> bool {

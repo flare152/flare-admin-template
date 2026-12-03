@@ -32,11 +32,11 @@ make web       # 前端 http://localhost:5188
 ## 项目结构
 
 ```text
-crates/flare-admin-<ctx>/   一个上下文一个 crate：api.rs（对外面）、domain/、application/、infrastructure/
+crates/flare-admin-<ctx>/   一个上下文一个 crate：api.rs（对外面）、domain/、application/、infrastructure/、
+                            resources/schema.sql（本上下文的初始模型，api::SCHEMA）
 server/                     可执行 crate flare-admin：interface/http/<ctx>/（薄处理函数 + DTO）、
                             interface/http/routes.rs（唯一路由表）、guard/（会话、CSRF、权限、审计原因、幂等）、
                             bootstrap/（配置、装配、初始化、数据库角色）
-initial/                    全新部署 SQL：按上下文分 schema，api / worker / reader / migrate 四种登录
 contracts/admin/            由路由表导出的路由快照与权限目录
 contracts/management/       管理面 OpenAPI 契约（片段 + 构建产物 + 源码指纹）
 frontend/admin/             Vue 3 + Naive UI 管理前端

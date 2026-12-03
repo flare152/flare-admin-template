@@ -62,7 +62,6 @@ pub use crate::infrastructure::postgres_write::bound_staff_sessions::break_glass
 pub use crate::infrastructure::postgres_write::bound_staff_sessions::command_assurance::CommandAssurance;
 pub use crate::infrastructure::postgres_write::bound_staff_sessions::mfa::LoginChallenge;
 pub use crate::infrastructure::postgres_write::bound_staff_sessions::mfa::LoginOutcome;
-pub use crate::infrastructure::postgres_write::id_lease::TARGET_SCHEMA;
 pub use crate::infrastructure::postgres_write::id_lease::initialize;
 pub use crate::infrastructure::postgres_write::login_domains::TenantParentGuard;
 pub use crate::infrastructure::postgres_write::login_domains::Writer;
@@ -138,3 +137,9 @@ pub mod staff_sessions {
     pub use crate::application::handlers::command::staff_sessions::random_nonce;
 }
 pub use crate::IamCoreError;
+
+/// This context's part of the initial model (its schemas, tables, functions and grants). The
+/// host's initializer runs every context's `SCHEMA` in dependency order in one transaction.
+pub const SCHEMA: &str = include_str!("../resources/schema.sql");
+/// This context's system rows, run after every `SCHEMA`.
+pub const SEEDS: &str = include_str!("../resources/seeds.sql");

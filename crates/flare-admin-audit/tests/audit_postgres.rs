@@ -725,10 +725,15 @@ async fn filter_requests(pool: PgPool) {
         "FILTER-roles",
     );
     let mut tx = fixed(pool.begin().await, "FILTER-schema-begin");
+    // Audit's own model on the kernel's shared helpers is enough: contexts compose by parts.
+    let model = [
+        "SET LOCAL search_path = pg_catalog,public;\nSET LOCAL check_function_bodies = false;\n",
+        flare_admin_kernel::api::SCHEMA,
+        flare_admin_audit::api::SCHEMA,
+    ]
+    .concat();
     fixed(
-        sqlx::raw_sql(include_str!("../../../initial/schema.sql"))
-            .execute(&mut *tx)
-            .await,
+        sqlx::raw_sql(&model).execute(&mut *tx).await,
         "FILTER-schema",
     );
     fixed(tx.commit().await, "FILTER-schema-commit");

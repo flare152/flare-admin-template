@@ -26,3 +26,7 @@ pub use crate::infrastructure::postgres_write::events::Filter;
 pub use crate::infrastructure::postgres_write::events::Store;
 pub use crate::infrastructure::postgres_write::transaction::WriteContext;
 pub use crate::infrastructure::postgres_write::transaction::request_scope;
+
+/// This context's part of the initial model (its schemas, tables, functions and grants). The
+/// host's initializer runs every context's `SCHEMA` in dependency order in one transaction.
+pub const SCHEMA: &str = include_str!("../resources/schema.sql");

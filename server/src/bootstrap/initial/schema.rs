@@ -4,13 +4,37 @@ use flare_admin_kernel::api::persistence::initial_schema as version;
 use sha2::{Digest, Sha256};
 use sqlx::{PgConnection, PgPool, Postgres, Transaction, pool::PoolConnection};
 
-pub const SQL: &str = include_str!("../../../../initial/schema.sql");
-pub const SEEDS: &str = include_str!("../../../../initial/seeds.sql");
+/// Session settings of the initializer's transaction, ahead of every context's model.
+const PRELUDE: &str =
+    "SET LOCAL search_path = pg_catalog,public;\nSET LOCAL check_function_bodies = false;\n";
+/// Each context's `api::SCHEMA`, in dependency order: the kernel (shared helpers, the ID
+/// sequence, jobs and settings), the tenant catalog, IAM, then the leaf contexts.
+pub const SCHEMAS: [&str; 8] = [
+    flare_admin_kernel::api::SCHEMA,
+    flare_admin_tenancy::api::SCHEMA,
+    flare_admin_iam::api::SCHEMA,
+    flare_admin_audit::api::SCHEMA,
+    flare_admin_notices::api::SCHEMA,
+    flare_admin_dictionary::api::SCHEMA,
+    flare_admin_files::api::SCHEMA,
+    flare_admin_asset::api::SCHEMA,
+];
+/// Each context's `api::SEEDS`, run after every schema.
+pub const SEED_PARTS: [&str; 2] = [flare_admin_kernel::api::SEEDS, flare_admin_iam::api::SEEDS];
+
+/// The whole initial model: the prelude and every context's schema, concatenated.
+pub fn sql() -> String {
+    std::iter::once(PRELUDE).chain(SCHEMAS).collect()
+}
+/// Every context's system rows.
+pub fn seeds() -> String {
+    SEED_PARTS.concat()
+}
 pub fn digest() -> String {
     let mut value = Sha256::new();
-    value.update(SQL.as_bytes());
+    value.update(sql().as_bytes());
     value.update(b"\0");
-    value.update(SEEDS.as_bytes());
+    value.update(seeds().as_bytes());
     format!("{:x}", value.finalize())
 }
 
@@ -46,7 +70,7 @@ pub async fn initialize(
     catalog: &PermissionCatalog,
 ) -> anyhow::Result<bool> {
     connection.close_on_drop();
-    initialize_connection(&mut connection, SQL, catalog).await
+    initialize_connection(&mut connection, &sql(), catalog).await
 }
 
 async fn initialize_connection(
@@ -135,9 +159,12 @@ async fn initialize_transaction(
     sqlx::raw_sql(sql).execute(&mut **tx).await.map_err(|_| {
         anyhow::anyhow!("Platform initial schema creation failed; transaction rolled back")
     })?;
-    sqlx::raw_sql(SEEDS).execute(&mut **tx).await.map_err(|_| {
-        anyhow::anyhow!("Platform initial system seeds failed; transaction rolled back")
-    })?;
+    sqlx::raw_sql(&seeds())
+        .execute(&mut **tx)
+        .await
+        .map_err(|_| {
+            anyhow::anyhow!("Platform initial system seeds failed; transaction rolled back")
+        })?;
     flare_admin_iam::api::permission_catalog::sync_in_transaction(tx, catalog)
         .await
         .map_err(|_| {
@@ -154,6 +181,7 @@ mod tests {
     use super::*;
     #[test]
     fn single_initial_model_has_no_prototype_or_psql_commands() {
+        let (sql, seeds) = (sql(), seeds());
         for retired in [
             "CREATE TABLE public._sqlx_migrations",
             "CREATE TABLE public.flare_dictionaries",
@@ -162,14 +190,36 @@ mod tests {
             "CREATE TABLE platform_iam.tenant_superusers",
             "CREATE TABLE platform_iam.flare_iam_http_route_policies",
         ] {
-            assert!(!SQL.contains(retired));
+            assert!(!sql.contains(retired));
         }
-        assert!(!SQL.lines().any(|line| line.starts_with('\\')));
-        assert!(!SQL.contains("SET statement_timeout = 0"));
-        assert!(SQL.contains("CREATE TABLE platform_iam.role_bindings"));
-        assert!(SQL.contains("CREATE TABLE platform_kernel.initial_schema"));
+        assert!(!sql.lines().any(|line| line.starts_with('\\')));
+        assert!(!sql.contains("SET statement_timeout = 0"));
+        assert!(sql.contains("CREATE TABLE platform_iam.role_bindings"));
+        assert!(sql.contains("CREATE TABLE platform_kernel.initial_schema"));
         assert_eq!(digest().len(), 64);
-        assert!(!SEEDS.contains("INSERT INTO platform_iam.flare_iam_employees"));
+        assert!(!seeds.contains("INSERT INTO platform_iam.flare_iam_employees"));
+        // Each context ships only its own schemas: no part names another context's schema
+        // in a CREATE.
+        for (part, owner) in SCHEMAS.iter().zip([
+            "kernel",
+            "catalog",
+            "iam",
+            "audit",
+            "notices",
+            "dictionary",
+            "files",
+            "asset",
+        ]) {
+            for created in part
+                .lines()
+                .filter_map(|line| line.strip_prefix("CREATE SCHEMA "))
+            {
+                assert!(
+                    created.starts_with(&format!("platform_{owner}")),
+                    "{owner} creates {created}"
+                );
+            }
+        }
     }
 
     #[tokio::test]
@@ -216,7 +266,7 @@ mod tests {
             .execute(&migrator)
             .await
             .unwrap();
-        let bad = format!("{SQL}\nSELECT 1/0;");
+        let bad = format!("{}\nSELECT 1/0;", sql());
         assert!(
             initialize_connection(&mut migrator.acquire().await.unwrap(), &bad, catalog)
                 .await
@@ -239,6 +289,30 @@ mod tests {
             !initialize(migrator.acquire().await.unwrap(), catalog)
                 .await
                 .unwrap()
+        );
+        // The concatenated context parts installed every context schema and its read views.
+        let schemas: Vec<String> = sqlx::query_scalar(
+            "SELECT nspname::text FROM pg_namespace WHERE starts_with(nspname,'platform_') ORDER BY 1",
+        )
+        .fetch_all(&migrator)
+        .await
+        .unwrap();
+        assert_eq!(
+            schemas,
+            [
+                "platform_asset",
+                "platform_audit",
+                "platform_audit_read",
+                "platform_catalog",
+                "platform_catalog_read",
+                "platform_dictionary",
+                "platform_files",
+                "platform_iam",
+                "platform_iam_read",
+                "platform_kernel",
+                "platform_kernel_read",
+                "platform_notices"
+            ]
         );
         assert_eq!(
             sqlx::query_scalar::<_, i64>("SELECT count(*) FROM platform_iam.id_leases")

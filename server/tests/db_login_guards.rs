@@ -32,7 +32,7 @@ async fn api_worker_and_reader_connect_as_distinct_logins() {
 
 #[test]
 fn audit_tables_grant_runtime_roles_only_insert_and_select() {
-    let schema = include_str!("../../initial/schema.sql");
+    let schema = flare_admin_audit::api::SCHEMA;
     let runtime = ["platform_api", "platform_worker", "platform_reader"];
     for statement in schema.split(';') {
         let statement = statement.trim();

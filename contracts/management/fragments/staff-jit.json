@@ -137,12 +137,6 @@
           "id": {
             "type": "string"
           },
-          "tenant_id": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "reason": {
             "type": "string"
           },
@@ -167,6 +161,12 @@
           },
           "subject_id": {
             "type": "string"
+          },
+          "tenant_id": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -289,7 +289,7 @@
           "server/src/interface/http/iam/jit.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/bound_staff_sessions/jit.rs",
           "crates/flare-admin-iam/src/domain/aggregate/jit.rs",
-          "initial/schema.sql"
+          "crates/flare-admin-iam/resources/schema.sql"
         ]
       },
       "post": {

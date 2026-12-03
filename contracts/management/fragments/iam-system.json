@@ -154,13 +154,13 @@
           "must_change_password": {
             "type": "boolean"
           },
-          "tenant_id": {
+          "phone": {
             "type": [
               "string",
               "null"
             ]
           },
-          "phone": {
+          "tenant_id": {
             "type": [
               "string",
               "null"
@@ -590,12 +590,6 @@
           "name": {
             "type": "string"
           },
-          "tenant_id": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "permission_codes": {
             "items": {
               "type": "string"
@@ -608,6 +602,12 @@
               "tenant"
             ],
             "type": "string"
+          },
+          "tenant_id": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -668,13 +668,6 @@
       "IamStaffScope": {
         "additionalProperties": false,
         "properties": {
-          "tenant_id": {
-            "description": "Identifier serialized as a string; never coerce to a JavaScript number. Null for platform operators.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "resources": {
             "description": "Resource ids inside the tenant the session may administer; the string * for platform operators. Empty unless the host registers tenant resources.",
             "oneOf": [
@@ -688,6 +681,13 @@
                 },
                 "type": "array"
               }
+            ]
+          },
+          "tenant_id": {
+            "description": "Identifier serialized as a string; never coerce to a JavaScript number. Null for platform operators.",
+            "type": [
+              "string",
+              "null"
             ]
           }
         },
@@ -3826,7 +3826,7 @@
           "crates/flare-admin-kernel/src/jobs.rs",
           "crates/flare-admin-iam/src/application/jobs/mod.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/retention.rs",
-          "initial/schema.sql",
+          "crates/flare-admin-kernel/resources/schema.sql",
           "crates/flare-admin-kernel/src/scheduler/application/queries.rs",
           "crates/flare-admin-kernel/src/scheduler/infrastructure.rs",
           "crates/flare-admin-kernel/src/scheduler/application/mod.rs",
@@ -3924,7 +3924,7 @@
           "crates/flare-admin-kernel/src/jobs.rs",
           "crates/flare-admin-iam/src/application/jobs/mod.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/retention.rs",
-          "initial/schema.sql",
+          "crates/flare-admin-kernel/resources/schema.sql",
           "crates/flare-admin-kernel/src/scheduler/application/queries.rs",
           "crates/flare-admin-kernel/src/scheduler/infrastructure.rs",
           "crates/flare-admin-kernel/src/scheduler/application/mod.rs",
@@ -3999,7 +3999,7 @@
           "crates/flare-admin-kernel/src/jobs.rs",
           "crates/flare-admin-iam/src/application/jobs/mod.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/retention.rs",
-          "initial/schema.sql",
+          "crates/flare-admin-kernel/resources/schema.sql",
           "crates/flare-admin-kernel/src/scheduler/application/queries.rs",
           "crates/flare-admin-kernel/src/scheduler/infrastructure.rs",
           "crates/flare-admin-kernel/src/scheduler/application/mod.rs",
@@ -4076,7 +4076,7 @@
           "crates/flare-admin-kernel/src/jobs.rs",
           "crates/flare-admin-iam/src/application/jobs/mod.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/retention.rs",
-          "initial/schema.sql",
+          "crates/flare-admin-kernel/resources/schema.sql",
           "crates/flare-admin-kernel/src/scheduler/application/queries.rs",
           "crates/flare-admin-kernel/src/scheduler/infrastructure.rs",
           "crates/flare-admin-kernel/src/scheduler/application/mod.rs",
@@ -4160,7 +4160,7 @@
           "crates/flare-admin-kernel/src/jobs.rs",
           "crates/flare-admin-iam/src/application/jobs/mod.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/retention.rs",
-          "initial/schema.sql",
+          "crates/flare-admin-kernel/resources/schema.sql",
           "crates/flare-admin-kernel/src/scheduler/application/queries.rs",
           "crates/flare-admin-kernel/src/scheduler/infrastructure.rs",
           "crates/flare-admin-kernel/src/scheduler/application/mod.rs",
@@ -4237,7 +4237,7 @@
           "crates/flare-admin-kernel/src/jobs.rs",
           "crates/flare-admin-iam/src/application/jobs/mod.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/retention.rs",
-          "initial/schema.sql",
+          "crates/flare-admin-kernel/resources/schema.sql",
           "crates/flare-admin-kernel/src/scheduler/application/queries.rs",
           "crates/flare-admin-kernel/src/scheduler/infrastructure.rs",
           "crates/flare-admin-kernel/src/scheduler/application/mod.rs",
@@ -4344,7 +4344,7 @@
           "crates/flare-admin-kernel/src/jobs.rs",
           "crates/flare-admin-iam/src/application/jobs/mod.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/retention.rs",
-          "initial/schema.sql",
+          "crates/flare-admin-kernel/resources/schema.sql",
           "crates/flare-admin-kernel/src/scheduler/application/queries.rs",
           "crates/flare-admin-kernel/src/scheduler/infrastructure.rs",
           "crates/flare-admin-kernel/src/scheduler/application/mod.rs",
@@ -4455,7 +4455,7 @@
           "crates/flare-admin-audit/src/domain/mod.rs",
           "crates/flare-admin-audit/src/application/handlers/query.rs",
           "crates/flare-admin-audit/src/infrastructure/mod.rs",
-          "initial/schema.sql",
+          "crates/flare-admin-audit/resources/schema.sql",
           "server/src/interface/http/guard/rbac/contract/envelope.rs",
           "server/src/error.rs",
           "server/src/interface/http/guard/localization.rs",

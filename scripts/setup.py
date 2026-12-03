@@ -3,8 +3,10 @@
 
 Runs against a local PostgreSQL 16+ (PGHOST / PGPORT, default localhost:5432) where the current
 OS user (or PGUSER) may create roles and databases. It creates four purpose logins, the cluster roles, an empty database owned by the
-migrate login, initializes the schema and creates the platform administrator. Existing .env
-values are kept; an existing database is only validated, never reset.
+migrate login, initializes the schema (`flare-admin initialize` runs every context crate's
+`api::SCHEMA` and `api::SEEDS` in one transaction; there is no SQL file to apply by hand) and
+creates the platform administrator. Existing .env values are kept; an existing database is
+only validated, never reset.
 """
 import base64
 import getpass

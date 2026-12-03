@@ -328,7 +328,7 @@
           "crates/flare-admin-iam/src/infrastructure/postgres_write/bound_staff_sessions/mfa.rs",
           "crates/flare-admin-iam/src/infrastructure/adapters/mfa_cipher_aes.rs",
           "crates/flare-admin-iam/src/domain/aggregate/mfa.rs",
-          "initial/schema.sql"
+          "crates/flare-admin-iam/resources/schema.sql"
         ]
       }
     },

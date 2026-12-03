@@ -1,7 +1,4 @@
--- Required system rows only. No employee, tenant, application, business
--- subscription, credential or implicit user/role binding.
-INSERT INTO platform_iam.id_leases(slot)
- SELECT generate_series(512,1023)::smallint;
+-- System rows of platform_kernel only: no employee, tenant or business data.
 
 -- The registered platform-only handlers. Editable through the normal API.
 INSERT INTO platform_kernel.flare_jobs(tenant_id,name,handler,cron,enabled,next_run_at)

@@ -36,6 +36,6 @@ crates/<ctx>/infrastructure   PostgreSQL 读写仓储、适配器
 
 ## 数据库
 
-- `initial/schema.sql` 是全新部署的唯一模型，`flare-admin initialize` 用 migrate 登录在一个事务里建 schema、种子、权限目录与版本；服务只校验，不执行 DDL。
+- 全新部署的唯一模型按上下文拆开：每个上下文 crate 的 `resources/schema.sql`（种子在 `resources/seeds.sql`）经 `api::SCHEMA` / `api::SEEDS` 导出，`server/src/bootstrap/initial/schema.rs` 按依赖顺序（kernel、tenancy、iam、audit、notices、dictionary、files、asset）拼接。`flare-admin initialize` 用 migrate 登录（库所有者，是各 owner 角色的成员）在一个事务里建 schema、种子、权限目录与版本，拒绝非空库和 api / worker / superuser 身份，完全一致的重放只做校验；服务只校验，不执行 DDL。每个上下文一个 schema，由 NOLOGIN 的 `platform_<ctx>_owner` 拥有，`*_read` 视图 schema 供跨上下文只读。宿主（如 IM 控制台）可以把这些常量与自己的上下文拼成它的初始模型，不复制 SQL。
 - 每个上下文的 schema 由 NOLOGIN 的 `platform_<ctx>_owner` 拥有；api / worker / reader 三种运行登录权限各不相同，reader 只有 SELECT。
 - 正式发布前只有一个初始模型，不写增量升级脚本。

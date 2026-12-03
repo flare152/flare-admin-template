@@ -3478,7 +3478,7 @@
           "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_mail.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_mail/owner.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_mail/delivery.rs",
-          "initial/schema.sql"
+          "crates/flare-admin-iam/resources/schema.sql"
         ],
         "x-surface": "platform"
       }
@@ -3631,7 +3631,7 @@
           "crates/flare-admin-iam/src/infrastructure/postgres_write/bound_staff_sessions/mfa.rs",
           "crates/flare-admin-iam/src/infrastructure/adapters/mfa_cipher_aes.rs",
           "crates/flare-admin-iam/src/domain/aggregate/mfa.rs",
-          "initial/schema.sql"
+          "crates/flare-admin-iam/resources/schema.sql"
         ],
         "x-surface": "platform"
       }
@@ -3917,7 +3917,7 @@
           "server/src/interface/http/iam/jit.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/bound_staff_sessions/jit.rs",
           "crates/flare-admin-iam/src/domain/aggregate/jit.rs",
-          "initial/schema.sql"
+          "crates/flare-admin-iam/resources/schema.sql"
         ],
         "x-surface": "platform"
       },
@@ -8910,7 +8910,7 @@
           "crates/flare-admin-kernel/src/jobs.rs",
           "crates/flare-admin-iam/src/application/jobs/mod.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/retention.rs",
-          "initial/schema.sql",
+          "crates/flare-admin-kernel/resources/schema.sql",
           "crates/flare-admin-kernel/src/scheduler/application/queries.rs",
           "crates/flare-admin-kernel/src/scheduler/infrastructure.rs",
           "crates/flare-admin-kernel/src/scheduler/application/mod.rs",
@@ -9023,7 +9023,7 @@
           "crates/flare-admin-kernel/src/jobs.rs",
           "crates/flare-admin-iam/src/application/jobs/mod.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/retention.rs",
-          "initial/schema.sql",
+          "crates/flare-admin-kernel/resources/schema.sql",
           "crates/flare-admin-kernel/src/scheduler/application/queries.rs",
           "crates/flare-admin-kernel/src/scheduler/infrastructure.rs",
           "crates/flare-admin-kernel/src/scheduler/application/mod.rs",
@@ -9113,7 +9113,7 @@
           "crates/flare-admin-kernel/src/jobs.rs",
           "crates/flare-admin-iam/src/application/jobs/mod.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/retention.rs",
-          "initial/schema.sql",
+          "crates/flare-admin-kernel/resources/schema.sql",
           "crates/flare-admin-kernel/src/scheduler/application/queries.rs",
           "crates/flare-admin-kernel/src/scheduler/infrastructure.rs",
           "crates/flare-admin-kernel/src/scheduler/application/mod.rs",
@@ -9205,7 +9205,7 @@
           "crates/flare-admin-kernel/src/jobs.rs",
           "crates/flare-admin-iam/src/application/jobs/mod.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/retention.rs",
-          "initial/schema.sql",
+          "crates/flare-admin-kernel/resources/schema.sql",
           "crates/flare-admin-kernel/src/scheduler/application/queries.rs",
           "crates/flare-admin-kernel/src/scheduler/infrastructure.rs",
           "crates/flare-admin-kernel/src/scheduler/application/mod.rs",
@@ -9304,7 +9304,7 @@
           "crates/flare-admin-kernel/src/jobs.rs",
           "crates/flare-admin-iam/src/application/jobs/mod.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/retention.rs",
-          "initial/schema.sql",
+          "crates/flare-admin-kernel/resources/schema.sql",
           "crates/flare-admin-kernel/src/scheduler/application/queries.rs",
           "crates/flare-admin-kernel/src/scheduler/infrastructure.rs",
           "crates/flare-admin-kernel/src/scheduler/application/mod.rs",
@@ -9396,7 +9396,7 @@
           "crates/flare-admin-kernel/src/jobs.rs",
           "crates/flare-admin-iam/src/application/jobs/mod.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/retention.rs",
-          "initial/schema.sql",
+          "crates/flare-admin-kernel/resources/schema.sql",
           "crates/flare-admin-kernel/src/scheduler/application/queries.rs",
           "crates/flare-admin-kernel/src/scheduler/infrastructure.rs",
           "crates/flare-admin-kernel/src/scheduler/application/mod.rs",
@@ -9518,7 +9518,7 @@
           "crates/flare-admin-kernel/src/jobs.rs",
           "crates/flare-admin-iam/src/application/jobs/mod.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/retention.rs",
-          "initial/schema.sql",
+          "crates/flare-admin-kernel/resources/schema.sql",
           "crates/flare-admin-kernel/src/scheduler/application/queries.rs",
           "crates/flare-admin-kernel/src/scheduler/infrastructure.rs",
           "crates/flare-admin-kernel/src/scheduler/application/mod.rs",
@@ -9644,7 +9644,7 @@
           "crates/flare-admin-audit/src/domain/mod.rs",
           "crates/flare-admin-audit/src/application/handlers/query.rs",
           "crates/flare-admin-audit/src/infrastructure/mod.rs",
-          "initial/schema.sql",
+          "crates/flare-admin-audit/resources/schema.sql",
           "server/src/interface/http/guard/rbac/contract/envelope.rs",
           "server/src/error.rs",
           "server/src/interface/http/guard/localization.rs",

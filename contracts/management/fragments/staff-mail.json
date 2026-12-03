@@ -134,7 +134,7 @@
           "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_mail.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_mail/owner.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/staff_mail/delivery.rs",
-          "initial/schema.sql"
+          "crates/flare-admin-iam/resources/schema.sql"
         ]
       }
     },
