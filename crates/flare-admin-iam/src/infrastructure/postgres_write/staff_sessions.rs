@@ -350,6 +350,18 @@ impl Postgres {
         {
             return Err(Error::Forbidden);
         }
+        // The named session must be a live session of this staff member in this scope: the MFA
+        // freshness check below binds it only when MFA is enabled.
+        if let Some(sid) = sid {
+            super::bound_staff_sessions::mfa::lock_interactive(
+                &mut tx,
+                &a.id,
+                a.tenant_id.as_deref(),
+                sid,
+                false,
+            )
+            .await?;
+        }
         super::bound_staff_sessions::mfa::require_fresh_in_tx(
             &mut tx,
             &a.id,
