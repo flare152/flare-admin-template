@@ -8,7 +8,7 @@ use flare_admin_iam::api::{Writer as DomainWriter, login_domains::Postgres as Do
 use flare_admin_iam::api::{
     login_domains::CommandHandler as DomainCommands, login_domains::QueryHandler as DomainQueries,
 };
-use flare_admin_kernel::api::{Error, fault::FaultKind};
+use flare_admin_kernel::api::{Error, InTx, fault::FaultKind};
 use flare_admin_settings::api::{
     CommandHandler as SettingsCommands, Overrides, Postgres as SettingsRead,
     QueryHandler as SettingsQueries, Writer as SettingsWriter,
@@ -16,7 +16,7 @@ use flare_admin_settings::api::{
 use flare_admin_tenancy::api::{TenantParentError, tenant_parent};
 use serde_json::{Value, json};
 use sqlx::{
-    Executor, PgConnection, PgPool, Postgres, Row, Transaction,
+    Executor, PgConnection, PgPool, Postgres, Row,
     postgres::{PgConnectOptions, PgPoolOptions},
 };
 use std::{
@@ -212,24 +212,20 @@ struct RealGuard {
     observe: bool,
 }
 impl RealGuard {
-    async fn lock(
-        &self,
-        tx: &mut Transaction<'_, Postgres>,
-        id: &str,
-    ) -> Result<(), TenantParentError> {
+    async fn lock(&self, tx: &mut InTx<'_>, id: &str) -> Result<(), TenantParentError> {
         tenant_parent::lock_existing_tenant(tx, id).await?;
         self.trace.lock().await.push(id.to_owned());
         if self.observe {
             sqlx::query("SELECT pg_catalog.set_config('codex.sad_observe','on',true),\
               pg_catalog.set_config('codex.sad_guard_stamp',pg_backend_pid()::text||':'||txid_current()::text,true)")
-                .execute(&mut **tx).await.map_err(|_|TenantParentError::Unavailable)?;
+                .execute(tx.connection()).await.map_err(|_|TenantParentError::Unavailable)?;
         }
         if let Some((target, key)) = &self.pause
             && target == id
         {
             sqlx::query("SELECT pg_advisory_xact_lock($1)")
                 .bind(key)
-                .execute(&mut **tx)
+                .execute(tx.connection())
                 .await
                 .map_err(|_| TenantParentError::Unavailable)?;
         }
@@ -238,11 +234,7 @@ impl RealGuard {
 }
 #[async_trait]
 impl flare_admin_settings::api::TenantParentGuard for RealGuard {
-    async fn lock_existing_parent(
-        &self,
-        tx: &mut Transaction<'_, Postgres>,
-        id: &str,
-    ) -> Result<(), Error> {
+    async fn lock_existing_parent(&self, tx: &mut InTx<'_>, id: &str) -> Result<(), Error> {
         self.lock(tx, id).await.map_err(|e| match e {
             TenantParentError::Missing => Error::NotFound,
             TenantParentError::NotReadCommitted => {
@@ -254,11 +246,7 @@ impl flare_admin_settings::api::TenantParentGuard for RealGuard {
 }
 #[async_trait]
 impl flare_admin_iam::api::TenantParentGuard for RealGuard {
-    async fn lock_existing_parent(
-        &self,
-        tx: &mut Transaction<'_, Postgres>,
-        id: &str,
-    ) -> Result<(), Error> {
+    async fn lock_existing_parent(&self, tx: &mut InTx<'_>, id: &str) -> Result<(), Error> {
         self.lock(tx, id).await.map_err(|e| match e {
             TenantParentError::Missing => Error::bad("error.record.referenced"),
             TenantParentError::NotReadCommitted => {

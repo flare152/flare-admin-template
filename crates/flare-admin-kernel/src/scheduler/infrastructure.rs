@@ -207,7 +207,11 @@ impl ExecutionRepository for Postgres {
                     params: json!({}),
                 };
                 evidence
-                    .finished(&mut maintenance, &claim, "timed_out")
+                    .finished(
+                        &mut flare_admin_kernel::InTx::of(&mut maintenance),
+                        &claim,
+                        "timed_out",
+                    )
                     .await?;
             }
         }
@@ -311,8 +315,9 @@ impl ExecutionRepository for Postgres {
                         params: json!({}),
                         run_id: run_id.clone(),
                     };
-                    evidence.started(&mut tx, &claim).await?;
-                    evidence.finished(&mut tx, &claim, "failed").await?;
+                    let mut port = flare_admin_kernel::InTx::of(&mut tx);
+                    evidence.started(&mut port, &claim).await?;
+                    evidence.finished(&mut port, &claim, "failed").await?;
                 }
                 tx.commit()
                     .await
@@ -346,7 +351,9 @@ impl ExecutionRepository for Postgres {
             run_id,
         };
         if let Some(evidence) = &self.run_evidence {
-            evidence.started(&mut tx, &claim).await?;
+            evidence
+                .started(&mut flare_admin_kernel::InTx::of(&mut tx), &claim)
+                .await?;
         }
         tx.commit()
             .await
@@ -382,7 +389,9 @@ impl ExecutionRepository for Postgres {
             .await
             .map_err(flare_admin_kernel::persistence::map_error)?;
             if let Some(evidence) = &self.run_evidence {
-                evidence.finished(&mut tx, claim, status).await?;
+                evidence
+                    .finished(&mut flare_admin_kernel::InTx::of(&mut tx), claim, status)
+                    .await?;
             }
         }
         tx.commit()
@@ -462,7 +471,7 @@ impl Postgres {
                 self.tenant_parent
                     .as_ref()
                     .ok_or(Error::Unavailable)?
-                    .lock_existing(tx, tenant)
+                    .lock_existing(&mut flare_admin_kernel::InTx::of(tx), tenant)
                     .await
             }
         }
@@ -479,7 +488,7 @@ impl Postgres {
                 self.tenant_parent
                     .as_ref()
                     .ok_or(Error::Unavailable)?
-                    .lock_active_claim_candidate(tx, tenant)
+                    .lock_active_claim_candidate(&mut flare_admin_kernel::InTx::of(tx), tenant)
                     .await
             }
         }

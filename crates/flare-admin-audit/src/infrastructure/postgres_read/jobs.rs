@@ -8,7 +8,7 @@ use flare_admin_kernel::{
     Error, Result,
     scheduler::domain::{Claim, JobOwner},
 };
-use sqlx::{PgConnection, Postgres, Transaction};
+use sqlx::PgConnection;
 use std::future::Future;
 
 tokio::task_local! { static RUN: Claim; }
@@ -34,27 +34,22 @@ async fn at(tx: &mut PgConnection) -> Result<i64> {
 }
 #[async_trait::async_trait]
 impl flare_admin_kernel::scheduler::infrastructure::run_evidence::RunEvidence for Evidence {
-    async fn started(&self, tx: &mut Transaction<'_, Postgres>, claim: &Claim) -> Result<()> {
+    async fn started(&self, tx: &mut InTx<'_>, claim: &Claim) -> Result<()> {
         let event = Event::JobStarted {
             request_id: format!("job:{}", claim.run_id),
-            at_ms: at(tx).await?,
+            at_ms: at(tx.connection()).await?,
             scope: "platform".into(),
             job_id: claim.job_id.clone(),
             run_id: claim.run_id.clone(),
             handler: claim.handler.clone(),
             tenant_id: claim_tenant(claim),
         };
-        insert(tx, &event, None).await
+        insert(tx.connection(), &event, None).await
     }
-    async fn finished(
-        &self,
-        tx: &mut Transaction<'_, Postgres>,
-        claim: &Claim,
-        status: &str,
-    ) -> Result<()> {
+    async fn finished(&self, tx: &mut InTx<'_>, claim: &Claim, status: &str) -> Result<()> {
         let event = Event::JobFinished {
             request_id: format!("job:{}", claim.run_id),
-            at_ms: at(tx).await?,
+            at_ms: at(tx.connection()).await?,
             scope: "platform".into(),
             job_id: claim.job_id.clone(),
             run_id: claim.run_id.clone(),
@@ -62,7 +57,7 @@ impl flare_admin_kernel::scheduler::infrastructure::run_evidence::RunEvidence fo
             tenant_id: claim_tenant(claim),
             outcome: status.into(),
         };
-        insert(tx, &event, None).await
+        insert(tx.connection(), &event, None).await
     }
 }
 async fn insert(tx: &mut PgConnection, event: &Event, owner: Option<&str>) -> Result<()> {

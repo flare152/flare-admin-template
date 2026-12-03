@@ -4,7 +4,7 @@
 //! active SHARE also freezes is_active until the claim's final commit.
 //! The claim helper deliberately permits the trusted candidate savepoint;
 //! a false result is discarded with ROLLBACK TO before another candidate.
-use sqlx::{Postgres, Transaction};
+use flare_admin_kernel::InTx;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum JobParentError {
@@ -12,10 +12,10 @@ pub enum JobParentError {
     Unavailable,
 }
 
-async fn read_committed(tx: &mut Transaction<'_, Postgres>) -> Result<(), JobParentError> {
+async fn read_committed(tx: &mut InTx<'_>) -> Result<(), JobParentError> {
     let isolation: String =
         sqlx::query_scalar("SELECT pg_catalog.current_setting('transaction_isolation')")
-            .fetch_one(&mut **tx)
+            .fetch_one(tx.connection())
             .await
             .map_err(|_| JobParentError::Unavailable)?;
     if isolation != "read committed" {
@@ -24,22 +24,19 @@ async fn read_committed(tx: &mut Transaction<'_, Postgres>) -> Result<(), JobPar
     Ok(())
 }
 
-pub async fn lock_existing(
-    tx: &mut Transaction<'_, Postgres>,
-    tenant_id: &str,
-) -> Result<bool, JobParentError> {
+pub async fn lock_existing(tx: &mut InTx<'_>, tenant_id: &str) -> Result<bool, JobParentError> {
     read_committed(tx).await?;
     let parent: Option<String> =
         sqlx::query_scalar("SELECT id FROM platform_catalog.tenants WHERE id=$1 FOR KEY SHARE")
             .bind(tenant_id)
-            .fetch_optional(&mut **tx)
+            .fetch_optional(tx.connection())
             .await
             .map_err(|_| JobParentError::Unavailable)?;
     Ok(parent.is_some())
 }
 
 pub async fn lock_active_claim_candidate(
-    tx: &mut Transaction<'_, Postgres>,
+    tx: &mut InTx<'_>,
     tenant_id: &str,
 ) -> Result<bool, JobParentError> {
     read_committed(tx).await?;
@@ -47,7 +44,7 @@ pub async fn lock_active_claim_candidate(
         "SELECT is_active FROM platform_catalog.tenants WHERE id=$1 FOR SHARE SKIP LOCKED",
     )
     .bind(tenant_id)
-    .fetch_optional(&mut **tx)
+    .fetch_optional(tx.connection())
     .await
     .map_err(|_| JobParentError::Unavailable)?;
     Ok(active == Some(true))

@@ -955,13 +955,13 @@ async fn staff_crud(pool: &PgPool, keys: Arc<flare_admin_http::StaffKeys>) -> an
     impl flare_admin_iam::api::ProjectionOutbox for FailedOutbox {
         async fn next_version(
             &self,
-            _: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+            _: &mut flare_admin_kernel::api::InTx<'_>,
         ) -> flare_admin_kernel::api::Result<i64> {
             Err(flare_admin_kernel::api::Error::Unavailable)
         }
         async fn insert_role_bundle(
             &self,
-            _: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+            _: &mut flare_admin_kernel::api::InTx<'_>,
             _: i64,
             _: &serde_json::Value,
         ) -> flare_admin_kernel::api::Result<()> {

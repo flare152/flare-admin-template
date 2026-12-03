@@ -47,7 +47,7 @@ scripts/                    setup、权限目录与契约构建、架构与 i18n
 
 ## 宿主如何接入
 
-模板自己零宿主代码就能运行：`server/src/bootstrap/wire/iam.rs` 的 `host()` 与 `AppState::tenants()` 接的都是下面的空实现。产品（例如 IM 控制台）把同一批上下文 crate 当库用，在自己的装配根换成自己的实现。端口方法都在调用方的事务里执行，拿到的是 kernel 的 `InTx`（不直接暴露 sqlx `Transaction`），只做本地数据库读写，不做远程调用。`InTx::of(&mut tx)` 只能从一个打开的事务构造，任意层级都行：`tx.begin()` 开出的保存点同样可以，保存点回滚时端口与审计写入一起撤销；适配器用 `tx.connection()` 拿到连接执行 SQL。审计写入 `record`、`record_current`、`record_change` 与 `jobs::effect` 同样接收 `&mut InTx<'_>`。
+模板自己零宿主代码就能运行：`server/src/bootstrap/wire/iam.rs` 的 `host()` 与 `AppState::tenants()` 接的都是下面的空实现。产品（例如 IM 控制台）把同一批上下文 crate 当库用，在自己的装配根换成自己的实现。端口方法都在调用方的事务里执行，拿到的是 kernel 的 `InTx`（不直接暴露 sqlx `Transaction`），只做本地数据库读写，不做远程调用。`InTx::of(&mut tx)` 只能从一个打开的事务构造，任意层级都行：`tx.begin()` 开出的保存点同样可以，保存点回滚时端口与审计写入一起撤销；适配器用 `tx.connection()` 拿到连接执行 SQL。审计写入 `record`、`record_current`、`record_change` 与 `jobs::effect` 同样接收 `&mut InTx<'_>`。所有端口 trait 都只收 `InTx`、不出现 sqlx `Transaction`：包括 settings 与 iam 的 `TenantParentGuard`、`ProjectionOutbox`、调度的 `RunEvidence` 与 `TenantParentFence`；父行锁 `tenant_parent::lock_existing_tenant` 与 `job_parent::{lock_existing, lock_active_claim_candidate}` 也收 `&mut InTx<'_>`，锁一直持有到调用方提交。
 
 | 扩展点 | 默认 | 宿主提供自己的 |
 | --- | --- | --- |

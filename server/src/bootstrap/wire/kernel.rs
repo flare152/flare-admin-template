@@ -71,7 +71,7 @@ pub struct TenantParentGuard;
 impl flare_admin_settings::api::TenantParentGuard for TenantParentGuard {
     async fn lock_existing_parent(
         &self,
-        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        tx: &mut flare_admin_kernel::api::InTx<'_>,
         tenant_id: &str,
     ) -> flare_admin_kernel::api::Result<()> {
         use flare_admin_tenancy::api::TenantParentError;
@@ -91,7 +91,7 @@ impl flare_admin_settings::api::TenantParentGuard for TenantParentGuard {
 impl flare_admin_iam::api::TenantParentGuard for TenantParentGuard {
     async fn lock_existing_parent(
         &self,
-        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        tx: &mut flare_admin_kernel::api::InTx<'_>,
         tenant_id: &str,
     ) -> flare_admin_kernel::api::Result<()> {
         use flare_admin_tenancy::api::TenantParentError;
@@ -120,7 +120,7 @@ impl flare_admin_kernel::api::scheduler::infrastructure::tenant_parent::TenantPa
 {
     async fn lock_existing(
         &self,
-        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        tx: &mut flare_admin_kernel::api::InTx<'_>,
         tenant: &flare_admin_kernel::api::TenantId,
     ) -> flare_admin_kernel::api::Result<bool> {
         flare_admin_tenancy::api::job_parent::lock_existing(tx, tenant.as_str())
@@ -130,7 +130,7 @@ impl flare_admin_kernel::api::scheduler::infrastructure::tenant_parent::TenantPa
 
     async fn lock_active_claim_candidate(
         &self,
-        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        tx: &mut flare_admin_kernel::api::InTx<'_>,
         tenant: &flare_admin_kernel::api::TenantId,
     ) -> flare_admin_kernel::api::Result<bool> {
         flare_admin_tenancy::api::job_parent::lock_active_claim_candidate(tx, tenant.as_str())

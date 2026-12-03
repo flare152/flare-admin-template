@@ -20,7 +20,7 @@ struct Recorder {
 #[async_trait::async_trait]
 impl TenantHook for Recorder {
     async fn activity_changed(&self, tx: &mut InTx<'_>, tenant: &str, active: bool) -> Result<()> {
-        tenant_parent::lock_existing_tenant(tx.connection(), tenant)
+        tenant_parent::lock_existing_tenant(tx, tenant)
             .await
             .map_err(|_| Error::Unavailable)?;
         if self.refuse {

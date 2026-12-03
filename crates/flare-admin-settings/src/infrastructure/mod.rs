@@ -1,7 +1,7 @@
 use crate::domain::{read_repo::*, write_repo::*, *};
 use async_trait::async_trait;
 use flare_admin_kernel::persistence::map_error;
-use flare_admin_kernel::{Error, Result};
+use flare_admin_kernel::{Error, InTx, Result};
 use std::sync::Arc;
 
 #[derive(Clone)]
@@ -9,18 +9,14 @@ pub struct Postgres {
     pub pool: sqlx::PgPool,
 }
 
-/// SQLx-aware consumer seam. Domain/application stays framework-free.
+/// Consumer seam in the caller's transaction (`InTx`). Domain/application stays framework-free.
 /// The actual provider owns Catalog parent SQL and borrows this exact transaction.
 #[async_trait]
 pub trait TenantParentGuard: Send + Sync {
     /// Retain the parent's KEY SHARE lock through the caller's final commit/rollback.
     /// Require READ COMMITTED; protect existence only, not active/admission status.
     /// No hidden acquire, begin/commit, SET, child SQL or network effect.
-    async fn lock_existing_parent(
-        &self,
-        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
-        tenant_id: &str,
-    ) -> Result<()>;
+    async fn lock_existing_parent(&self, tx: &mut InTx<'_>, tenant_id: &str) -> Result<()>;
 }
 
 /// Single configured write path. Bare new() fails closed before acquiring a connection.
@@ -58,7 +54,9 @@ impl SettingsRepository for Writer {
         let data = serde_json::to_value(s.values).map_err(|_| Error::Unavailable)?;
         let mut tx = self.pool.begin().await.map_err(map_error)?;
         if let Some(t) = &s.scope {
-            guard.lock_existing_parent(&mut tx, t).await?;
+            guard
+                .lock_existing_parent(&mut InTx::of(&mut tx), t)
+                .await?;
         }
         let row: Option<i64> = sqlx::query_scalar("INSERT INTO platform_kernel.flare_settings(scope,tenant_id,values,revision) SELECT $1,$2,$3,1 WHERE $4=0 ON CONFLICT(scope) DO NOTHING RETURNING revision")
             .bind(key)

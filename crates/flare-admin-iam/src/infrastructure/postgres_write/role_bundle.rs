@@ -2,7 +2,7 @@
 //! Catalog owns allocation/outbox persistence through the consumer-owned infrastructure
 //! seam below; IAM never imports Catalog. The derived bundle does not grant by itself.
 use flare_admin_kernel::persistence::map_error;
-use flare_admin_kernel::{Error, Result};
+use flare_admin_kernel::{Error, InTx, Result};
 use serde_json::{Value, json};
 use sqlx::{PgPool, Row};
 
@@ -14,13 +14,13 @@ use sqlx::{PgPool, Row};
 /// This storage seam belongs to infrastructure; pure domain/application APIs do not expose SQLx.
 #[async_trait::async_trait]
 pub trait ProjectionOutbox: Send + Sync {
-    async fn next_version(&self, tx: &mut sqlx::Transaction<'_, sqlx::Postgres>) -> Result<i64>;
+    async fn next_version(&self, tx: &mut InTx<'_>) -> Result<i64>;
 
     /// Persist a platform-wide IM Server RoleBundle intent and its desired-version watermark.
     /// Routing is fixed by the Catalog adapter, never provided by IAM or an HTTP caller.
     async fn insert_role_bundle(
         &self,
-        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        tx: &mut InTx<'_>,
         version: i64,
         payload: &Value,
     ) -> Result<()>;
@@ -260,9 +260,12 @@ async fn prepare_locked(
             changed: false,
         });
     }
-    let version = outbox.next_version(tx).await?;
+    let mut port = InTx::of(tx);
+    let version = outbox.next_version(&mut port).await?;
     let payload = bundle.event(version);
-    outbox.insert_role_bundle(tx, version, &payload).await?;
+    outbox
+        .insert_role_bundle(&mut port, version, &payload)
+        .await?;
     sqlx::query(
         "INSERT INTO platform_iam.flare_role_bundle_state(singleton,content_hash,version,published_at) VALUES(1,$1,$2,ms_now()) \
          ON CONFLICT(singleton) DO UPDATE SET content_hash=EXCLUDED.content_hash,version=EXCLUDED.version,published_at=ms_now()",

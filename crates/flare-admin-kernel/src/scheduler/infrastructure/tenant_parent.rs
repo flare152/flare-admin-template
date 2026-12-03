@@ -1,8 +1,7 @@
 //! Consumer-owned SQLx seam for Kernel scheduler tenant parents.
 //! No Catalog dependency: the root supplies the concrete Catalog adapter.
 use async_trait::async_trait;
-use flare_admin_kernel::{Result, TenantId};
-use sqlx::{Postgres, Transaction};
+use flare_admin_kernel::{InTx, Result, TenantId};
 
 #[async_trait]
 pub trait TenantParentFence: Send + Sync {
@@ -10,11 +9,7 @@ pub trait TenantParentFence: Send + Sync {
     /// writes; false means the exact Catalog parent is absent. Inactive parents
     /// remain valid for corrective save/trigger/delete/terminal writes.
     /// Preserve the lock to outer commit/rollback; no pool/commit/network.
-    async fn lock_existing(
-        &self,
-        tx: &mut Transaction<'_, Postgres>,
-        tenant: &TenantId,
-    ) -> Result<bool>;
+    async fn lock_existing(&self, tx: &mut InTx<'_>, tenant: &TenantId) -> Result<bool>;
 
     /// Only for trusted claim candidate savepoints inside the owned claim TX.
     /// false means absent/inactive/busy. Caller rolls back that savepoint and
@@ -23,7 +18,7 @@ pub trait TenantParentFence: Send + Sync {
     /// This is not a transferable token or a top-level/savepoint detector.
     async fn lock_active_claim_candidate(
         &self,
-        tx: &mut Transaction<'_, Postgres>,
+        tx: &mut InTx<'_>,
         tenant: &TenantId,
     ) -> Result<bool>;
 }

@@ -3,7 +3,7 @@
 //! production writes, DDL, constraints removal, fallback DB or service startup.
 use async_trait::async_trait;
 use flare_admin_kernel::api::{
-    Error, TenantId,
+    Error, InTx, TenantId,
     persistence::purge::purge_tenant,
     scheduler::{
         application::{ExecutionRepository, JobRepository, Registry, TaskHandler},
@@ -231,13 +231,13 @@ impl Fence {
             pause.release.notified().await;
         }
     }
-    async fn observe_limits(&self, tx: &mut Transaction<'_, Postgres>) {
+    async fn observe_limits(&self, tx: &mut InTx<'_>) {
         let limits: (i64, i64) = db(sqlx::query_as(
             "SELECT l.setting::bigint,s.setting::bigint FROM pg_catalog.pg_settings l
              CROSS JOIN pg_catalog.pg_settings s WHERE l.name='lock_timeout'
              AND s.name='statement_timeout' AND l.unit='ms' AND s.unit='ms'",
         )
-        .fetch_one(&mut **tx)
+        .fetch_one(tx.connection())
         .await);
         assert!(limits.0 > 0 && limits.0 <= 2000 && limits.1 > 0 && limits.1 <= 5000);
         self.limits.lock().await.push(limits);
@@ -247,7 +247,7 @@ impl Fence {
 impl TenantParentFence for Fence {
     async fn lock_existing(
         &self,
-        tx: &mut Transaction<'_, Postgres>,
+        tx: &mut InTx<'_>,
         t: &TenantId,
     ) -> flare_admin_kernel::api::Result<bool> {
         self.existing.fetch_add(1, Ordering::SeqCst);
@@ -263,7 +263,7 @@ impl TenantParentFence for Fence {
     }
     async fn lock_active_claim_candidate(
         &self,
-        tx: &mut Transaction<'_, Postgres>,
+        tx: &mut InTx<'_>,
         t: &TenantId,
     ) -> flare_admin_kernel::api::Result<bool> {
         self.active.fetch_add(1, Ordering::SeqCst);
@@ -670,11 +670,11 @@ async fn run() {
             .is_err()
     );
     assert!(matches!(
-        job_parent::lock_existing(&mut error_tx, &a).await,
+        job_parent::lock_existing(&mut InTx::of(&mut error_tx), &a).await,
         Err(JobParentError::Unavailable)
     ));
     assert!(matches!(
-        job_parent::lock_active_claim_candidate(&mut error_tx, &a).await,
+        job_parent::lock_active_claim_candidate(&mut InTx::of(&mut error_tx), &a).await,
         Err(JobParentError::Unavailable)
     ));
     db(error_tx.rollback().await);
@@ -1177,11 +1177,11 @@ async fn run() {
         let setting = format!("SET TRANSACTION ISOLATION LEVEL {isolation}");
         db(sqlx::query(&setting).execute(&mut *tx).await);
         assert!(matches!(
-            job_parent::lock_existing(&mut tx, &a).await,
+            job_parent::lock_existing(&mut InTx::of(&mut tx), &a).await,
             Err(JobParentError::NotReadCommitted)
         ));
         assert!(matches!(
-            job_parent::lock_active_claim_candidate(&mut tx, &a).await,
+            job_parent::lock_active_claim_candidate(&mut InTx::of(&mut tx), &a).await,
             Err(JobParentError::NotReadCommitted)
         ));
         let unchanged: String = db(sqlx::query_scalar(
