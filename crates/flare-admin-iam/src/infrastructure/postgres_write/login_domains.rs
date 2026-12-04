@@ -2,7 +2,7 @@ use crate::domain::aggregate::login_domains::*;
 use crate::domain::read_repo::DomainReadModel;
 use crate::domain::write_repo::DomainRepository;
 use async_trait::async_trait;
-use flare_admin_kernel::persistence::map_error;
+use flare_admin_kernel::persistence::{map_error, unit_of_work};
 use flare_admin_kernel::{Error, InTx, Result};
 use std::{collections::BTreeSet, sync::Arc};
 
@@ -65,6 +65,7 @@ impl DomainRepository for Writer {
                 "login domain replacement requires READ COMMITTED",
             ));
         }
+        unit_of_work::reserve(&mut tx).await?;
         // A plain source read precedes the parent set: no child row/exclusive lock.
         // Whole-directory replacement removes old tenants as well as inserting new ones.
         let previous: Vec<String> =
@@ -113,6 +114,16 @@ impl DomainRepository for Writer {
             .await
             .map_err(map_error)?;
         }
+        flare_admin_audit::api::transaction::record_current(
+            &mut InTx::of(&mut tx),
+            None,
+            None,
+            "login_domains",
+            "directory",
+            "replaced",
+        )
+        .await?;
+        unit_of_work::stage_response(&mut tx, &()).await?;
         tx.commit().await.map_err(map_error)
     }
 }
