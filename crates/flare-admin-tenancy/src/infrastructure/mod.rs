@@ -15,7 +15,10 @@ use flare_admin_iam::api::{
     Actor, BindingScope, IamHost, IamKeys, PreparedTenantInitialAdmin, RoleBundleTransaction,
     TenantInitialAdminPayload, TenantProvisioner, prepare_initial_admin, staff_authority,
 };
-use flare_admin_kernel::{Error, InTx, Result};
+use flare_admin_kernel::{
+    Error, InTx, Result,
+    persistence::unit_of_work::{reserve, stage_response},
+};
 use serde_json::{Value, json};
 use sqlx::{PgPool, Postgres as Pg, Row, Transaction};
 use std::sync::Arc;
@@ -219,6 +222,7 @@ impl TenantRepository for Postgres {
             ));
         }
         let mut tx = self.tx().await?;
+        reserve(&mut tx).await?;
         let mut fence = RoleBundleTransaction::lock(&mut tx).await?;
         authorize(fence.transaction(), actor, Some(tenant_id), TENANTS_UPDATE).await?;
         // Only platform staff disable or reactivate a tenant; its owner may edit its profile.
@@ -265,6 +269,7 @@ impl TenantRepository for Postgres {
             action,
         )
         .await?;
+        stage_response(&mut tx, &result).await?;
         tx.commit().await.map_err(storage)?;
         Ok(result)
     }

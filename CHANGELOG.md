@@ -8,6 +8,8 @@
 
 - 登录域名目录的写入支持所有者事务内审计和命令重放。
 
+- 租户资料和启停更新可在租户事务内提交回执，并保留操作时的版本供命令重放。
+
 ## v0.3.0（2026-12-03）
 
 - `flare-codegen` 改为生成现在的上下文布局，生成结果与手写模块同形状：`crates/flare-admin-<name>`（`api.rs` 唯一对外面、`resources/schema.sql` 经 `api::SCHEMA` 导出的 `platform_<name>` schema，归 `platform_<name>_owner`，api / worker 读写、reader 只读，无跨 schema 外键，表与约束按 `<resource>`、`uq_*`、`idx_*` 命名不再加 `flare_` 前缀）、`server/src/interface/http/<name>/`、路由表 `catalog()` 的五行、`contracts/management/fragments/<name>.json`，以及前端 `api/<name>.ts`、`viewmodels/<name>/use<Resources>.ts`、`views/<Name>View.vue`、语言包 key、菜单项与 `tests/viewmodels/test-<name>.mjs`。共享文件（workspace 与 server 的 Cargo.toml、http 模块与路由表、`SCHEMAS`、db-roles 与运行池的角色清单、菜单、语言包）一律在锚点处精确插入，任一锚点缺失或重复即整次拒绝、零写入。编号迁移、`src/modules`、模块独立语言文件（`src/i18n/modules`，连同前端加载它们的代码与检查）和 `--grant-admin` 删除：授权由 `make contract` 生成的目录与后台分配决定，生成器不写 SQL 授权。生成后步骤为 `cargo check --workspace`、`make contract`、`make check`、`make test`。新增 `make test-codegen`（并入 `make test`）：在临时模板副本里生成 `examples/modules/article.json` 并跑全部门禁，`--pg` 另跑初始化模型与运行池的 PostgreSQL 套件。过时的 `.flare/modules/asset.json` 删除。
