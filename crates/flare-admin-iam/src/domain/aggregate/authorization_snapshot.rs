@@ -20,6 +20,12 @@ pub struct AuthorizationVersion {
     pub revision: [u8; 32],
 }
 
+/// Deployment-wide session revocations for a trusted verifier.
+pub struct SessionRevocations {
+    pub permission_epoch: u64,
+    pub jtis: Vec<String>,
+}
+
 #[derive(Serialize)]
 pub struct SubjectGrant {
     pub subject_id: String,

@@ -1,6 +1,8 @@
 use crate::domain::{
     aggregate::{
-        authorization_snapshot::{AuthorizationSnapshot, PersonalTokenDigest, SubjectGrant},
+        authorization_snapshot::{
+            AuthorizationSnapshot, PersonalTokenDigest, SessionRevocations, SubjectGrant,
+        },
         rbac::role_binding::BindingScope,
     },
     read_repo::IamReadRepository,
@@ -50,6 +52,23 @@ impl IamReadRepository for Postgres {
         });
         tx.commit().await.map_err(map_error)?;
         AuthorizationSnapshot::new(epoch, scope.id(), grants, tokens)
+    }
+    async fn session_revocations(&self) -> Result<SessionRevocations> {
+        let (permission_epoch, jtis): (i64, Vec<String>) = sqlx::query_as(
+            "SELECT COALESCE((SELECT version FROM platform_iam.flare_role_bundle_state WHERE singleton=1),0),
+             ARRAY(SELECT jti FROM platform_iam.flare_auth_session_revocations
+                   WHERE expires_at>public.ms_now() ORDER BY jti LIMIT 4097)",
+        )
+        .fetch_one(&self.pool)
+        .await
+        .map_err(map_error)?;
+        if jtis.len() > 4096 {
+            return Err(Error::Unavailable);
+        }
+        Ok(SessionRevocations {
+            permission_epoch: u64::try_from(permission_epoch).map_err(|_| Error::Unavailable)?,
+            jtis,
+        })
     }
 }
 

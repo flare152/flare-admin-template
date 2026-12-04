@@ -2,7 +2,8 @@
 use super::aggregate::login_domains::{DomainBinding, Realm};
 use super::aggregate::staff_authority::StaffAuthority;
 use super::aggregate::{
-    authorization_snapshot::AuthorizationSnapshot, rbac::role_binding::BindingScope,
+    authorization_snapshot::{AuthorizationSnapshot, SessionRevocations},
+    rbac::role_binding::BindingScope,
 };
 use super::{Actor, Login};
 use async_trait::async_trait;
@@ -42,4 +43,5 @@ pub trait StaffAuthorityReadModel: Send + Sync {
 #[async_trait]
 pub trait IamReadRepository: Send + Sync {
     async fn authorization_snapshot(&self, scope: &BindingScope) -> Result<AuthorizationSnapshot>;
+    async fn session_revocations(&self) -> Result<SessionRevocations>;
 }

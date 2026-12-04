@@ -251,6 +251,40 @@ async fn authorization_snapshot_roundtrip(pool: &PgPool, host: &IamHost) -> Chec
     Ok(())
 }
 
+async fn session_revocations_roundtrip(pool: &PgPool, host: &IamHost) -> Checked<()> {
+    let reads = QueryHandler {
+        read: Postgres {
+            pool: pool.clone(),
+            host: host.clone(),
+        },
+    };
+    let before = checked(
+        reads.session_revocations().await,
+        "initial session revocations unavailable",
+    )?;
+    checked(
+        sqlx::query(
+            "INSERT INTO platform_iam.flare_auth_session_revocations(jti,expires_at)
+             VALUES ('snapshot-revoked',public.ms_now()+600000),
+                    ('snapshot-expired',public.ms_now()-600000)",
+        )
+        .execute(pool)
+        .await,
+        "session revocation fixtures failed",
+    )?;
+    let revocations = checked(
+        reads.session_revocations().await,
+        "session revocations unavailable",
+    )?;
+    require(
+        revocations.permission_epoch == before.permission_epoch
+            && revocations.jtis.iter().any(|jti| jti == "snapshot-revoked")
+            && !revocations.jtis.iter().any(|jti| jti == "snapshot-expired"),
+        "session revocations lost the active denial or retained an expired denial",
+    )?;
+    Ok(())
+}
+
 async fn run() -> Checked<()> {
     let admin_url = checked(
         std::env::var("PERMISSION_CATALOG_ADMIN_URL"),
@@ -872,6 +906,7 @@ async fn run() -> Checked<()> {
         "BRB016 union of host codes incomplete",
     )?;
     pass("BRB016");
+    session_revocations_roundtrip(&pool, &host).await?;
     pool.close().await;
     admin.close().await;
     Ok(())

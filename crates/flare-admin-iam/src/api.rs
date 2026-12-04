@@ -92,7 +92,8 @@ pub use crate::infrastructure::postgres_write::staff_management::{
 
 pub mod authorization_snapshot {
     pub use crate::domain::aggregate::authorization_snapshot::{
-        AuthorizationSnapshot, AuthorizationVersion, PersonalTokenDigest, SubjectGrant,
+        AuthorizationSnapshot, AuthorizationVersion, PersonalTokenDigest, SessionRevocations,
+        SubjectGrant,
     };
     pub use crate::domain::read_repo::IamReadRepository;
 }
