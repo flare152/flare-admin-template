@@ -86,9 +86,14 @@ async fn open(
             .await
             .map_err(map_error)?;
     }
-    if !keyed {
-        return Ok(tx);
+    if keyed {
+        reserve(&mut tx).await?;
     }
+    Ok(tx)
+}
+
+/// Reserves the scoped command in an owner transaction after its transaction limits are set.
+pub async fn reserve(tx: &mut Transaction<'_, Postgres>) -> Result<()> {
     let key = COMMAND
         .try_with(|pending| {
             (!pending.reserved.swap(true, Ordering::SeqCst)).then(|| pending.key.clone())
@@ -104,7 +109,7 @@ async fn open(
         .bind(&key.operation)
         .bind(&key.key)
         .bind(&key.digest)
-        .execute(&mut *tx)
+        .execute(&mut **tx)
         .await
         .map_err(map_error)?
         .rows_affected();
@@ -114,7 +119,7 @@ async fn open(
             ));
         }
     }
-    Ok(tx)
+    Ok(())
 }
 
 /// Stage the command's successful response before committing business writes and audit effects.

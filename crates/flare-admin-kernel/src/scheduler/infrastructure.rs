@@ -3,6 +3,7 @@ mod registered;
 pub mod run_evidence;
 pub mod tenant_parent;
 
+use crate::persistence::unit_of_work;
 use crate::scheduler::{
     application::*,
     domain::{Claim, Job, JobOwner, Outcome, next_run},
@@ -32,20 +33,35 @@ pub async fn request_run(tx: &mut Transaction<'_, Pg>, handler: &str) -> Result<
     Ok(())
 }
 
+/// Records the staff command's effect in the same owner transaction as the write.
+#[async_trait]
+pub trait JobCommandEvidence: Send + Sync {
+    async fn record(
+        &self,
+        tx: &mut crate::InTx<'_>,
+        owner: &JobOwner,
+        job_id: &str,
+        action: &'static str,
+    ) -> Result<()>;
+}
+
 #[derive(Clone)]
 pub struct Postgres {
     pub pool: sqlx::PgPool,
     tenant_parent: Option<Arc<dyn TenantParentFence>>,
     run_evidence: Option<Arc<dyn run_evidence::RunEvidence>>,
+    command_evidence: Option<Arc<dyn JobCommandEvidence>>,
 }
 #[async_trait]
 impl JobRepository for Postgres {
     async fn save(&self, t: &JobOwner, id: Option<String>, job: Job) -> Result<String> {
         self.require_tenant_fence(t)?;
         let mut tx = self.write_tx().await?;
+        unit_of_work::reserve(&mut tx).await?;
         if !self.lock_existing_parent(&mut tx, t).await? {
             return Err(Error::NotFound);
         }
+        let action = if id.is_some() { "updated" } else { "created" };
         let b = job.input;
         let next = job.next_run_at;
         let saved = if let Some(id) = id {
@@ -78,6 +94,8 @@ impl JobRepository for Postgres {
             .await
             .map_err(flare_admin_kernel::persistence::map_error)
         }?;
+        self.record_command(&mut tx, t, &saved, action).await?;
+        unit_of_work::stage_response(&mut tx, &saved).await?;
         tx.commit()
             .await
             .map_err(flare_admin_kernel::persistence::map_error)?;
@@ -87,6 +105,7 @@ impl JobRepository for Postgres {
     async fn delete(&self, t: &JobOwner, id: &str) -> Result<()> {
         self.require_tenant_fence(t)?;
         let mut tx = self.write_tx().await?;
+        unit_of_work::reserve(&mut tx).await?;
         if !self.lock_existing_parent(&mut tx, t).await? {
             return Err(Error::NotFound);
         }
@@ -102,6 +121,8 @@ impl JobRepository for Postgres {
         if n == 0 {
             return Err(self.unavailable_in_tx(&mut tx, t, id).await?);
         }
+        self.record_command(&mut tx, t, id, "deleted").await?;
+        unit_of_work::stage_response(&mut tx, &()).await?;
         tx.commit()
             .await
             .map_err(flare_admin_kernel::persistence::map_error)?;
@@ -111,6 +132,7 @@ impl JobRepository for Postgres {
     async fn trigger(&self, t: &JobOwner, id: &str) -> Result<()> {
         self.require_tenant_fence(t)?;
         let mut tx = self.write_tx().await?;
+        unit_of_work::reserve(&mut tx).await?;
         if !self.lock_existing_parent(&mut tx, t).await? {
             return Err(Error::NotFound);
         }
@@ -123,6 +145,8 @@ impl JobRepository for Postgres {
         if n == 0 {
             return Err(self.unavailable_in_tx(&mut tx, t, id).await?);
         }
+        self.record_command(&mut tx, t, id, "run_requested").await?;
+        unit_of_work::stage_response(&mut tx, &()).await?;
         tx.commit()
             .await
             .map_err(flare_admin_kernel::persistence::map_error)?;
@@ -440,12 +464,33 @@ impl Postgres {
             pool,
             tenant_parent: None,
             run_evidence: None,
+            command_evidence: None,
         }
     }
 
     pub fn with_tenant_parent(mut self, fence: Arc<dyn TenantParentFence>) -> Self {
         self.tenant_parent = Some(fence);
         self
+    }
+
+    pub fn with_command_evidence(mut self, evidence: Arc<dyn JobCommandEvidence>) -> Self {
+        self.command_evidence = Some(evidence);
+        self
+    }
+
+    async fn record_command(
+        &self,
+        tx: &mut Transaction<'_, Pg>,
+        owner: &JobOwner,
+        job_id: &str,
+        action: &'static str,
+    ) -> Result<()> {
+        if let Some(evidence) = &self.command_evidence {
+            evidence
+                .record(&mut crate::InTx::of(tx), owner, job_id, action)
+                .await?;
+        }
+        Ok(())
     }
 
     pub fn with_run_evidence(mut self, evidence: Arc<dyn run_evidence::RunEvidence>) -> Self {

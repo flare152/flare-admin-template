@@ -2,8 +2,10 @@
 //! successful response with its business effects, so a lost reply remains replayable.
 use super::map_error;
 use crate::{Error, Result};
+use serde::de::DeserializeOwned;
 use serde_json::Value;
 use sqlx::PgPool;
+use std::future::Future;
 
 /// Who and what the key belongs to. Keys never collide across actors, tenants or operations.
 pub struct CommandKey<'a> {
@@ -40,6 +42,36 @@ impl IdempotencyStore {
         Self { pool }
     }
 
+    /// Runs an owner command and returns its committed outcome on retry. The owner
+    /// must reserve and stage the response in the same transaction as its effects.
+    pub async fn execute<T: DeserializeOwned>(
+        &self,
+        key: OwnedCommandKey,
+        work: impl Future<Output = Result<T>>,
+    ) -> Result<T> {
+        let command = CommandKey {
+            scope: &key.scope,
+            operation: &key.operation,
+            key: &key.key,
+            digest: &key.digest,
+        };
+        if let Lookup::Replay { status, body } = self.lookup(&command).await? {
+            return decode_response(status, body);
+        }
+        let (result, staged) = super::unit_of_work::with_command(key.clone(), work).await;
+        match result {
+            Ok(result) if staged => Ok(result),
+            Ok(_) => {
+                tracing::error!(operation = %key.operation, "command did not stage a receipt");
+                Err(Error::Unavailable)
+            }
+            Err(error) => match self.lookup(&command).await? {
+                Lookup::Replay { status, body } => decode_response(status, body),
+                Lookup::Fresh => Err(error),
+            },
+        }
+    }
+
     pub async fn lookup(&self, key: &CommandKey<'_>) -> Result<Lookup> {
         let row: Option<(String, Option<i32>, Option<Value>)> = sqlx::query_as(
             "SELECT request_digest,response_status,response_body FROM platform_kernel.flare_command_idempotency \
@@ -63,4 +95,15 @@ impl IdempotencyStore {
             None => Ok(Lookup::Fresh),
         }
     }
+}
+
+fn decode_response<T: DeserializeOwned>(status: u16, mut body: Value) -> Result<T> {
+    if status != 200 {
+        return Err(Error::Unavailable);
+    }
+    let data = body
+        .as_object_mut()
+        .and_then(|body| body.remove("data"))
+        .ok_or(Error::Unavailable)?;
+    serde_json::from_value(data).map_err(|_| Error::Unavailable)
 }
