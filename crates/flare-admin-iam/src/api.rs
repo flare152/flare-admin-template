@@ -90,6 +90,13 @@ pub use crate::infrastructure::postgres_write::staff_management::{
     StaffManagementCommandHandler, StaffManagementQueryHandler,
 };
 
+pub mod authorization_snapshot {
+    pub use crate::domain::aggregate::authorization_snapshot::{
+        AuthorizationSnapshot, AuthorizationVersion, PersonalTokenDigest, SubjectGrant,
+    };
+    pub use crate::domain::read_repo::IamReadRepository;
+}
+
 pub mod handlers {
     pub use crate::application::handlers::command::CommandHandler;
     pub use crate::application::handlers::query::QueryHandler;

@@ -26,17 +26,28 @@ pub async fn staff_authority(
     subject: &str,
     scope: &BindingScope,
 ) -> Result<StaffAuthority> {
-    let value: Option<serde_json::Value> = sqlx::query_scalar(
+    staff_authorities(tx, &[subject], scope)
+        .await?
+        .remove(subject)
+        .ok_or(Error::Unauthorized)
+}
+
+async fn staff_authorities(
+    tx: &mut Transaction<'_, Postgres>,
+    subjects: &[&str],
+    scope: &BindingScope,
+) -> Result<BTreeMap<String, StaffAuthority>> {
+    let rows: Vec<(String, serde_json::Value)> = sqlx::query_as(
         "WITH clock AS MATERIALIZED(SELECT public.ms_now() AS now_ms),
-         person AS MATERIALIZED(SELECT e.* FROM platform_iam.flare_iam_employees e WHERE e.id=$1 AND e.is_active
+         person AS MATERIALIZED(SELECT e.* FROM platform_iam.flare_iam_employees e WHERE e.id=ANY($1::text[]) AND e.is_active
            AND (($2='platform' AND e.tenant_id IS NULL) OR ($2='tenant' AND
              (e.tenant_id=$3 OR (e.tenant_id IS NULL AND EXISTS(SELECT 1 FROM platform_iam.role_bindings b
                WHERE b.subject_id=e.id AND b.scope_type='tenant' AND b.scope_id=$3
                  AND (b.expires_at IS NULL OR b.expires_at>(SELECT now_ms FROM clock)))))
-             AND EXISTS(SELECT 1 FROM platform_catalog_read.tenants t WHERE t.id=$3 AND t.is_active)))),
-         bound AS MATERIALIZED(SELECT r.id,r.builtin_key,b.expires_at FROM platform_iam.role_bindings b
+             AND EXISTS(SELECT 1 FROM platform_catalog_read.tenants t WHERE t.id=$3 AND t.is_active))))
+         SELECT p.id,(WITH bound AS MATERIALIZED(SELECT r.id,r.builtin_key,b.expires_at FROM platform_iam.role_bindings b
            JOIN platform_iam.flare_iam_roles r ON r.id=b.role_id
-           WHERE b.subject_id=$1 AND b.scope_type=$2 AND b.scope_id=$3
+           WHERE b.subject_id=p.id AND b.scope_type=$2 AND b.scope_id=$3
              AND (b.expires_at IS NULL OR b.expires_at>(SELECT now_ms FROM clock))
              AND r.scope_type=b.scope_type AND r.tenant_id IS NOT DISTINCT FROM NULLIF(b.scope_id,'')),
          eff AS (SELECT DISTINCT p.code FROM bound b
@@ -53,38 +64,63 @@ pub async fn staff_authority(
            'earliest_expiry_ms',(SELECT min(expires_at) FROM bound),
            'permission_version',COALESCE((SELECT version FROM platform_iam.flare_role_bundle_state WHERE singleton=1),0),
            'must_change_password',COALESCE(p.attrs->'must_change_password','false'::jsonb)<>'false'::jsonb)
-         FROM person p")
-        .bind(subject).bind(scope.kind()).bind(scope.id()).fetch_optional(&mut **tx).await
-        .map_err(|_|Error::Unavailable)?;
-    let authority: StaffAuthority = serde_json::from_value(value.ok_or(Error::Unauthorized)?)
+         ) FROM person p")
+        .bind(subjects).bind(scope.kind()).bind(scope.id()).fetch_all(&mut **tx).await
         .map_err(|_| Error::Unavailable)?;
-    if authority.role_ids.len() > 128 {
-        return Err(Error::bad("staff role count exceeds token contract"));
-    }
-    Ok(authority)
+    rows.into_iter()
+        .map(|(id, value)| {
+            let authority: StaffAuthority =
+                serde_json::from_value(value).map_err(|_| Error::Unavailable)?;
+            if authority.role_ids.len() > 128 {
+                return Err(Error::bad("staff role count exceeds token contract"));
+            }
+            Ok((id, authority))
+        })
+        .collect()
 }
 
-/// [`staff_authority`] completed by the host in the same transaction: a tenant scope also
-/// carries the resource ids the tenant owns (`IamHost::resources`) and the extra codes the
-/// host grants its roles (`IamHost::grants`). Sessions, delegations and HTTP authentication
-/// read this; IAM's own permission checks read [`staff_authority`], catalog codes only.
+/// Complete a scoped grant with the same validated host data as a session.
 pub async fn extended_authority(
     tx: &mut Transaction<'_, Postgres>,
     host: &IamHost,
     subject: &str,
     scope: &BindingScope,
 ) -> Result<StaffAuthority> {
-    let mut authority = staff_authority(tx, subject, scope).await?;
-    if let BindingScope::Tenant(tenant) = scope {
+    extended_authorities(tx, host, &[subject], scope)
+        .await?
+        .remove(subject)
+        .ok_or(Error::Unauthorized)
+}
+
+pub(crate) async fn extended_authorities(
+    tx: &mut Transaction<'_, Postgres>,
+    host: &IamHost,
+    subjects: &[&str],
+    scope: &BindingScope,
+) -> Result<BTreeMap<String, StaffAuthority>> {
+    let mut authorities = staff_authorities(tx, subjects, scope).await?;
+    if let BindingScope::Tenant(tenant) = scope
+        && !authorities.is_empty()
+    {
         let mut tx = InTx::of(tx);
-        authority.resource_ids =
-            resources::owned_by(host.resources.as_ref(), &mut tx, tenant).await?;
-        // Each role's codes are checked on their own; the union is not bounded, since a
-        // session carries role ids, not codes.
-        let extra = host_grants(host, &mut tx, tenant, &authority.role_ids).await?;
-        authority.permissions.extend(extra.into_values().flatten());
+        let resources = resources::owned_by(host.resources.as_ref(), &mut tx, tenant).await?;
+        let role_ids: Vec<String> = authorities
+            .values()
+            .flat_map(|authority| authority.role_ids.iter().cloned())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        let extra = host_grants(host, &mut tx, tenant, &role_ids).await?;
+        for authority in authorities.values_mut() {
+            authority.resource_ids = resources.clone();
+            for role in &authority.role_ids {
+                if let Some(codes) = extra.get(role) {
+                    authority.permissions.extend(codes.iter().cloned());
+                }
+            }
+        }
     }
-    Ok(authority)
+    Ok(authorities)
 }
 
 /// Preserve the IAM row lock inside a caller's role-bundle transaction.

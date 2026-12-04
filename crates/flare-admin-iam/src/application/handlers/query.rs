@@ -1,3 +1,5 @@
+mod authorization_snapshot;
+
 use crate::domain::Actor;
 use crate::domain::read_repo::IdentityReadModel;
 use flare_admin_kernel::Result;

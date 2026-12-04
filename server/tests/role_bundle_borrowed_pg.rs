@@ -2,8 +2,8 @@
 //! Uses IAM's own outbox, never a receiver ACK; BRB010 and BRB014 swap in host outboxes and
 //! BRB011-016 host role grants (one host call per tenant).
 use flare_admin_iam::api::{
-    IamHost, IamKeys, ProjectionOutbox, RoleBundleTransaction, RoleGrants, StaffAuthority,
-    role_bundle,
+    BindingScope, IamHost, IamKeys, Postgres, ProjectionOutbox, RoleBundleTransaction, RoleGrants,
+    StaffAuthority, handlers::QueryHandler, role_bundle,
 };
 use flare_admin_kernel::api::InTx;
 use serde_json::Value;
@@ -190,6 +190,67 @@ async fn snapshot(pool: &PgPool) -> Checked<String> {
         .fetch_one(pool).await, "BRB snapshot unavailable")
 }
 
+async fn authorization_snapshot_roundtrip(pool: &PgPool, host: &IamHost) -> Checked<()> {
+    let reads = QueryHandler {
+        read: Postgres {
+            pool: pool.clone(),
+            host: host.clone(),
+        },
+    };
+    checked(sqlx::query(
+        "INSERT INTO platform_iam.flare_auth_personal_tokens(id,user_id,name,token_hash,expires_at)
+         VALUES('18000004','18000002','snapshot-fixture',repeat('a',64),public.ms_now()+600000)"
+    ).execute(pool).await, "authorization token fixture failed")?;
+    let platform = BindingScope::Platform;
+    let first = checked(
+        reads.authorization_snapshot(&platform).await,
+        "authorization snapshot unavailable",
+    )?;
+    require(
+        first
+            .grants
+            .iter()
+            .any(|row| row.subject_id == "18000002" && row.roles == ["18000003"]),
+        "authorization snapshot lost an active binding",
+    )?;
+    require(
+        first
+            .token_digests
+            .iter()
+            .any(|row| row.subject_id == "18000002" && row.digest == "a".repeat(64)),
+        "personal token digest unavailable",
+    )?;
+    let scoped = checked(BindingScope::tenant("98765"), "invalid fixture tenant")?;
+    let other = checked(
+        reads.authorization_snapshot(&scoped).await,
+        "tenant snapshot unavailable",
+    )?;
+    require(
+        other.grants.is_empty() && other.token_digests.is_empty(),
+        "tenant snapshot contained platform credentials",
+    )?;
+    checked(sqlx::query(
+        "UPDATE platform_iam.flare_auth_personal_tokens SET revoked_at=public.ms_now() WHERE id='18000004'"
+    ).execute(pool).await, "fixture revocation failed")?;
+    let next = checked(
+        reads.authorization_snapshot(&platform).await,
+        "authorization snapshot unavailable after revocation",
+    )?;
+    require(
+        first.version.permission_epoch == next.version.permission_epoch
+            && first.version != next.version,
+        "personal token revocation did not change the scoped validator",
+    )?;
+    require(
+        !next
+            .token_digests
+            .iter()
+            .any(|row| row.token_id == "18000004"),
+        "revoked credential remained in projection",
+    )?;
+    Ok(())
+}
+
 async fn run() -> Checked<()> {
     let admin_url = checked(
         std::env::var("PERMISSION_CATALOG_ADMIN_URL"),
@@ -275,6 +336,7 @@ async fn run() -> Checked<()> {
     )?;
     require(linked, "BRB state/outbox not linked")?;
     pass("BRB002");
+    authorization_snapshot_roundtrip(&pool, &host).await?;
 
     let mut tx = checked(pool.begin().await, "BRB transaction unavailable")?;
     let mut fenced = checked(

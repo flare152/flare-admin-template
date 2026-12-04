@@ -1,3 +1,4 @@
+pub mod authorization_snapshot;
 pub mod bootstrap;
 pub mod jit;
 pub mod login_domains;

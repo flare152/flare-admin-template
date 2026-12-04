@@ -1,6 +1,9 @@
 //! Read side of the IAM context.
 use super::aggregate::login_domains::{DomainBinding, Realm};
 use super::aggregate::staff_authority::StaffAuthority;
+use super::aggregate::{
+    authorization_snapshot::AuthorizationSnapshot, rbac::role_binding::BindingScope,
+};
 use super::{Actor, Login};
 use async_trait::async_trait;
 use flare_admin_kernel::Result;
@@ -33,4 +36,10 @@ pub trait StaffAuthorityReadModel: Send + Sync {
         tenant: Option<&str>,
         credential: &str,
     ) -> Result<StaffAuthority>;
+}
+
+/// Read port for verification material. The owner scopes every read to one platform or tenant.
+#[async_trait]
+pub trait IamReadRepository: Send + Sync {
+    async fn authorization_snapshot(&self, scope: &BindingScope) -> Result<AuthorizationSnapshot>;
 }

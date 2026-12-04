@@ -1,6 +1,6 @@
 [package]
 name = "flare-admin-http"
-version = "0.1.0"
+version.workspace = true
 edition = "2024"
 license = "MIT"
 description = "Generic HTTP layer of the admin template: route table, guards, staff sessions and IAM routes"

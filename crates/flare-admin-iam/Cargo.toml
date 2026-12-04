@@ -1,6 +1,6 @@
 [package]
 name = "flare-admin-iam"
-version = "0.1.0"
+version.workspace = true
 edition = "2024"
 description = "Platform IAM context: identity primitives, RBAC, staff identity and their SQL/HTTP adapters"
 license = "MIT"
