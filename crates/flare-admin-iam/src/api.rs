@@ -95,7 +95,6 @@ pub mod authorization_snapshot {
         AuthorizationSnapshot, AuthorizationVersion, PersonalTokenDigest, SessionRevocations,
         SubjectGrant,
     };
-    pub use crate::domain::read_repo::IamReadRepository;
 }
 
 pub mod handlers {

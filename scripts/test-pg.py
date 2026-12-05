@@ -28,6 +28,7 @@ import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+ADMIN_BINARY = ROOT / os.environ.get("CARGO_TARGET_DIR", "target") / "debug/flare-admin"
 PLATFORM_PORT = 19886  # fixed by kernel_scheduler_pg and settings_domain_parent_pg
 BARE_PORT = 19887
 HOST = "127.0.0.1"
@@ -102,7 +103,7 @@ def context_database(cluster, database, comment, migrator, runtime, scratch):
                  f" GRANT platform_worker TO {runtime};\n")
     owned_database(cluster, database, comment, migrator)
     # Run outside the repository so the binary does not load the developer's .env.
-    subprocess.run([ROOT / "target/debug/flare-admin", "initialize"], cwd=scratch, check=True,
+    subprocess.run([ADMIN_BINARY, "initialize"], cwd=scratch, check=True,
                    env={**os.environ, "DATABASE_URL": cluster.url(migrator, database)},
                    stdout=subprocess.DEVNULL)
 
@@ -261,7 +262,7 @@ def main():
     try:
         platform.start()
         bare.start()
-        roles = subprocess.check_output([ROOT / "target/debug/flare-admin", "db-roles"],
+        roles = subprocess.check_output([ADMIN_BINARY, "db-roles"],
                                         cwd=scratch, text=True)
         platform.psql(roles)
         for name, fixture, args in suites(platform, bare, scratch):
