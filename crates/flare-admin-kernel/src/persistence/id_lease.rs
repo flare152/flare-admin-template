@@ -333,7 +333,7 @@ mod tests {
                 && options
                     .get_socket()
                     .and_then(|v| v.to_str())
-                    .is_some_and(|s| s.starts_with("/private/tmp/flare-id-lease.")),
+                    .is_some_and(|s| s.starts_with("/tmp/flare-id-lease.")),
             "private fixture required"
         );
         let pool = sqlx::postgres::PgPoolOptions::new()

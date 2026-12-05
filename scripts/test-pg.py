@@ -6,7 +6,7 @@ listening only on 127.0.0.1 with trust authentication:
 
 - 19886: the platform cluster. It carries the platform roles (`flare-admin db-roles`) and one
   owned database per test binary. Its socket directory is the temporary directory itself,
-  named /private/tmp/flare-id-lease.* as the ID lease test requires.
+  named /tmp/flare-id-lease.* as the ID lease test requires.
 - 19887: a bare cluster without platform roles, for the runtime pool test that creates them.
 
 Each test binary runs on its own, one test thread at a time. Both clusters and the temporary
@@ -32,7 +32,7 @@ ADMIN_BINARY = ROOT / os.environ.get("CARGO_TARGET_DIR", "target") / "debug/flar
 PLATFORM_PORT = 19886  # fixed by kernel_scheduler_pg and settings_domain_parent_pg
 BARE_PORT = 19887
 HOST = "127.0.0.1"
-SOCKET_PARENT = "/private/tmp"  # the ID lease test accepts only /private/tmp/flare-id-lease.*
+SOCKET_PARENT = "/tmp"  # the ID lease test accepts only /tmp/flare-id-lease.*
 
 
 def pg_bin():
