@@ -1212,7 +1212,7 @@ checksum = "0ce7134b9999ecaf8bcd65542e436736ef32ddca1b3e06094cb6ec5755203b80"
 
 [[package]]
 name = "flare-admin"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -1259,7 +1259,7 @@ dependencies = [
 
 [[package]]
 name = "flare-admin-asset"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -1273,7 +1273,7 @@ dependencies = [
 
 [[package]]
 name = "flare-admin-audit"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "async-trait",
  "flare-admin-kernel",
@@ -1286,7 +1286,7 @@ dependencies = [
 
 [[package]]
 name = "flare-admin-dictionary"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "async-trait",
  "flare-admin-kernel",
@@ -1297,7 +1297,7 @@ dependencies = [
 
 [[package]]
 name = "flare-admin-files"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "async-trait",
  "flare-admin-kernel",
@@ -1313,7 +1313,7 @@ dependencies = [
 
 [[package]]
 name = "flare-admin-http"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -1338,7 +1338,7 @@ dependencies = [
 
 [[package]]
 name = "flare-admin-iam"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "argon2",
@@ -1373,7 +1373,7 @@ dependencies = [
 
 [[package]]
 name = "flare-admin-kernel"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "aes-gcm",
  "anyhow",
@@ -1398,7 +1398,7 @@ dependencies = [
 
 [[package]]
 name = "flare-admin-notices"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "async-trait",
  "flare-admin-audit",
@@ -1411,7 +1411,7 @@ dependencies = [
 
 [[package]]
 name = "flare-admin-settings"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "async-trait",
  "flare-admin-kernel",
@@ -1438,7 +1438,7 @@ dependencies = [
 
 [[package]]
 name = "flare-admin-tenancy"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "async-trait",
  "flare-admin-audit",
@@ -1453,7 +1453,7 @@ dependencies = [
 
 [[package]]
 name = "flare-admin-web"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "axum",
  "flare-admin-audit",
@@ -1472,7 +1472,7 @@ dependencies = [
 
 [[package]]
 name = "flare-codegen"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "serde",
  "serde_json",

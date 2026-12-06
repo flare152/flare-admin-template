@@ -1,6 +1,8 @@
 # 变更记录
 
-## 未发布
+## v0.4.0（2026-12-06）
+
+- Files 可选 S3 对象存储：新增 `flare-admin-storage-s3`，server 以 `files-s3` 特性启用；S3 后端有自己的元数据表与 `files.s3_cleanup` 清理任务，持久化上传预约、原子发布元数据并延迟删除对象，部署与 RustFS 验证见 [对象存储配置与验证](docs/object-storage.md)。
 
 - HTTP 处理函数迁出 server。平台上下文（notices、settings、jobs、audit、tenancy、dictionary、files）的处理函数与路由行移入新库 crate `crates/flare-admin-web`，对宿主状态泛型，经 `PlatformHost`（继承 `AdminHost`）取任务注册表、文件存储、租户、设置与登录域名写入、任务仓储与语言包，导出 `platform_routes()` / `catalog_routes()`。业务模块增加 `interface` 层：资产的处理函数与路由行在 `modules/flare-admin-asset/src/interface.rs`，经 `api::routes()` 对外。`server/src/interface/http/routes.rs` 只拼接 IAM、平台与业务模块的路由行，已发布的路由与权限目录不变。`flare-codegen` 生成 `modules/<crate>/src/interface.rs`，并在路由表业务模块段追加一行 `api::routes()`，不再改 `server/src/interface/http/mod.rs`。`check-architecture.py` 新增：平台上下文不依赖 `flare-admin-web`，业务模块只有 `interface` 层可用 axum 与 `flare-admin-http`，`flare-admin-web` 与模块 `interface` 不执行 SQL。`management_contract.py`、路由快照与 `route_guards` 测试改为读取所有路由表，契约片段的源码路径随之更新。
 
