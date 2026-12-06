@@ -3052,7 +3052,7 @@
         "x-operation-kind": "query",
         "x-permission": "admin:logs",
         "x-source-files": [
-          "server/src/interface/http/audit/mod.rs",
+          "crates/flare-admin-web/src/audit/mod.rs",
           "crates/flare-admin-audit/src/domain/events.rs",
           "crates/flare-admin-audit/src/infrastructure/postgres_write/events.rs"
         ],
@@ -3221,7 +3221,7 @@
         "x-operation-kind": "query",
         "x-permission": "admin:logs",
         "x-source-files": [
-          "server/src/interface/http/audit/mod.rs",
+          "crates/flare-admin-web/src/audit/mod.rs",
           "crates/flare-admin-audit/src/domain/events.rs",
           "crates/flare-admin-audit/src/infrastructure/postgres_write/events.rs"
         ],
@@ -3295,7 +3295,6 @@
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs"
         ],
         "x-surface": "platform"
@@ -3371,7 +3370,6 @@
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs"
         ],
         "x-surface": "platform"
@@ -3560,7 +3558,6 @@
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs"
         ],
         "x-surface": "platform"
@@ -3706,7 +3703,6 @@
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs"
         ],
         "x-surface": "platform"
@@ -3781,7 +3777,6 @@
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs"
         ],
         "x-surface": "platform"
@@ -3864,7 +3859,6 @@
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs"
         ],
         "x-surface": "platform"
@@ -4381,7 +4375,7 @@
         "x-source-files": [
           "crates/flare-admin-http/src/guard/scope.rs",
           "crates/flare-admin-http/src/error.rs",
-          "server/src/interface/http/notices/mod.rs",
+          "crates/flare-admin-web/src/notices/mod.rs",
           "crates/flare-admin-notices/src/domain/mod.rs",
           "crates/flare-admin-notices/src/infrastructure/mod.rs",
           "server/src/lib.rs"
@@ -4533,7 +4527,6 @@
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs"
         ],
         "x-surface": "platform"
@@ -4621,7 +4614,6 @@
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs"
         ],
         "x-surface": "platform"
@@ -4713,7 +4705,6 @@
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs"
         ],
         "x-surface": "platform"
@@ -4804,7 +4795,7 @@
         "x-source-files": [
           "crates/flare-admin-http/src/guard/scope.rs",
           "crates/flare-admin-http/src/error.rs",
-          "server/src/interface/http/notices/mod.rs",
+          "crates/flare-admin-web/src/notices/mod.rs",
           "crates/flare-admin-notices/src/domain/mod.rs",
           "crates/flare-admin-notices/src/infrastructure/mod.rs"
         ],
@@ -4875,7 +4866,7 @@
         "x-source-files": [
           "crates/flare-admin-http/src/guard/scope.rs",
           "crates/flare-admin-http/src/error.rs",
-          "server/src/interface/http/notices/mod.rs",
+          "crates/flare-admin-web/src/notices/mod.rs",
           "crates/flare-admin-notices/src/domain/mod.rs",
           "crates/flare-admin-notices/src/infrastructure/mod.rs"
         ],
@@ -4959,7 +4950,7 @@
         "x-source-files": [
           "crates/flare-admin-http/src/guard/scope.rs",
           "crates/flare-admin-http/src/error.rs",
-          "server/src/interface/http/notices/mod.rs",
+          "crates/flare-admin-web/src/notices/mod.rs",
           "crates/flare-admin-notices/src/domain/mod.rs",
           "crates/flare-admin-notices/src/infrastructure/mod.rs"
         ],
@@ -5030,7 +5021,7 @@
         "x-source-files": [
           "crates/flare-admin-http/src/guard/scope.rs",
           "crates/flare-admin-http/src/error.rs",
-          "server/src/interface/http/notices/mod.rs",
+          "crates/flare-admin-web/src/notices/mod.rs",
           "crates/flare-admin-notices/src/domain/mod.rs",
           "crates/flare-admin-notices/src/infrastructure/mod.rs"
         ],
@@ -5111,7 +5102,7 @@
         "x-source-files": [
           "crates/flare-admin-http/src/guard/scope.rs",
           "crates/flare-admin-http/src/error.rs",
-          "server/src/interface/http/notices/mod.rs",
+          "crates/flare-admin-web/src/notices/mod.rs",
           "crates/flare-admin-notices/src/domain/mod.rs",
           "crates/flare-admin-notices/src/infrastructure/mod.rs"
         ],
@@ -7152,10 +7143,10 @@
         "x-operation-kind": "query",
         "x-permission": "admin:assets",
         "x-source-files": [
-          "server/src/interface/http/asset/mod.rs",
-          "crates/flare-admin-asset/src/domain.rs",
-          "crates/flare-admin-asset/src/application/queries.rs",
-          "crates/flare-admin-asset/src/infrastructure.rs"
+          "modules/flare-admin-asset/src/interface.rs",
+          "modules/flare-admin-asset/src/domain.rs",
+          "modules/flare-admin-asset/src/application/queries.rs",
+          "modules/flare-admin-asset/src/infrastructure.rs"
         ],
         "x-surface": "platform"
       },
@@ -7223,10 +7214,10 @@
         "x-operation-kind": "command",
         "x-permission": "admin:assets:create",
         "x-source-files": [
-          "server/src/interface/http/asset/mod.rs",
-          "crates/flare-admin-asset/src/domain.rs",
-          "crates/flare-admin-asset/src/application/queries.rs",
-          "crates/flare-admin-asset/src/infrastructure.rs"
+          "modules/flare-admin-asset/src/interface.rs",
+          "modules/flare-admin-asset/src/domain.rs",
+          "modules/flare-admin-asset/src/application/queries.rs",
+          "modules/flare-admin-asset/src/infrastructure.rs"
         ],
         "x-surface": "platform"
       }
@@ -7304,10 +7295,10 @@
         "x-operation-kind": "command",
         "x-permission": "admin:assets:delete",
         "x-source-files": [
-          "server/src/interface/http/asset/mod.rs",
-          "crates/flare-admin-asset/src/domain.rs",
-          "crates/flare-admin-asset/src/application/queries.rs",
-          "crates/flare-admin-asset/src/infrastructure.rs"
+          "modules/flare-admin-asset/src/interface.rs",
+          "modules/flare-admin-asset/src/domain.rs",
+          "modules/flare-admin-asset/src/application/queries.rs",
+          "modules/flare-admin-asset/src/infrastructure.rs"
         ],
         "x-surface": "platform"
       },
@@ -7374,10 +7365,10 @@
         "x-operation-kind": "query",
         "x-permission": "admin:assets",
         "x-source-files": [
-          "server/src/interface/http/asset/mod.rs",
-          "crates/flare-admin-asset/src/domain.rs",
-          "crates/flare-admin-asset/src/application/queries.rs",
-          "crates/flare-admin-asset/src/infrastructure.rs"
+          "modules/flare-admin-asset/src/interface.rs",
+          "modules/flare-admin-asset/src/domain.rs",
+          "modules/flare-admin-asset/src/application/queries.rs",
+          "modules/flare-admin-asset/src/infrastructure.rs"
         ],
         "x-surface": "platform"
       },
@@ -7454,10 +7445,10 @@
         "x-operation-kind": "command",
         "x-permission": "admin:assets:update",
         "x-source-files": [
-          "server/src/interface/http/asset/mod.rs",
-          "crates/flare-admin-asset/src/domain.rs",
-          "crates/flare-admin-asset/src/application/queries.rs",
-          "crates/flare-admin-asset/src/infrastructure.rs"
+          "modules/flare-admin-asset/src/interface.rs",
+          "modules/flare-admin-asset/src/domain.rs",
+          "modules/flare-admin-asset/src/application/queries.rs",
+          "modules/flare-admin-asset/src/infrastructure.rs"
         ],
         "x-surface": "platform"
       }
@@ -7559,7 +7550,7 @@
         "x-operation-kind": "query",
         "x-permission": "admin:dictionaries",
         "x-source-files": [
-          "server/src/interface/http/dictionary/mod.rs",
+          "crates/flare-admin-web/src/dictionary/mod.rs",
           "crates/flare-admin-dictionary/src/domain.rs",
           "crates/flare-admin-dictionary/src/application/mod.rs",
           "crates/flare-admin-dictionary/src/infrastructure.rs"
@@ -7631,7 +7622,7 @@
         "x-operation-kind": "command",
         "x-permission": "admin:dictionaries:create",
         "x-source-files": [
-          "server/src/interface/http/dictionary/mod.rs",
+          "crates/flare-admin-web/src/dictionary/mod.rs",
           "crates/flare-admin-dictionary/src/domain.rs",
           "crates/flare-admin-dictionary/src/application/mod.rs",
           "crates/flare-admin-dictionary/src/infrastructure.rs"
@@ -7704,7 +7695,7 @@
         "x-operation-kind": "query",
         "x-permission": "admin:dictionaries",
         "x-source-files": [
-          "server/src/interface/http/dictionary/mod.rs",
+          "crates/flare-admin-web/src/dictionary/mod.rs",
           "crates/flare-admin-dictionary/src/domain.rs",
           "crates/flare-admin-dictionary/src/application/mod.rs",
           "crates/flare-admin-dictionary/src/infrastructure.rs"
@@ -7777,7 +7768,7 @@
         "x-operation-kind": "command",
         "x-permission": "admin:dictionaries:delete",
         "x-source-files": [
-          "server/src/interface/http/dictionary/mod.rs",
+          "crates/flare-admin-web/src/dictionary/mod.rs",
           "crates/flare-admin-dictionary/src/domain.rs",
           "crates/flare-admin-dictionary/src/application/mod.rs",
           "crates/flare-admin-dictionary/src/infrastructure.rs"
@@ -7848,7 +7839,7 @@
         "x-operation-kind": "query",
         "x-permission": "admin:dictionaries",
         "x-source-files": [
-          "server/src/interface/http/dictionary/mod.rs",
+          "crates/flare-admin-web/src/dictionary/mod.rs",
           "crates/flare-admin-dictionary/src/domain.rs",
           "crates/flare-admin-dictionary/src/application/mod.rs",
           "crates/flare-admin-dictionary/src/infrastructure.rs"
@@ -7929,7 +7920,7 @@
         "x-operation-kind": "command",
         "x-permission": "admin:dictionaries:update",
         "x-source-files": [
-          "server/src/interface/http/dictionary/mod.rs",
+          "crates/flare-admin-web/src/dictionary/mod.rs",
           "crates/flare-admin-dictionary/src/domain.rs",
           "crates/flare-admin-dictionary/src/application/mod.rs",
           "crates/flare-admin-dictionary/src/infrastructure.rs"
@@ -7993,7 +7984,7 @@
         "x-operation-kind": "query",
         "x-permission": "admin:dictionaries",
         "x-source-files": [
-          "server/src/interface/http/dictionary/mod.rs",
+          "crates/flare-admin-web/src/dictionary/mod.rs",
           "crates/flare-admin-dictionary/src/domain.rs",
           "crates/flare-admin-dictionary/src/application/mod.rs",
           "crates/flare-admin-dictionary/src/infrastructure.rs"
@@ -8065,7 +8056,7 @@
         "x-operation-kind": "command",
         "x-permission": "admin:dictionaries:create",
         "x-source-files": [
-          "server/src/interface/http/dictionary/mod.rs",
+          "crates/flare-admin-web/src/dictionary/mod.rs",
           "crates/flare-admin-dictionary/src/domain.rs",
           "crates/flare-admin-dictionary/src/application/mod.rs",
           "crates/flare-admin-dictionary/src/infrastructure.rs"
@@ -8138,7 +8129,7 @@
         "x-operation-kind": "command",
         "x-permission": "admin:dictionaries:delete",
         "x-source-files": [
-          "server/src/interface/http/dictionary/mod.rs",
+          "crates/flare-admin-web/src/dictionary/mod.rs",
           "crates/flare-admin-dictionary/src/domain.rs",
           "crates/flare-admin-dictionary/src/application/mod.rs",
           "crates/flare-admin-dictionary/src/infrastructure.rs"
@@ -8219,7 +8210,7 @@
         "x-operation-kind": "command",
         "x-permission": "admin:dictionaries:update",
         "x-source-files": [
-          "server/src/interface/http/dictionary/mod.rs",
+          "crates/flare-admin-web/src/dictionary/mod.rs",
           "crates/flare-admin-dictionary/src/domain.rs",
           "crates/flare-admin-dictionary/src/application/mod.rs",
           "crates/flare-admin-dictionary/src/infrastructure.rs"
@@ -8294,7 +8285,7 @@
         "x-operation-kind": "query",
         "x-permission": null,
         "x-source-files": [
-          "server/src/interface/http/dictionary/mod.rs",
+          "crates/flare-admin-web/src/dictionary/mod.rs",
           "crates/flare-admin-dictionary/src/domain.rs",
           "crates/flare-admin-dictionary/src/application/mod.rs",
           "crates/flare-admin-dictionary/src/infrastructure.rs"
@@ -8362,7 +8353,7 @@
         "x-permission": "admin:rbac:tenants:domains",
         "x-source-files": [
           "server/src/lib.rs",
-          "server/src/interface/http/settings/mod.rs",
+          "crates/flare-admin-web/src/settings/mod.rs",
           "crates/flare-admin-http/src/error.rs",
           "crates/flare-admin-http/src/guard/localization.rs",
           "crates/flare-admin-http/src/guard/access.rs",
@@ -8371,7 +8362,6 @@
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs"
         ],
         "x-surface": "platform"
@@ -8447,7 +8437,7 @@
         "x-permission": "admin:rbac:tenants:domains",
         "x-source-files": [
           "server/src/lib.rs",
-          "server/src/interface/http/settings/mod.rs",
+          "crates/flare-admin-web/src/settings/mod.rs",
           "crates/flare-admin-http/src/error.rs",
           "crates/flare-admin-http/src/guard/localization.rs",
           "crates/flare-admin-http/src/guard/access.rs",
@@ -8456,7 +8446,6 @@
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs"
         ],
         "x-surface": "platform"
@@ -8543,7 +8532,7 @@
         "x-operation-kind": "query",
         "x-permission": "admin:files",
         "x-source-files": [
-          "server/src/interface/http/files/mod.rs",
+          "crates/flare-admin-web/src/files/mod.rs",
           "crates/flare-admin-files/src/domain.rs",
           "crates/flare-admin-files/src/infrastructure.rs"
         ],
@@ -8614,7 +8603,7 @@
         "x-operation-kind": "command",
         "x-permission": "admin:files:upload",
         "x-source-files": [
-          "server/src/interface/http/files/mod.rs",
+          "crates/flare-admin-web/src/files/mod.rs",
           "crates/flare-admin-files/src/domain.rs",
           "crates/flare-admin-files/src/infrastructure.rs"
         ],
@@ -8686,7 +8675,7 @@
         "x-operation-kind": "command",
         "x-permission": "admin:files:delete",
         "x-source-files": [
-          "server/src/interface/http/files/mod.rs",
+          "crates/flare-admin-web/src/files/mod.rs",
           "crates/flare-admin-files/src/domain.rs",
           "crates/flare-admin-files/src/infrastructure.rs"
         ],
@@ -8766,7 +8755,7 @@
         "x-operation-kind": "command",
         "x-permission": "admin:files:update",
         "x-source-files": [
-          "server/src/interface/http/files/mod.rs",
+          "crates/flare-admin-web/src/files/mod.rs",
           "crates/flare-admin-files/src/domain.rs",
           "crates/flare-admin-files/src/infrastructure.rs"
         ],
@@ -8824,7 +8813,7 @@
         "x-operation-kind": "query",
         "x-permission": "admin:files:download",
         "x-source-files": [
-          "server/src/interface/http/files/mod.rs",
+          "crates/flare-admin-web/src/files/mod.rs",
           "crates/flare-admin-files/src/domain.rs",
           "crates/flare-admin-files/src/infrastructure.rs"
         ],
@@ -8891,9 +8880,8 @@
         "x-permission": "admin:jobs",
         "x-source-files": [
           "server/src/lib.rs",
-          "server/src/interface/http/jobs/mod.rs",
+          "crates/flare-admin-web/src/jobs/mod.rs",
           "crates/flare-admin-kernel/src/scheduler/domain.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs",
           "server/src/bootstrap/wire/scheduler.rs",
           "crates/flare-admin-kernel/src/jobs.rs",
@@ -9003,9 +8991,8 @@
         "x-permission": "admin:jobs",
         "x-source-files": [
           "server/src/lib.rs",
-          "server/src/interface/http/jobs/mod.rs",
+          "crates/flare-admin-web/src/jobs/mod.rs",
           "crates/flare-admin-kernel/src/scheduler/domain.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs",
           "server/src/bootstrap/wire/scheduler.rs",
           "crates/flare-admin-kernel/src/jobs.rs",
@@ -9092,9 +9079,8 @@
         "x-permission": "admin:jobs:create",
         "x-source-files": [
           "server/src/lib.rs",
-          "server/src/interface/http/jobs/mod.rs",
+          "crates/flare-admin-web/src/jobs/mod.rs",
           "crates/flare-admin-kernel/src/scheduler/domain.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs",
           "server/src/bootstrap/wire/scheduler.rs",
           "crates/flare-admin-kernel/src/jobs.rs",
@@ -9183,9 +9169,8 @@
         "x-permission": "admin:jobs:delete",
         "x-source-files": [
           "server/src/lib.rs",
-          "server/src/interface/http/jobs/mod.rs",
+          "crates/flare-admin-web/src/jobs/mod.rs",
           "crates/flare-admin-kernel/src/scheduler/domain.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs",
           "server/src/bootstrap/wire/scheduler.rs",
           "crates/flare-admin-kernel/src/jobs.rs",
@@ -9281,9 +9266,8 @@
         "x-permission": "admin:jobs:update",
         "x-source-files": [
           "server/src/lib.rs",
-          "server/src/interface/http/jobs/mod.rs",
+          "crates/flare-admin-web/src/jobs/mod.rs",
           "crates/flare-admin-kernel/src/scheduler/domain.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs",
           "server/src/bootstrap/wire/scheduler.rs",
           "crates/flare-admin-kernel/src/jobs.rs",
@@ -9372,9 +9356,8 @@
         "x-permission": "admin:jobs:run",
         "x-source-files": [
           "server/src/lib.rs",
-          "server/src/interface/http/jobs/mod.rs",
+          "crates/flare-admin-web/src/jobs/mod.rs",
           "crates/flare-admin-kernel/src/scheduler/domain.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs",
           "server/src/bootstrap/wire/scheduler.rs",
           "crates/flare-admin-kernel/src/jobs.rs",
@@ -9493,9 +9476,8 @@
         "x-permission": "admin:jobs",
         "x-source-files": [
           "server/src/lib.rs",
-          "server/src/interface/http/jobs/mod.rs",
+          "crates/flare-admin-web/src/jobs/mod.rs",
           "crates/flare-admin-kernel/src/scheduler/domain.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs",
           "server/src/bootstrap/wire/scheduler.rs",
           "crates/flare-admin-kernel/src/jobs.rs",
@@ -9622,7 +9604,7 @@
         "x-permission": "admin:logs",
         "x-source-files": [
           "server/src/lib.rs",
-          "server/src/interface/http/audit/mod.rs",
+          "crates/flare-admin-web/src/audit/mod.rs",
           "crates/flare-admin-audit/src/domain/mod.rs",
           "crates/flare-admin-audit/src/application/handlers/query.rs",
           "crates/flare-admin-audit/src/infrastructure/mod.rs",
@@ -9635,7 +9617,6 @@
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs"
         ],
         "x-surface": "platform"
@@ -9708,7 +9689,7 @@
         "x-permission": "admin:settings",
         "x-source-files": [
           "server/src/lib.rs",
-          "server/src/interface/http/settings/mod.rs",
+          "crates/flare-admin-web/src/settings/mod.rs",
           "crates/flare-admin-settings/src/domain/mod.rs",
           "crates/flare-admin-settings/src/application/handlers/query.rs",
           "crates/flare-admin-settings/src/infrastructure/mod.rs",
@@ -9720,7 +9701,6 @@
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs"
         ],
         "x-surface": "platform"
@@ -9802,7 +9782,7 @@
         "x-permission": "admin:settings:update",
         "x-source-files": [
           "server/src/lib.rs",
-          "server/src/interface/http/settings/mod.rs",
+          "crates/flare-admin-web/src/settings/mod.rs",
           "crates/flare-admin-settings/src/domain/mod.rs",
           "crates/flare-admin-settings/src/application/handlers/query.rs",
           "crates/flare-admin-settings/src/infrastructure/mod.rs",
@@ -9814,7 +9794,6 @@
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs"
         ],
         "x-surface": "platform"
@@ -9902,7 +9881,7 @@
         "x-operation-kind": "query",
         "x-permission": "catalog:tenants:read",
         "x-source-files": [
-          "server/src/interface/http/routes.rs"
+          "crates/flare-admin-web/src/routes.rs"
         ],
         "x-surface": "platform"
       },
@@ -9979,7 +9958,7 @@
         "x-operation-kind": "command",
         "x-permission": "catalog:tenants:create",
         "x-source-files": [
-          "server/src/interface/http/routes.rs"
+          "crates/flare-admin-web/src/routes.rs"
         ],
         "x-surface": "platform"
       }
@@ -10047,7 +10026,7 @@
         "x-operation-kind": "query",
         "x-permission": "catalog:tenants:read",
         "x-source-files": [
-          "server/src/interface/http/routes.rs"
+          "crates/flare-admin-web/src/routes.rs"
         ],
         "x-surface": "platform"
       },
@@ -10134,7 +10113,7 @@
         "x-operation-kind": "command",
         "x-permission": "catalog:tenants:update",
         "x-source-files": [
-          "server/src/interface/http/routes.rs"
+          "crates/flare-admin-web/src/routes.rs"
         ],
         "x-surface": "platform"
       }

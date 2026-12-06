@@ -1,4 +1,5 @@
 //! One fresh initial model. No old migration ledger/adoption or automatic DDL in serve.
+use crate::bootstrap::wire::files::Backend;
 use flare_admin_iam::api::PermissionCatalog;
 use flare_admin_kernel::api::persistence::initial_schema as version;
 use sha2::{Digest, Sha256};
@@ -24,38 +25,59 @@ pub const SEED_PARTS: [&str; 2] = [flare_admin_kernel::api::SEEDS, flare_admin_i
 
 /// The whole initial model: the prelude and every context's schema, concatenated.
 pub fn sql() -> String {
-    std::iter::once(PRELUDE).chain(SCHEMAS).collect()
+    sql_for(Backend::Postgres)
+}
+fn sql_for(files: Backend) -> String {
+    std::iter::once(PRELUDE)
+        .chain(SCHEMAS)
+        .chain(files.schema())
+        .collect()
 }
 /// Every context's system rows.
 pub fn seeds() -> String {
-    SEED_PARTS.concat()
+    seeds_for(Backend::Postgres)
+}
+fn seeds_for(files: Backend) -> String {
+    SEED_PARTS.into_iter().chain(files.seeds()).collect()
 }
 pub fn digest() -> String {
+    digest_for(Backend::Postgres)
+}
+fn digest_for(files: Backend) -> String {
     let mut value = Sha256::new();
-    value.update(sql().as_bytes());
+    value.update(sql_for(files).as_bytes());
     value.update(b"\0");
-    value.update(seeds().as_bytes());
+    value.update(seeds_for(files).as_bytes());
     format!("{:x}", value.finalize())
 }
 
 pub async fn validate(pool: &PgPool, catalog: &PermissionCatalog) -> anyhow::Result<()> {
+    validate_with_files(pool, catalog, Backend::Postgres).await
+}
+
+pub async fn validate_with_files(
+    pool: &PgPool,
+    catalog: &PermissionCatalog,
+    files: Backend,
+) -> anyhow::Result<()> {
     let mut connection = pool
         .acquire()
         .await
         .map_err(|_| anyhow::anyhow!("Platform initialization check unavailable"))?;
-    validate_connection(&mut connection, catalog).await
+    validate_connection(&mut connection, catalog, files).await
 }
 
 async fn validate_connection(
     connection: &mut PgConnection,
     catalog: &PermissionCatalog,
+    files: Backend,
 ) -> anyhow::Result<()> {
     let actual = version::digest(connection)
         .await
         .map_err(|_| anyhow::anyhow!("Platform requires its explicit fresh initializer"))?
         .ok_or_else(|| anyhow::anyhow!("Platform requires its explicit fresh initializer"))?;
     anyhow::ensure!(
-        actual == digest(),
+        actual == digest_for(files),
         "Platform initial schema differs from this build"
     );
     flare_admin_iam::api::permission_catalog::validate(connection, catalog)
@@ -66,24 +88,33 @@ async fn validate_connection(
 /// Returns true only for the creating transaction; exact completed replay is read-only.
 /// On a failed/unknown commit callers may retry: never truncate, reset or adopt data.
 pub async fn initialize(
-    mut connection: PoolConnection<Postgres>,
+    connection: PoolConnection<Postgres>,
     catalog: &PermissionCatalog,
 ) -> anyhow::Result<bool> {
+    initialize_with_files(connection, catalog, Backend::Postgres).await
+}
+
+pub async fn initialize_with_files(
+    mut connection: PoolConnection<Postgres>,
+    catalog: &PermissionCatalog,
+    files: Backend,
+) -> anyhow::Result<bool> {
     connection.close_on_drop();
-    initialize_connection(&mut connection, &sql(), catalog).await
+    initialize_connection(&mut connection, &sql_for(files), catalog, files).await
 }
 
 async fn initialize_connection(
     connection: &mut PgConnection,
     sql: &str,
     catalog: &PermissionCatalog,
+    files: Backend,
 ) -> anyhow::Result<bool> {
     use sqlx::Connection;
     let mut tx = connection
         .begin()
         .await
         .map_err(|_| anyhow::anyhow!("Platform initializer transaction unavailable"))?;
-    let outcome = initialize_transaction(&mut tx, sql, catalog).await;
+    let outcome = initialize_transaction(&mut tx, sql, catalog, files).await;
     match outcome {
         Ok(created) => {
             tx.commit().await.map_err(|_| {
@@ -104,6 +135,7 @@ async fn initialize_transaction(
     tx: &mut Transaction<'_, Postgres>,
     sql: &str,
     catalog: &PermissionCatalog,
+    files: Backend,
 ) -> anyhow::Result<bool> {
     // One bounded, atomic target initialization; does not run historical migrations.
     sqlx::raw_sql("SET LOCAL lock_timeout='2s'; SET LOCAL statement_timeout='30s';")
@@ -137,11 +169,11 @@ async fn initialize_transaction(
         // Explicit initialization may synchronize the code-owned directory, but never
         // adopt a different base schema, infer grants, or repair an old prototype.
         anyhow::ensure!(
-            base == digest(),
+            base == digest_for(files),
             "Platform initial schema differs from this build"
         );
         flare_admin_iam::api::permission_catalog::sync_in_transaction(tx, catalog).await?;
-        validate_connection(tx, catalog).await?;
+        validate_connection(tx, catalog, files).await?;
         return Ok(false);
     }
     let empty: bool = sqlx::query_scalar(
@@ -159,7 +191,7 @@ async fn initialize_transaction(
     sqlx::raw_sql(sql).execute(&mut **tx).await.map_err(|_| {
         anyhow::anyhow!("Platform initial schema creation failed; transaction rolled back")
     })?;
-    sqlx::raw_sql(&seeds())
+    sqlx::raw_sql(&seeds_for(files))
         .execute(&mut **tx)
         .await
         .map_err(|_| {
@@ -170,7 +202,7 @@ async fn initialize_transaction(
         .map_err(|_| {
             anyhow::anyhow!("Platform initial permission catalog failed; transaction rolled back")
         })?;
-    version::record(tx, &digest())
+    version::record(tx, &digest_for(files))
         .await
         .map_err(|_| anyhow::anyhow!("Platform initial version failed; transaction rolled back"))?;
     Ok(true)
@@ -324,9 +356,14 @@ mod tests {
             .unwrap();
         let bad = format!("{}\nSELECT 1/0;", sql());
         assert!(
-            initialize_connection(&mut migrator.acquire().await.unwrap(), &bad, catalog)
-                .await
-                .is_err()
+            initialize_connection(
+                &mut migrator.acquire().await.unwrap(),
+                &bad,
+                catalog,
+                Backend::Postgres
+            )
+            .await
+            .is_err()
         );
         let absent: bool = sqlx::query_scalar("SELECT to_regnamespace('platform_iam') IS NULL")
             .fetch_one(&migrator)

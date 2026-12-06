@@ -1,8 +1,9 @@
-.PHONY: help setup dev web check test test-pg test-codegen fmt contract
+.PHONY: help setup dev web check test test-pg test-rustfs test-codegen fmt contract
 help:
 	@echo "setup / dev / web: local application"
 	@echo "contract: regenerate the route snapshot, permission catalog and management contract"
 	@echo "fmt / check / test / test-pg: quality gates (test-pg runs the ignored PostgreSQL tests)"
+	@echo "test-rustfs: real RustFS and PostgreSQL Files storage contract"
 	@echo "test-codegen: generate the example module into a template copy and run its gates (part of test)"
 
 setup:
@@ -38,3 +39,6 @@ test-codegen:
 	python3 scripts/test-codegen.py
 test-pg:
 	python3 scripts/test-pg.py
+
+test-rustfs:
+	bash scripts/test-rustfs.sh

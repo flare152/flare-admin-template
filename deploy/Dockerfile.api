@@ -2,6 +2,7 @@ FROM rust:1.94-bookworm AS build
 WORKDIR /app
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
+COPY modules ./modules
 COPY tools ./tools
 COPY server ./server
 COPY initial ./initial

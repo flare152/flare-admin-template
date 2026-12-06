@@ -1,0 +1,21 @@
+[package]
+name = "flare-admin-web"
+version.workspace = true
+edition = "2024"
+license = "MIT"
+description = "HTTP adapters of the template's platform contexts: notices, settings, jobs, audit, tenancy, dictionary and files"
+
+[dependencies]
+flare-admin-kernel = { path = "../flare-admin-kernel" }
+flare-admin-http = { path = "../flare-admin-http" }
+flare-admin-iam.workspace = true
+flare-admin-audit = { path = "../flare-admin-audit" }
+flare-admin-settings = { path = "../flare-admin-settings" }
+flare-admin-tenancy = { path = "../flare-admin-tenancy" }
+flare-admin-notices = { path = "../flare-admin-notices" }
+flare-admin-dictionary = { path = "../flare-admin-dictionary" }
+flare-admin-files = { path = "../flare-admin-files" }
+axum = { workspace = true, features = ["multipart"] }
+schemars = "1.2.1"
+serde.workspace = true
+serde_json.workspace = true

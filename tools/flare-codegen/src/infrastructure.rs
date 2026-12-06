@@ -1,7 +1,7 @@
 use crate::{
     Error, Result,
     application::{Plan, WorkspaceReadModel, WorkspaceRepository, WorkspaceSnapshot},
-    registration::{IAM_ROUTES, PERMISSION_CATALOG, SHARED},
+    registration::{IAM_ROUTES, PERMISSION_CATALOG, PLATFORM_ROUTES, SHARED, is_module_routes},
 };
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -40,9 +40,11 @@ fn read(relative: &str) -> bool {
     let parts: Vec<_> = relative.split('/').collect();
     SHARED.contains(&relative)
         || relative == IAM_ROUTES
+        || relative == PLATFORM_ROUTES
+        || is_module_routes(relative)
         || relative == PERMISSION_CATALOG
         || matches!(parts[..], ["frontend", "admin", "src", "i18n", "locales", file] if file.ends_with(".json"))
-        || matches!(parts[..], ["crates", _, "resources", file] if file.ends_with(".sql"))
+        || matches!(parts[..], ["crates" | "modules", _, "resources", file] if file.ends_with(".sql"))
 }
 fn walk(root: &Path, dir: &Path, snapshot: &mut WorkspaceSnapshot) -> Result<()> {
     for entry in fs::read_dir(dir)? {

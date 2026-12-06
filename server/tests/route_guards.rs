@@ -136,26 +136,33 @@ fn idempotency_key_routes_pass_the_idempotency_store() {
     }
 }
 
-/// The source of the module that holds `route`'s handler, found through its row in the
-/// template's table or the IAM table of `flare-admin-http`.
+/// The source of the module that holds `route`'s handler, found through its row in a route
+/// table: the IAM table of `flare-admin-http`, the platform table of `flare-admin-web` or a
+/// business module's `src/interface.rs`.
 fn handler_source(route: &Route<AppState>) -> String {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let mut tables = vec![
+        ("crates/flare-admin-http".to_owned(), "src/iam/mod.rs"),
+        ("crates/flare-admin-web".to_owned(), "src/routes.rs"),
+    ];
+    for module in std::fs::read_dir(root.join("modules")).unwrap().flatten() {
+        let name = module.file_name().to_string_lossy().into_owned();
+        tables.push((format!("modules/{name}"), "src/interface.rs"));
+    }
     let row = format!("{} \"{}\" => crate::", route.method, route.path);
-    let (crate_dir, table) = [
-        ("server", include_str!("../src/interface/http/routes.rs")),
-        (
-            "crates/flare-admin-http",
-            include_str!("../../crates/flare-admin-http/src/iam/mod.rs"),
-        ),
-    ]
-    .into_iter()
-    .find(|(_, table)| table.contains(&row))
-    .expect("route row");
+    let (crate_dir, table) = tables
+        .into_iter()
+        .filter_map(|(dir, file)| {
+            let table = std::fs::read_to_string(root.join(&dir).join(file)).ok()?;
+            Some((dir, table))
+        })
+        .find(|(_, table)| table.contains(&row))
+        .expect("route row");
     let start = table.find(&row).expect("route row") + row.len();
     let handler = &table[start..start + table[start..].find(',').expect("handler")];
     let handler = handler.trim_end_matches("::<S>");
     let module = &handler[..handler.rfind("::").expect("handler module")];
-    let base = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
+    let base = root
         .join(crate_dir)
         .join("src")
         .join(module.replace("::", "/"));

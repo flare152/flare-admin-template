@@ -1,5 +1,11 @@
 # 变更记录
 
+## 未发布
+
+- HTTP 处理函数迁出 server。平台上下文（notices、settings、jobs、audit、tenancy、dictionary、files）的处理函数与路由行移入新库 crate `crates/flare-admin-web`，对宿主状态泛型，经 `PlatformHost`（继承 `AdminHost`）取任务注册表、文件存储、租户、设置与登录域名写入、任务仓储与语言包，导出 `platform_routes()` / `catalog_routes()`。业务模块增加 `interface` 层：资产的处理函数与路由行在 `modules/flare-admin-asset/src/interface.rs`，经 `api::routes()` 对外。`server/src/interface/http/routes.rs` 只拼接 IAM、平台与业务模块的路由行，已发布的路由与权限目录不变。`flare-codegen` 生成 `modules/<crate>/src/interface.rs`，并在路由表业务模块段追加一行 `api::routes()`，不再改 `server/src/interface/http/mod.rs`。`check-architecture.py` 新增：平台上下文不依赖 `flare-admin-web`，业务模块只有 `interface` 层可用 axum 与 `flare-admin-http`，`flare-admin-web` 与模块 `interface` 不执行 SQL。`management_contract.py`、路由快照与 `route_guards` 测试改为读取所有路由表，契约片段的源码路径随之更新。
+
+- 目录按归属拆分：`crates/` 只放模板拥有的平台层（kernel、http、storage-s3 与 iam、audit、tenancy、settings、files、dictionary、notices 等平台上下文），项目业务上下文放新的顶层 `modules/`，资产示例移到 `modules/flare-admin-asset`。`flare-codegen` 改为生成到 `modules/<crate>`（workspace 成员与 server 依赖随之写 `modules/` 路径），与 `crates/` 或 `modules/` 里已有 crate 同名都会拒绝。`scripts/check-architecture.py` 把 `modules/` 当作上下文一并检查，并新增规则：`crates/` 里的 crate 不能在 Cargo.toml 或代码里依赖 `modules/`。`check-i18n.py` 扫描 `modules/`，`deploy/Dockerfile.api` 复制 `modules/`，资产契约片段与源码指纹改为新路径。
+
 ## v0.3.1（2026-12-05）
 
 - IAM 增加库内授权快照读端口。每次快照只读平台或一个指定租户，返回有效授权、资源范围、到期时间和个人令牌摘要。权限版本和内容标识共同用于订阅确认，令牌吊销与资源范围变化可独立于权限版本被发现。部署范围的验证服务可单独读取已吊销的会话标识。

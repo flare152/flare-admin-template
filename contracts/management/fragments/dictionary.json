@@ -201,7 +201,7 @@
         },
         "summary": "List dictionaries",
         "x-source-files": [
-          "server/src/interface/http/dictionary/mod.rs",
+          "crates/flare-admin-web/src/dictionary/mod.rs",
           "crates/flare-admin-dictionary/src/domain.rs",
           "crates/flare-admin-dictionary/src/application/mod.rs",
           "crates/flare-admin-dictionary/src/infrastructure.rs"
@@ -248,7 +248,7 @@
         },
         "summary": "Create a dictionary with its items",
         "x-source-files": [
-          "server/src/interface/http/dictionary/mod.rs",
+          "crates/flare-admin-web/src/dictionary/mod.rs",
           "crates/flare-admin-dictionary/src/domain.rs",
           "crates/flare-admin-dictionary/src/application/mod.rs",
           "crates/flare-admin-dictionary/src/infrastructure.rs"
@@ -296,7 +296,7 @@
         },
         "summary": "Dictionary detail by code",
         "x-source-files": [
-          "server/src/interface/http/dictionary/mod.rs",
+          "crates/flare-admin-web/src/dictionary/mod.rs",
           "crates/flare-admin-dictionary/src/domain.rs",
           "crates/flare-admin-dictionary/src/application/mod.rs",
           "crates/flare-admin-dictionary/src/infrastructure.rs"
@@ -344,7 +344,7 @@
         },
         "summary": "Delete a dictionary",
         "x-source-files": [
-          "server/src/interface/http/dictionary/mod.rs",
+          "crates/flare-admin-web/src/dictionary/mod.rs",
           "crates/flare-admin-dictionary/src/domain.rs",
           "crates/flare-admin-dictionary/src/application/mod.rs",
           "crates/flare-admin-dictionary/src/infrastructure.rs"
@@ -390,7 +390,7 @@
         },
         "summary": "Dictionary detail",
         "x-source-files": [
-          "server/src/interface/http/dictionary/mod.rs",
+          "crates/flare-admin-web/src/dictionary/mod.rs",
           "crates/flare-admin-dictionary/src/domain.rs",
           "crates/flare-admin-dictionary/src/application/mod.rs",
           "crates/flare-admin-dictionary/src/infrastructure.rs"
@@ -446,7 +446,7 @@
         },
         "summary": "Replace a dictionary and its items",
         "x-source-files": [
-          "server/src/interface/http/dictionary/mod.rs",
+          "crates/flare-admin-web/src/dictionary/mod.rs",
           "crates/flare-admin-dictionary/src/domain.rs",
           "crates/flare-admin-dictionary/src/application/mod.rs",
           "crates/flare-admin-dictionary/src/infrastructure.rs"
@@ -485,7 +485,7 @@
         },
         "summary": "List dictionary categories",
         "x-source-files": [
-          "server/src/interface/http/dictionary/mod.rs",
+          "crates/flare-admin-web/src/dictionary/mod.rs",
           "crates/flare-admin-dictionary/src/domain.rs",
           "crates/flare-admin-dictionary/src/application/mod.rs",
           "crates/flare-admin-dictionary/src/infrastructure.rs"
@@ -532,7 +532,7 @@
         },
         "summary": "Create a dictionary category",
         "x-source-files": [
-          "server/src/interface/http/dictionary/mod.rs",
+          "crates/flare-admin-web/src/dictionary/mod.rs",
           "crates/flare-admin-dictionary/src/domain.rs",
           "crates/flare-admin-dictionary/src/application/mod.rs",
           "crates/flare-admin-dictionary/src/infrastructure.rs"
@@ -580,7 +580,7 @@
         },
         "summary": "Delete a dictionary category",
         "x-source-files": [
-          "server/src/interface/http/dictionary/mod.rs",
+          "crates/flare-admin-web/src/dictionary/mod.rs",
           "crates/flare-admin-dictionary/src/domain.rs",
           "crates/flare-admin-dictionary/src/application/mod.rs",
           "crates/flare-admin-dictionary/src/infrastructure.rs"
@@ -636,7 +636,7 @@
         },
         "summary": "Update a dictionary category",
         "x-source-files": [
-          "server/src/interface/http/dictionary/mod.rs",
+          "crates/flare-admin-web/src/dictionary/mod.rs",
           "crates/flare-admin-dictionary/src/domain.rs",
           "crates/flare-admin-dictionary/src/application/mod.rs",
           "crates/flare-admin-dictionary/src/infrastructure.rs"
@@ -686,7 +686,7 @@
         },
         "summary": "Active options of a dictionary, localized",
         "x-source-files": [
-          "server/src/interface/http/dictionary/mod.rs",
+          "crates/flare-admin-web/src/dictionary/mod.rs",
           "crates/flare-admin-dictionary/src/domain.rs",
           "crates/flare-admin-dictionary/src/application/mod.rs",
           "crates/flare-admin-dictionary/src/infrastructure.rs"

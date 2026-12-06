@@ -1,6 +1,6 @@
 # 完整示例：资产管理
 
-> 资产模块位于 `crates/flare-admin-asset`、`server/src/interface/http/asset/` 与 `platform_asset` schema，按手写模块维护。
+> 资产模块位于 `modules/flare-admin-asset`（HTTP 适配器与路由行在 `src/interface.rs`）与 `platform_asset` schema，按手写模块维护。
 
 入口：租户管理员登录 → 业务示例 → 资产管理。平台账号只管理平台范围，不显示租户资产。模板自带两条演示资产，可编辑和删除；新建租户资产列表为空。
 
@@ -18,7 +18,7 @@
 
 ## 从生成到业务实现
 
-1. 生成源为 `examples/modules/asset.json`，当初由旧版生成器（编号迁移与 `src/modules` 布局）生成，随后手工迁到现在的上下文布局。现在的生成器对同一定义产出相同的骨架：`crates/flare-admin-asset`（`api.rs`、`resources/schema.sql`、domain / application / infrastructure）、`server/src/interface/http/asset/`、路由表行、`contracts/management/fragments/asset.json` 与前端 api / viewmodel / view。
+1. 生成源为 `examples/modules/asset.json`，当初由旧版生成器（编号迁移与 `src/modules` 布局）生成，随后手工迁到现在的上下文布局。现在的生成器对同一定义产出相同的骨架：`modules/flare-admin-asset`（`api.rs`、`resources/schema.sql`、domain / application / infrastructure）、`server/src/interface/http/asset/`、路由表行、`contracts/management/fragments/asset.json` 与前端 api / viewmodel / view。
 2. 在生成结果上补充了非负数量规则（领域校验与数据库 CHECK）、资产编辑表单、状态字典与“业务示例”菜单分组。
 3. 已生成模块进入手工维护阶段，不再次覆盖生成。继续新增模块请从 `article.json` 修改定义开始，见 [快速生成业务模块](code-generation.md)。
 

@@ -1,15 +1,15 @@
 # 新增模块规范
 
-参考 crates/flare-admin-dictionary 作为完整 CRUD 示例，参考 flare-admin-files 学习事务性二进制管理。HTTP 层（`server/src/interface/http`）不写 SQL。
+参考 crates/flare-admin-dictionary 与 modules/flare-admin-asset 作为完整 CRUD 示例，参考 flare-admin-files 学习事务性二进制管理。HTTP 适配器（模块的 `interface` 层）不写 SQL。
 
 ## 创建后端模块
 
-1. 在 crates/flare-admin-<context> 创建 crate 并加入 workspace。顶层只有 lib.rs、api.rs、domain、application、infrastructure（可加 error.rs）；别的 crate 只能用它的 `api`。
+1. 业务上下文在 `modules/<crate 名>` 创建 crate 并加入 workspace（依赖写 `path = "../../crates/flare-admin-kernel"`）；`crates/` 只放模板的平台层，不放业务，也不能依赖 `modules/`。顶层只有 lib.rs、api.rs、domain、application、infrastructure（可加 error.rs）；别的 crate 只能用它的 `api`。
 2. domain 定义聚合与值对象，构造时验证规则；不引用 HTTP、数据库或其他模块。
 3. application 定义写仓储与读取端口。CommandHandler 先构造/修改聚合再调用仓储；QueryHandler 只能依赖读模型。
 4. infrastructure 实现端口。所有租户业务查询包含 tenant_id；多表写操作在单个事务内提交；唯一约束覆盖租户键。
 5. 在本 crate 的 `resources/schema.sql`（经 `api::SCHEMA` 导出，并按依赖顺序登记进 `server/src/bootstrap/initial/schema.rs` 的 `SCHEMAS`）增加 `platform_<context>` schema、`platform_<context>_owner` 角色所有的表与授权（api / worker 读写，reader 只读），并把 owner 角色加入 `server/resources/db-roles.sql`、`server/src/bootstrap/initial/db_roles.rs` 与 `server/src/bootstrap/wire/pools.rs` 的清单。SQL 一律写 `platform_<context>.<表>`：运行连接的 search_path 只有 `pg_catalog,public`，`scripts/check-architecture.py` 检查。
-6. 在 `server/src/interface/http/<context>/` 写薄处理函数（取 Actor → 调处理器 → 映射响应），在 `server/src/interface/http/routes.rs` 用 `routes!` 登记每条路由的方法、路径、命令或查询、权限码与标记。
+6. 在本 crate 的 `src/interface.rs` 写薄处理函数（取 Actor → 调处理器 → 映射响应，对 `S: AdminHost` 泛型，用 `s.pool()` 取池），并在同一文件的 `routes<S: AdminHost>()` 里用 `routes!` 登记每条路由的方法、路径、命令或查询、权限码与标记；`api.rs` 写 `pub use crate::interface::routes;`，Cargo.toml 加 `flare-admin-http` 与 `axum`。最后在 `server/src/interface/http/routes.rs` 的业务模块段加一行 `flare_admin_<context>::api::routes(),`。
 7. 在 `contracts/management/fragments/<context>.json` 写请求与响应契约，运行 `make contract`，评审路由快照、权限目录和契约的差异。
 8. 增加领域规则单测与隔离/事务集成测试，运行 make check 与 make test。
 
@@ -83,7 +83,7 @@ Claim 包含可信的租户、run_id、params。处理器调用其他模块的�
 
 ## 文件存储扩展
 
-默认 PostgreSQL 元数据/内容两表保存，限 10 MB，下载固定 attachment + application/octet-stream + nosniff。文件名不能含路径/控制字符；租户无法读取他人文件。新的对象存储实现应保持 FileRepository/FileReadModel 应用契约，并设计暂存、提交失败清理、删除补偿，不能假定 SQL 与远程存储能够同事务提交。
+默认 PostgreSQL 元数据/内容两表保存，限 10 MB，下载固定 attachment + application/octet-stream + nosniff。文件名不能含路径/控制字符；租户无法读取他人文件。可选 S3 适配器继续使用 FileRepository/FileReadModel 应用契约。它使用持久化上传预约、原子发布元数据和后台延迟删除，详见 [对象存储配置与验证](object-storage.md)。
 
 ## 最低验收
 

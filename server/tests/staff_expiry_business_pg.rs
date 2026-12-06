@@ -29,6 +29,7 @@ async fn http_sessions(
     keys: Arc<flare_admin_http::StaffKeys>,
 ) -> anyhow::Result<()> {
     let state = flare_admin::AppState {
+        file_bytes: Default::default(),
         pool: pool.clone(),
         trusted_proxies: Default::default(),
         deployment: flare_admin_iam::api::Deployment {
@@ -413,6 +414,7 @@ async fn staff_crud(pool: &PgPool, keys: Arc<flare_admin_http::StaffKeys>) -> an
         INSERT INTO platform_iam.tenant_permissions(tenant_id,permission_id) SELECT '2101',id FROM platform_iam.flare_iam_permissions ON CONFLICT DO NOTHING;
         INSERT INTO platform_iam.flare_iam_roles(id,tenant_id,scope_type,code,name,builtin_key) VALUES('2302','2101','tenant','tenant_owner','Owner','tenant_owner');").execute(pool).await?;
     let state = flare_admin::AppState {
+        file_bytes: Default::default(),
         pool: pool.clone(),
         trusted_proxies: Default::default(),
         deployment: flare_admin_iam::api::Deployment {

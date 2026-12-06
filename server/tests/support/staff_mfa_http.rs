@@ -90,6 +90,7 @@ pub(super) fn state(
     keys: flare_admin_http::StaffKeys,
 ) -> Check<flare_admin::AppState> {
     Ok(flare_admin::AppState {
+        file_bytes: Default::default(),
         pool: pool.clone(),
         trusted_proxies: Default::default(),
         deployment: flare_admin_iam::api::Deployment {

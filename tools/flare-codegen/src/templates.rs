@@ -253,6 +253,7 @@ pub fn files(spec: &ModuleSpec) -> Result<BTreeMap<String, String>> {
         ("qualified", format!("{}.{}", spec.schema(), spec.table())),
         ("resource", spec.resource.clone()),
         ("path", spec.path()),
+        ("permission", spec.permission()),
         (
             "input_fields",
             joined(fields, "\n", |f| {
@@ -335,10 +336,10 @@ pub fn files(spec: &ModuleSpec) -> Result<BTreeMap<String, String>> {
         ("imports", imports),
         ("scroll", (700 + 140 * fields.len()).to_string()),
     ]);
-    let base = format!("crates/{}", spec.crate_name());
+    let base = format!("modules/{}", spec.crate_name());
     let (name, snake, entity, resources) =
         (&spec.name, spec.snake(), spec.entity(), spec.resources());
-    let http = format!("server/src/interface/http/{snake}/mod.rs");
+    let http = format!("{base}/src/interface.rs");
     let entries = [
         (
             format!("{base}/Cargo.toml"),
@@ -380,7 +381,7 @@ pub fn files(spec: &ModuleSpec) -> Result<BTreeMap<String, String>> {
             format!("{base}/tests/{snake}_pg.rs"),
             include_str!("../templates/pg.rs.tpl"),
         ),
-        (http.clone(), include_str!("../templates/http.rs.tpl")),
+        (http.clone(), include_str!("../templates/interface.rs.tpl")),
         (
             format!("frontend/admin/src/api/{name}.ts"),
             include_str!("../templates/api.ts.tpl"),

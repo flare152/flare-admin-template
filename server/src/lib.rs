@@ -8,6 +8,7 @@ use std::sync::Arc;
 #[derive(Clone)]
 pub struct AppState {
     pub pool: PgPool,
+    pub file_bytes: flare_admin_files::api::BytesStore,
     pub trusted_proxies: flare_admin_http::guard::client_ip::TrustedProxies,
     pub deployment: flare_admin_iam::api::Deployment,
     pub captcha: flare_admin_iam::api::Captcha,
@@ -28,11 +29,6 @@ impl AppState {
             self.iam.clone(),
             Arc::new(flare_admin_tenancy::api::NoTenantHook),
         )
-    }
-    pub fn notices(&self) -> flare_admin_notices::api::Postgres {
-        flare_admin_notices::api::Postgres {
-            pool: self.pool.clone(),
-        }
     }
 }
 
@@ -68,6 +64,39 @@ impl flare_admin_http::AdminHost for AppState {
                 .await?
                 .effective,
         )
+    }
+}
+
+impl flare_admin_web::PlatformHost for AppState {
+    fn tasks(&self) -> &flare_admin_kernel::api::scheduler::application::Registry {
+        &self.tasks
+    }
+    fn file_bytes(&self) -> &flare_admin_files::api::BytesStore {
+        &self.file_bytes
+    }
+    fn tenants(&self) -> flare_admin_tenancy::api::Postgres {
+        AppState::tenants(self)
+    }
+    fn settings(
+        &self,
+    ) -> flare_admin_settings::api::QueryHandler<flare_admin_settings::api::Postgres> {
+        bootstrap::wire::kernel::settings(self)
+    }
+    fn settings_commands(
+        &self,
+    ) -> flare_admin_settings::api::CommandHandler<flare_admin_settings::api::Writer> {
+        bootstrap::wire::kernel::settings_commands(self)
+    }
+    fn login_domain_commands(
+        &self,
+    ) -> flare_admin_iam::api::login_domains::CommandHandler<flare_admin_iam::api::Writer> {
+        bootstrap::wire::kernel::login_domain_commands(self)
+    }
+    fn localizer(&self) -> &flare_admin_http::Localizer {
+        interface::http::localization::localizer()
+    }
+    fn job_repository(&self) -> flare_admin_kernel::api::scheduler::infrastructure::Postgres {
+        bootstrap::wire::kernel::job_repository(self.pool.clone())
     }
 }
 

@@ -5,10 +5,15 @@ edition = "2024"
 license = "MIT"
 default-run = "flare-admin"
 
+[features]
+files-s3 = ["dep:flare-admin-storage-s3", "flare-admin-files/s3"]
+
 [dependencies]
+flare-admin-storage-s3 = { path = "../crates/flare-admin-storage-s3", optional = true }
 schemars = "1.2.1"
 flare-admin-kernel = { path = "../crates/flare-admin-kernel" }
 flare-admin-http = { path = "../crates/flare-admin-http" }
+flare-admin-web = { path = "../crates/flare-admin-web" }
 anyhow.workspace = true
 async-trait.workspace = true
 axum = {workspace=true,features=["multipart"]}
@@ -38,7 +43,7 @@ flare-admin-notices = { path = "../crates/flare-admin-notices" }
 flare-admin-settings = { path = "../crates/flare-admin-settings" }
 flare-admin-dictionary = { path = "../crates/flare-admin-dictionary" }
 flare-admin-files = { path = "../crates/flare-admin-files" }
-flare-admin-asset = { path = "../crates/flare-admin-asset" }
+flare-admin-asset = { path = "../modules/flare-admin-asset" }
 
 
 [[bin]]

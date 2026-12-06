@@ -60,9 +60,9 @@ fn refused(spec: &ModuleSpec) -> String {
 fn registers_the_context_in_every_shared_file() {
     let files = preview(&spec());
     for path in [
-        "crates/flare-admin-test-asset/src/api.rs",
-        "crates/flare-admin-test-asset/resources/schema.sql",
-        "server/src/interface/http/test_asset/mod.rs",
+        "modules/flare-admin-test-asset/src/api.rs",
+        "modules/flare-admin-test-asset/resources/schema.sql",
+        "modules/flare-admin-test-asset/src/interface.rs",
         "contracts/management/fragments/test-asset.json",
         "frontend/admin/src/api/test-asset.ts",
         "frontend/admin/src/viewmodels/test-asset/useTestAssets.ts",
@@ -80,23 +80,35 @@ fn registers_the_context_in_every_shared_file() {
     let has = |path: &str, text: &str| {
         assert!(files[path].contains(text), "{path} lacks {text}");
     };
-    has("Cargo.toml", "\"crates/flare-admin-test-asset\",\n]");
+    has("Cargo.toml", "\"modules/flare-admin-test-asset\",\n]");
     has(
         "server/Cargo.toml",
-        "flare-admin-test-asset = { path = \"../crates/flare-admin-test-asset\" }",
+        "flare-admin-test-asset = { path = \"../modules/flare-admin-test-asset\" }",
     );
-    has("server/src/interface/http/mod.rs", "pub mod test_asset;");
+    assert!(!files.contains_key("server/src/interface/http/mod.rs"));
+    has(
+        "modules/flare-admin-test-asset/src/lib.rs",
+        "pub mod interface;",
+    );
+    has(
+        "modules/flare-admin-test-asset/src/api.rs",
+        "pub use crate::interface::routes;",
+    );
     has(
         "scripts/test-pg.py",
         "    yield \"test_asset_pg\", runtime_context(\"cr\"), [\"-p\", \"flare-admin-test-asset\", \"--test\", \"test_asset_pg\"]\n    # flare-codegen registers",
     );
     has(
-        "crates/flare-admin-test-asset/tests/test_asset_pg.rs",
+        "modules/flare-admin-test-asset/tests/test_asset_pg.rs",
         "#[ignore = \"requires the disposable context database from scripts/test-pg.py\"]",
     );
     has(
+        "modules/flare-admin-test-asset/src/interface.rs",
+        "DELETE \"/api/v1/admin/system/test-assets/{id}\" => crate::interface::delete::<S>, Command, Permission(\"admin:test-assets:delete\"), [];",
+    );
+    has(
         "server/src/interface/http/routes.rs",
-        "DELETE \"/api/v1/admin/system/test-assets/{id}\" => crate::interface::http::test_asset::delete, Command, Permission(\"admin:test-assets:delete\"), [];",
+        "flare_admin_asset::api::routes(),\n        flare_admin_test_asset::api::routes(),\n    ]",
     );
     let schema = &files["server/src/bootstrap/initial/schema.rs"];
     let count: usize = schema
@@ -168,7 +180,7 @@ fn registers_the_context_in_every_shared_file() {
 
 #[test]
 fn schema_has_per_context_owner_grants_and_no_cross_schema_keys() {
-    let sql = &preview(&spec())["crates/flare-admin-test-asset/resources/schema.sql"];
+    let sql = &preview(&spec())["modules/flare-admin-test-asset/resources/schema.sql"];
     for line in [
         "CREATE SCHEMA platform_test_asset;",
         "ALTER SCHEMA platform_test_asset OWNER TO platform_test_asset_owner;",
@@ -250,6 +262,10 @@ fn rejects_conflicts_with_existing_modules() {
     let mut s = spec();
     s.name = "asset".into();
     assert!(refused(&s).contains("Module already exists"));
+    // A platform crate in crates/ holds its name too.
+    let mut s = spec();
+    s.name = "dictionary".into();
+    assert!(refused(&s).contains("Module already exists"));
     let mut s = spec();
     s.resource = "assets".into();
     assert!(refused(&s).contains("API resource"));
@@ -281,7 +297,7 @@ fn rejects_permission_constant_collisions() {
 fn missing_anchor_fails_the_whole_plan() {
     let mut m = memory();
     let routes = "server/src/interface/http/routes.rs";
-    let text = m.0.sources[routes].replace("fn catalog()", "fn renamed()");
+    let text = m.0.sources[routes].replace("flare-codegen appends", "appends");
     m.0.sources.insert(routes.into(), text);
     let error = QueryHandler(m).preview(&spec()).unwrap_err().0;
     assert!(
@@ -300,11 +316,11 @@ fn preserves_types_and_optimistic_tenant_checks() {
         s.fields.push(field(name, kind));
     }
     let files = preview(&s);
-    let domain = &files["crates/flare-admin-test-asset/src/domain.rs"];
+    let domain = &files["modules/flare-admin-test-asset/src/domain.rs"];
     for declaration in ["pub notes: String", "pub amount: i32", "pub enabled: bool"] {
         assert!(domain.contains(declaration));
     }
-    let sql = &files["crates/flare-admin-test-asset/src/infrastructure.rs"];
+    let sql = &files["modules/flare-admin-test-asset/src/infrastructure.rs"];
     assert!(sql.contains("WHERE tenant_id=$1 AND id=$2 AND revision=$3"));
     assert!(sql.contains("platform_test_asset.test_assets"));
     assert!(!sql.contains("SELECT *") && !sql.contains("Transaction"));
@@ -372,11 +388,11 @@ fn writes_the_plan_and_then_refuses_a_second_run() {
     let plan = QueryHandler(workspace.clone()).preview(&spec()).unwrap();
     CommandHandler(workspace.clone()).generate(plan).unwrap();
     assert!(
-        f.0.join("crates/flare-admin-test-asset/resources/schema.sql")
+        f.0.join("modules/flare-admin-test-asset/resources/schema.sql")
             .is_file()
     );
     let routes = fs::read_to_string(f.0.join("server/src/interface/http/routes.rs")).unwrap();
-    assert!(routes.contains("crate::interface::http::test_asset::list"));
+    assert!(routes.contains("flare_admin_test_asset::api::routes()"));
     assert!(
         QueryHandler(workspace)
             .preview(&spec())
@@ -396,15 +412,15 @@ fn preview_is_read_only_and_stale_plan_cannot_write() {
     fs::write(&routes, "user changes").unwrap();
     assert!(CommandHandler(workspace).generate(plan).is_err());
     assert_eq!(fs::read_to_string(routes).unwrap(), "user changes");
-    assert!(!f.0.join("crates/flare-admin-test-asset").exists());
+    assert!(!f.0.join("modules/flare-admin-test-asset").exists());
 }
 #[cfg(unix)]
 #[test]
 fn symlink_output_is_rejected() {
     let f = Fixture::new();
     let outside = Fixture::new();
-    fs::rename(f.0.join("crates"), f.0.join("crates-real")).unwrap();
-    std::os::unix::fs::symlink(&outside.0, f.0.join("crates")).unwrap();
+    fs::rename(f.0.join("modules"), f.0.join("modules-real")).unwrap();
+    std::os::unix::fs::symlink(&outside.0, f.0.join("modules")).unwrap();
     let workspace = f.workspace();
     let plan = QueryHandler(workspace.clone()).preview(&spec()).unwrap();
     let cargo = fs::read_to_string(f.0.join("Cargo.toml")).unwrap();

@@ -60,7 +60,7 @@ for path in paths:
         if '@@' in key and path.suffix == '.tpl':
             continue
         assert KEY.fullmatch(key) and key in frontend, f'Unregistered frontend key {key} in {path}'
-for directory in ('server/src', 'crates', 'tools'):
+for directory in ('server/src', 'crates', 'modules', 'tools'):
     for path in (PROJECT / directory).rglob('*'):
         if path.suffix not in ('.rs', '.tpl'):
             continue

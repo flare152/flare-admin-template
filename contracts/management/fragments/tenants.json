@@ -175,7 +175,7 @@
         },
         "summary": "get /tenants",
         "x-source-files": [
-          "server/src/interface/http/routes.rs"
+          "crates/flare-admin-web/src/routes.rs"
         ]
       },
       "post": {
@@ -227,7 +227,7 @@
         },
         "summary": "post /tenants",
         "x-source-files": [
-          "server/src/interface/http/routes.rs"
+          "crates/flare-admin-web/src/routes.rs"
         ]
       }
     },
@@ -270,7 +270,7 @@
         },
         "summary": "get /tenants/{tenant}",
         "x-source-files": [
-          "server/src/interface/http/routes.rs"
+          "crates/flare-admin-web/src/routes.rs"
         ]
       },
       "put": {
@@ -332,7 +332,7 @@
         },
         "summary": "put /tenants/{tenant}",
         "x-source-files": [
-          "server/src/interface/http/routes.rs"
+          "crates/flare-admin-web/src/routes.rs"
         ]
       }
     }

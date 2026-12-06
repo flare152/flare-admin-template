@@ -42,17 +42,6 @@ pub fn settings_commands(
     flare_admin_settings::api::CommandHandler(settings_writer(s.pool.clone()))
 }
 
-pub fn login_domains(
-    s: &AppState,
-) -> flare_admin_iam::api::login_domains::QueryHandler<flare_admin_iam::api::login_domains::Postgres>
-{
-    flare_admin_iam::api::login_domains::QueryHandler(
-        flare_admin_iam::api::login_domains::Postgres {
-            pool: s.pool.clone(),
-        },
-    )
-}
-
 pub fn login_domain_commands(
     s: &AppState,
 ) -> flare_admin_iam::api::login_domains::CommandHandler<flare_admin_iam::api::Writer> {

@@ -241,7 +241,7 @@
         "x-source-files": [
           "crates/flare-admin-http/src/guard/scope.rs",
           "crates/flare-admin-http/src/error.rs",
-          "server/src/interface/http/notices/mod.rs",
+          "crates/flare-admin-web/src/notices/mod.rs",
           "crates/flare-admin-notices/src/domain/mod.rs",
           "crates/flare-admin-notices/src/infrastructure/mod.rs",
           "server/src/lib.rs"
@@ -319,7 +319,7 @@
         "x-source-files": [
           "crates/flare-admin-http/src/guard/scope.rs",
           "crates/flare-admin-http/src/error.rs",
-          "server/src/interface/http/notices/mod.rs",
+          "crates/flare-admin-web/src/notices/mod.rs",
           "crates/flare-admin-notices/src/domain/mod.rs",
           "crates/flare-admin-notices/src/infrastructure/mod.rs"
         ]
@@ -375,7 +375,7 @@
         "x-source-files": [
           "crates/flare-admin-http/src/guard/scope.rs",
           "crates/flare-admin-http/src/error.rs",
-          "server/src/interface/http/notices/mod.rs",
+          "crates/flare-admin-web/src/notices/mod.rs",
           "crates/flare-admin-notices/src/domain/mod.rs",
           "crates/flare-admin-notices/src/infrastructure/mod.rs"
         ]
@@ -444,7 +444,7 @@
         "x-source-files": [
           "crates/flare-admin-http/src/guard/scope.rs",
           "crates/flare-admin-http/src/error.rs",
-          "server/src/interface/http/notices/mod.rs",
+          "crates/flare-admin-web/src/notices/mod.rs",
           "crates/flare-admin-notices/src/domain/mod.rs",
           "crates/flare-admin-notices/src/infrastructure/mod.rs"
         ]
@@ -500,7 +500,7 @@
         "x-source-files": [
           "crates/flare-admin-http/src/guard/scope.rs",
           "crates/flare-admin-http/src/error.rs",
-          "server/src/interface/http/notices/mod.rs",
+          "crates/flare-admin-web/src/notices/mod.rs",
           "crates/flare-admin-notices/src/domain/mod.rs",
           "crates/flare-admin-notices/src/infrastructure/mod.rs"
         ]
@@ -566,7 +566,7 @@
         "x-source-files": [
           "crates/flare-admin-http/src/guard/scope.rs",
           "crates/flare-admin-http/src/error.rs",
-          "server/src/interface/http/notices/mod.rs",
+          "crates/flare-admin-web/src/notices/mod.rs",
           "crates/flare-admin-notices/src/domain/mod.rs",
           "crates/flare-admin-notices/src/infrastructure/mod.rs"
         ]

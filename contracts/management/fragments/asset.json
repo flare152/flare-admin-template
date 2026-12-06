@@ -203,10 +203,10 @@
         },
         "summary": "List assets",
         "x-source-files": [
-          "server/src/interface/http/asset/mod.rs",
-          "crates/flare-admin-asset/src/domain.rs",
-          "crates/flare-admin-asset/src/application/queries.rs",
-          "crates/flare-admin-asset/src/infrastructure.rs"
+          "modules/flare-admin-asset/src/interface.rs",
+          "modules/flare-admin-asset/src/domain.rs",
+          "modules/flare-admin-asset/src/application/queries.rs",
+          "modules/flare-admin-asset/src/infrastructure.rs"
         ]
       },
       "post": {
@@ -249,10 +249,10 @@
         },
         "summary": "Create an asset",
         "x-source-files": [
-          "server/src/interface/http/asset/mod.rs",
-          "crates/flare-admin-asset/src/domain.rs",
-          "crates/flare-admin-asset/src/application/queries.rs",
-          "crates/flare-admin-asset/src/infrastructure.rs"
+          "modules/flare-admin-asset/src/interface.rs",
+          "modules/flare-admin-asset/src/domain.rs",
+          "modules/flare-admin-asset/src/application/queries.rs",
+          "modules/flare-admin-asset/src/infrastructure.rs"
         ]
       }
     },
@@ -305,10 +305,10 @@
         },
         "summary": "Delete an asset at its revision",
         "x-source-files": [
-          "server/src/interface/http/asset/mod.rs",
-          "crates/flare-admin-asset/src/domain.rs",
-          "crates/flare-admin-asset/src/application/queries.rs",
-          "crates/flare-admin-asset/src/infrastructure.rs"
+          "modules/flare-admin-asset/src/interface.rs",
+          "modules/flare-admin-asset/src/domain.rs",
+          "modules/flare-admin-asset/src/application/queries.rs",
+          "modules/flare-admin-asset/src/infrastructure.rs"
         ]
       },
       "get": {
@@ -350,10 +350,10 @@
         },
         "summary": "Asset detail",
         "x-source-files": [
-          "server/src/interface/http/asset/mod.rs",
-          "crates/flare-admin-asset/src/domain.rs",
-          "crates/flare-admin-asset/src/application/queries.rs",
-          "crates/flare-admin-asset/src/infrastructure.rs"
+          "modules/flare-admin-asset/src/interface.rs",
+          "modules/flare-admin-asset/src/domain.rs",
+          "modules/flare-admin-asset/src/application/queries.rs",
+          "modules/flare-admin-asset/src/infrastructure.rs"
         ]
       },
       "put": {
@@ -405,10 +405,10 @@
         },
         "summary": "Update an asset at its revision",
         "x-source-files": [
-          "server/src/interface/http/asset/mod.rs",
-          "crates/flare-admin-asset/src/domain.rs",
-          "crates/flare-admin-asset/src/application/queries.rs",
-          "crates/flare-admin-asset/src/infrastructure.rs"
+          "modules/flare-admin-asset/src/interface.rs",
+          "modules/flare-admin-asset/src/domain.rs",
+          "modules/flare-admin-asset/src/application/queries.rs",
+          "modules/flare-admin-asset/src/infrastructure.rs"
         ]
       }
     }

@@ -37,7 +37,27 @@ pub fn registry(
     iam: flare_admin_iam::api::IamHost,
     iam_keys: Arc<flare_admin_iam::api::IamKeys>,
 ) -> Result<Registry> {
+    registry_with_files(pool, iam, iam_keys, &Default::default())
+}
+
+pub fn registry_with_files(
+    pool: sqlx::PgPool,
+    iam: flare_admin_iam::api::IamHost,
+    iam_keys: Arc<flare_admin_iam::api::IamKeys>,
+    files: &flare_admin_files::api::BytesStore,
+) -> Result<Registry> {
     let mut r = Registry::default();
+    match files {
+        #[cfg(feature = "files-s3")]
+        flare_admin_files::api::BytesStore::S3(store) => register(
+            &mut r,
+            flare_admin_files::api::Cleanup {
+                pool: pool.clone(),
+                store: store.clone(),
+            },
+        )?,
+        flare_admin_files::api::BytesStore::Postgres => {}
+    }
     let publisher = Arc::new(crate::bootstrap::wire::iam::RoleBundlePublisher {
         pool: pool.clone(),
         host: iam,

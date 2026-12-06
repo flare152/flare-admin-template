@@ -3,6 +3,7 @@ members = [
     "server",
     "crates/flare-admin-kernel",
     "crates/flare-admin-http",
+    "crates/flare-admin-web",
     "crates/flare-admin-iam",
     "crates/flare-admin-audit",
     "crates/flare-admin-settings",
@@ -10,7 +11,8 @@ members = [
     "crates/flare-admin-notices",
     "crates/flare-admin-dictionary",
     "crates/flare-admin-files",
-    "crates/flare-admin-asset",
+    "crates/flare-admin-storage-s3",
+    "modules/flare-admin-asset",
     "tools/flare-codegen",
 ]
 resolver = "2"

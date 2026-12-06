@@ -87,7 +87,7 @@
         },
         "summary": "List files",
         "x-source-files": [
-          "server/src/interface/http/files/mod.rs",
+          "crates/flare-admin-web/src/files/mod.rs",
           "crates/flare-admin-files/src/domain.rs",
           "crates/flare-admin-files/src/infrastructure.rs"
         ]
@@ -133,7 +133,7 @@
         },
         "summary": "Upload a file",
         "x-source-files": [
-          "server/src/interface/http/files/mod.rs",
+          "crates/flare-admin-web/src/files/mod.rs",
           "crates/flare-admin-files/src/domain.rs",
           "crates/flare-admin-files/src/infrastructure.rs"
         ]
@@ -180,7 +180,7 @@
         },
         "summary": "Delete a file",
         "x-source-files": [
-          "server/src/interface/http/files/mod.rs",
+          "crates/flare-admin-web/src/files/mod.rs",
           "crates/flare-admin-files/src/domain.rs",
           "crates/flare-admin-files/src/infrastructure.rs"
         ]
@@ -235,7 +235,7 @@
         },
         "summary": "Rename a file",
         "x-source-files": [
-          "server/src/interface/http/files/mod.rs",
+          "crates/flare-admin-web/src/files/mod.rs",
           "crates/flare-admin-files/src/domain.rs",
           "crates/flare-admin-files/src/infrastructure.rs"
         ]
@@ -268,7 +268,7 @@
         },
         "summary": "Download file content",
         "x-source-files": [
-          "server/src/interface/http/files/mod.rs",
+          "crates/flare-admin-web/src/files/mod.rs",
           "crates/flare-admin-files/src/domain.rs",
           "crates/flare-admin-files/src/infrastructure.rs"
         ]

@@ -2,13 +2,21 @@
 """Fail on layout and dependency-direction regressions; runs in `make check`.
 
 - A context crate's `src/` top level holds only lib.rs, error.rs, api.rs, domain, application
-  and infrastructure (file or directory). The kernel and the HTTP crate are shared libraries,
-  not contexts.
+  and infrastructure (file or directory); a business module in `modules/` may add `interface`,
+  its HTTP adapter. The kernel, the HTTP crate and the web crate are shared libraries, not
+  contexts.
 - The HTTP crate (`flare-admin-http`) depends on no context but IAM and audit, reaches the
   kernel, IAM and audit only through their `api`, and executes no SQL (no `sqlx::query`, no SQL
-  text). No context crate depends on it.
+  text). No platform context depends on it.
+- The web crate (`flare-admin-web`) holds the platform contexts' HTTP adapters: it reaches
+  contexts only through their `api` and executes no SQL. No context crate depends on it.
+- A business module's `interface` is its only layer that uses axum or `flare-admin-http`, and
+  it executes no SQL.
 - Domain and application code use neither SQL nor HTTP frameworks.
 - A crate reaches another context only through its `api` module.
+- `crates/` holds the template's platform: the kernel, the HTTP crate and the platform contexts.
+  Project business contexts live in `modules/`, one crate each, under the same context rules.
+  Nothing in `crates/` depends on a `modules/` crate, in Cargo.toml or in code.
 - The server's HTTP interface executes no SQL; SQL lives in context infrastructure and in
   `server/src/bootstrap`.
 - Connections run with `search_path=pg_catalog,public`, so every FROM / JOIN / INSERT INTO /
@@ -22,12 +30,15 @@ import re
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 LIBRARY = "flare-admin-kernel"
 HTTP = "flare-admin-http"
+WEB = "flare-admin-web"
 HTTP_DEPENDENCIES = {"flare-admin-kernel", "flare-admin-iam", "flare-admin-audit"}
 TOP = {"lib.rs", "error.rs", "api.rs", "domain", "domain.rs", "application", "infrastructure",
        "infrastructure.rs"}
+MODULE_TOP = TOP | {"interface", "interface.rs"}
 violations = []
-contexts = sorted(p for p in (ROOT / "crates").glob("flare-admin-*")
-                  if p.is_dir() and p.name not in (LIBRARY, HTTP))
+platform = sorted(p for p in (ROOT / "crates").glob("flare-admin-*") if p.is_dir())
+modules = sorted(p for p in (ROOT / "modules").glob("*") if (p / "Cargo.toml").is_file())
+contexts = sorted([p for p in platform if p.name not in (LIBRARY, HTTP, WEB)] + modules)
 names = {p.name.replace("-", "_") for p in contexts} | {LIBRARY.replace("-", "_")}
 
 
@@ -38,16 +49,24 @@ def rust(path):
 for crate in contexts:
     src = crate / "src"
     for entry in src.iterdir():
-        if entry.name not in TOP:
+        if entry.name not in (MODULE_TOP if crate in modules else TOP):
             violations.append(f"{entry.relative_to(ROOT)}: not a context layer (layout §3 C1)")
     if not (src / "api.rs").is_file():
         violations.append(f"{crate.name}: missing api.rs (C13)")
     for layer in ("domain", "application"):
         for path in rust(src / layer) + rust(src / (layer + ".rs")):
-            if re.search(r"\b(sqlx|axum)::", path.read_text()):
-                violations.append(f"{path.relative_to(ROOT)}: {layer} depends on sqlx/axum")
+            if re.search(r"\b(sqlx|axum|flare_admin_http)::", path.read_text()):
+                violations.append(f"{path.relative_to(ROOT)}: {layer} depends on sqlx/axum/http")
+    if crate in modules:
+        for path in rust(src / "infrastructure") + rust(src / "infrastructure.rs"):
+            if re.search(r"\b(axum|flare_admin_http)::", path.read_text()):
+                violations.append(f"{path.relative_to(ROOT)}: infrastructure depends on axum/http")
+    manifest = (crate / "Cargo.toml").read_text().split("[dev-dependencies]")[0]
+    if re.search(rf"^{WEB}\s*(?:=|\.)", manifest, re.M):
+        violations.append(f"{crate.name}/Cargo.toml: a context depends on {WEB}")
 
-for path in rust(ROOT / "crates") + rust(ROOT / "server/src") + rust(ROOT / "server/tests"):
+for path in (rust(ROOT / "crates") + rust(ROOT / "modules") + rust(ROOT / "server/src")
+             + rust(ROOT / "server/tests")):
     code = path.read_text()
     own = next((p.name.replace("-", "_") for p in contexts if p in path.parents), None)
     for crate, rest in re.findall(r"\b(flare_admin_[a-z_]+)::([a-z_]+)", code):
@@ -55,6 +74,17 @@ for path in rust(ROOT / "crates") + rust(ROOT / "server/src") + rust(ROOT / "ser
             if "/tests/" in path.as_posix():
                 continue
             violations.append(f"{path.relative_to(ROOT)}: uses {crate}::{rest}, only ::api is public (C13)")
+
+module_names = {p.name for p in modules}
+for crate in platform:
+    manifest = (crate / "Cargo.toml").read_text()
+    for name in sorted(module_names):
+        if re.search(rf"^{re.escape(name)}\s*(?:=|\.)", manifest, re.M):
+            violations.append(f"{crate.name}/Cargo.toml: platform crate depends on module {name}")
+    for path in rust(crate):
+        for name in sorted(module_names):
+            if re.search(rf"\b{name.replace('-', '_')}::", path.read_text()):
+                violations.append(f"{path.relative_to(ROOT)}: platform crate uses module {name}")
 
 for path in rust(ROOT / "server/src/interface"):
     if re.search(r"sqlx::query", path.read_text()):
@@ -136,7 +166,7 @@ def self_test():
 
 def sql_texts():
     """(path, list of SQL texts) for Rust literals and .sql files."""
-    for path in rust(ROOT / "crates") + rust(ROOT / "server"):
+    for path in rust(ROOT / "crates") + rust(ROOT / "modules") + rust(ROOT / "server"):
         if "target" in path.parts:
             continue
         texts = []
@@ -161,9 +191,14 @@ if http.is_dir():
             violations.append(f"{path.relative_to(ROOT)}: uses {used}, only kernel/iam/audit ::api")
         for sql in http_sql(code):
             violations.append(f"{path.relative_to(ROOT)}: HTTP crate executes SQL ({sql})")
-    for crate in contexts + [ROOT / "crates" / LIBRARY]:
+    for crate in [c for c in contexts if c not in modules] + [ROOT / "crates" / LIBRARY]:
         if re.search(rf"^{HTTP}\s*(?:=|\.)", (crate / "Cargo.toml").read_text(), re.M):
-            violations.append(f"{crate.name}/Cargo.toml: a context depends on {HTTP}")
+            violations.append(f"{crate.name}/Cargo.toml: a platform context depends on {HTTP}")
+web = ROOT / "crates" / WEB
+for path in [*rust(web / "src"), *(q for m in modules
+                                  for q in rust(m / "src/interface") + rust(m / "src/interface.rs"))]:
+    for sql in http_sql(path.read_text()):
+        violations.append(f"{path.relative_to(ROOT)}: HTTP adapter executes SQL ({sql})")
 for path, texts in sql_texts():
     # A query assembled from several literals (format!) names its CTEs in another literal.
     ctes = {name for text in texts for name in CTE.findall(text)}
@@ -173,5 +208,7 @@ for path, texts in sql_texts():
 
 if violations:
     raise SystemExit("\n".join(sorted(set(violations))))
-print(f"PASS: {len(contexts)} context crates keep their layers, api-only dependencies, SQL-free HTTP"
-      f" ({HTTP}: kernel/iam/audit api only) and schema-qualified SQL")
+print(f"PASS: {len(contexts)} context crates ({len(modules)} in modules/) keep their layers, api-only dependencies, SQL-free HTTP"
+      f" ({HTTP}: kernel/iam/audit api only; {WEB} and module interfaces SQL-free), platform crates"
+      f" independent of modules/"
+      f" and schema-qualified SQL")

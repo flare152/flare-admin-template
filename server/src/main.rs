@@ -4,7 +4,7 @@ use flare_admin::{
     bootstrap::config::Config,
     bootstrap::initial::provisioning::{self, bootstrap},
     bootstrap::initial::schema,
-    bootstrap::wire::scheduler,
+    bootstrap::wire::{files, scheduler},
     router,
 };
 use flare_admin_kernel::api::persistence::runtime_connect_options;
@@ -26,14 +26,15 @@ async fn main() -> anyhow::Result<()> {
         );
         return Ok(());
     }
+    dotenvy::dotenv().ok();
+    let file_backend = files::Backend::from_env()?;
     let iam = flare_admin::bootstrap::wire::iam::host()?;
     if command == Command::Bootstrap {
-        dotenvy::dotenv().ok();
         let pool = sqlx::postgres::PgPoolOptions::new()
             .max_connections(1)
             .connect_with(runtime_connect_options(&std::env::var("DATABASE_URL")?)?)
             .await?;
-        schema::validate(&pool, &iam.catalog).await?;
+        schema::validate_with_files(&pool, &iam.catalog, file_backend).await?;
         let _id_lease = flare_admin_iam::api::initialize(pool.clone()).await?;
         // An explicit administrative bootstrap also follows the directory synchronizer.
         // A matching directory is a SELECT-only no-op, not a second seed or implicit grant.
@@ -45,14 +46,13 @@ async fn main() -> anyhow::Result<()> {
         return Ok(());
     }
     if command == Command::Initialize {
-        dotenvy::dotenv().ok();
         let pool = sqlx::postgres::PgPoolOptions::new()
             .max_connections(1)
             .connect(&std::env::var("DATABASE_URL")?)
             .await
             .map_err(|_| anyhow::anyhow!("Platform initializer database unavailable"))?;
         let connection = pool.acquire().await?;
-        let result = schema::initialize(connection, &iam.catalog).await;
+        let result = schema::initialize_with_files(connection, &iam.catalog, file_backend).await;
         pool.close().await;
         let created = result?;
         println!(
@@ -80,14 +80,21 @@ async fn main() -> anyhow::Result<()> {
     )
     .await?;
     let pool = pools.primary.clone();
-    schema::validate(&pool, &iam.catalog).await?;
+    schema::validate_with_files(&pool, &iam.catalog, file_backend).await?;
     let _id_lease = flare_admin_iam::api::initialize(pool.clone()).await?;
     bootstrap(&pool).await?;
+    let file_bytes = file_backend.connect().await?;
     let state = AppState {
         trusted_proxies: config.trusted_proxies,
         deployment: config.deployment,
         captcha: config.captcha.clone(),
-        tasks: scheduler::registry(pool.clone(), iam.clone(), config.iam_keys.clone())?,
+        tasks: scheduler::registry_with_files(
+            pool.clone(),
+            iam.clone(),
+            config.iam_keys.clone(),
+            &file_bytes,
+        )?,
+        file_bytes,
         pool,
         staff_keys: config.staff_keys.clone(),
         iam,
@@ -103,10 +110,11 @@ async fn main() -> anyhow::Result<()> {
     let mut background = state.clone();
     if let Some(worker_pool) = &pools.worker {
         background.pool = worker_pool.clone();
-        background.tasks = scheduler::registry(
+        background.tasks = scheduler::registry_with_files(
             worker_pool.clone(),
             state.iam.clone(),
             config.iam_keys.clone(),
+            &state.file_bytes,
         )?;
     }
     let (stop_tx, stop_rx) = tokio::sync::watch::channel(false);

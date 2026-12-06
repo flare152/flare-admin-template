@@ -18,15 +18,22 @@ impl FileName {
 pub struct FileAsset {
     pub(crate) name: FileName,
     pub(crate) bytes: Vec<u8>,
-    pub(crate) sha256: String,
+    pub(crate) sha256: [u8; 32],
 }
 impl FileAsset {
+    pub(crate) fn checksum_hex(&self) -> String {
+        format!(
+            "{:x}",
+            sha2::digest::Output::<sha2::Sha256>::from(self.sha256)
+        )
+    }
+
     pub fn upload(name: String, bytes: Vec<u8>) -> Result<Self> {
         if bytes.is_empty() || bytes.len() > MAX_FILE_BYTES {
             return Err(Error::bad("文件须为 1 字节至 10 MB"));
         }
         use sha2::{Digest, Sha256};
-        let sha256 = format!("{:x}", Sha256::digest(&bytes));
+        let sha256 = Sha256::digest(&bytes).into();
         Ok(Self {
             name: FileName::new(name)?,
             bytes,

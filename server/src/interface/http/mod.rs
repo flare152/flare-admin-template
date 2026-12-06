@@ -1,10 +1,2 @@
-pub mod asset;
-pub mod audit;
-pub mod dictionary;
-pub mod files;
-pub mod jobs;
 pub mod localization;
-pub mod notices;
 pub mod routes;
-pub mod settings;
-pub mod tenancy;

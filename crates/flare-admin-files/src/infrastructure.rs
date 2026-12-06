@@ -7,32 +7,66 @@ use crate::application::*;
 use flare_admin_kernel::Error;
 use flare_admin_kernel::persistence::map_error;
 use serde_json::json;
+#[cfg(feature = "s3")]
+mod s3;
+
+#[cfg(feature = "s3")]
+pub use s3::Cleanup;
+
+#[derive(Clone, Default)]
+pub enum BytesStore {
+    #[default]
+    Postgres,
+    #[cfg(feature = "s3")]
+    S3(flare_admin_storage_s3::api::S3Store),
+}
+
 #[derive(Clone)]
 pub struct Postgres {
-    pub pool: sqlx::PgPool,
+    pool: sqlx::PgPool,
+    bytes: BytesStore,
 }
+
+impl Postgres {
+    pub fn new(pool: sqlx::PgPool, bytes: BytesStore) -> Self {
+        Self { pool, bytes }
+    }
+}
+
+async fn insert_metadata(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    tenant: &TenantId,
+    actor: &str,
+    file: &FileAsset,
+    size: usize,
+) -> Result<String> {
+    sqlx::query_scalar("INSERT INTO platform_files.flare_files(tenant_id,name,size_bytes,sha256,created_by) VALUES($1,$2,$3,$4,$5) RETURNING id")
+        .bind(tenant.as_str())
+        .bind(file.name.as_str())
+        .bind(i64::try_from(size).map_err(|_| Error::Unavailable)?)
+        .bind(file.checksum_hex())
+        .bind(actor)
+        .fetch_one(&mut **tx)
+        .await
+        .map_err(map_error)
+}
+
 #[async_trait]
 impl FileRepository for Postgres {
     async fn insert(&self, t: &TenantId, actor: &str, file: FileAsset) -> Result<String> {
-        let mut tx = self.pool.begin().await.map_err(map_error)?;
-        let id:String=sqlx::query_scalar("INSERT INTO platform_files.flare_files(tenant_id,name,size_bytes,sha256,created_by) VALUES($1,$2,$3,$4,$5) RETURNING id")
-            .bind(t.as_str())
-            .bind(file.name.as_str())
-            .bind(file.bytes.len() as i64)
-            .bind(file.sha256)
-            .bind(actor)
-            .fetch_one(&mut *tx)
-            .await
-            .map_err(map_error)?;
-        sqlx::query("INSERT INTO platform_files.flare_file_contents(tenant_id,file_id,content) VALUES($1,$2,$3)")
-            .bind(t.as_str())
-            .bind(&id)
-            .bind(file.bytes)
-            .execute(&mut *tx)
-            .await
-            .map_err(map_error)?;
-        tx.commit().await.map_err(map_error)?;
-        Ok(id)
+        match &self.bytes {
+            #[cfg(feature = "s3")]
+            BytesStore::S3(store) => s3::insert(&self.pool, store, t, actor, file).await,
+            BytesStore::Postgres => {
+                let mut tx = self.pool.begin().await.map_err(map_error)?;
+                let id = insert_metadata(&mut tx, t, actor, &file, file.bytes.len()).await?;
+                sqlx::query("INSERT INTO platform_files.flare_file_contents(tenant_id,file_id,content) VALUES($1,$2,$3)")
+                    .bind(t.as_str()).bind(&id).bind(file.bytes)
+                    .execute(&mut *tx).await.map_err(map_error)?;
+                tx.commit().await.map_err(map_error)?;
+                Ok(id)
+            }
+        }
     }
     async fn rename(&self, t: &TenantId, id: &str, name: FileName) -> Result<()> {
         let n = sqlx::query(
@@ -51,6 +85,11 @@ impl FileRepository for Postgres {
         Ok(())
     }
     async fn delete(&self, t: &TenantId, id: &str) -> Result<()> {
+        match &self.bytes {
+            #[cfg(feature = "s3")]
+            BytesStore::S3(_) => return s3::delete(&self.pool, t, id).await,
+            BytesStore::Postgres => {}
+        }
         let n = sqlx::query("DELETE FROM platform_files.flare_files WHERE tenant_id=$1 AND id=$2")
             .bind(t.as_str())
             .bind(id)
@@ -99,6 +138,11 @@ impl FileReadModel for Postgres {
         .ok_or(Error::NotFound)
     }
     async fn download(&self, t: &TenantId, id: &str) -> Result<Download> {
+        match &self.bytes {
+            #[cfg(feature = "s3")]
+            BytesStore::S3(store) => return s3::download(&self.pool, store, t, id).await,
+            BytesStore::Postgres => {}
+        }
         let row:Option<(String,Vec<u8>)>=sqlx::query_as("SELECT f.name,c.content FROM platform_files.flare_files f JOIN platform_files.flare_file_contents c ON c.tenant_id=f.tenant_id AND c.file_id=f.id WHERE f.tenant_id=$1 AND f.id=$2")
             .bind(t.as_str())
             .bind(id)

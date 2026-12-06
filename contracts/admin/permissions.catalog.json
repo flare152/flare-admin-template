@@ -965,8 +965,10 @@
   "source_files": {
     "crates/flare-admin-http/src/iam/mod.rs": "689d1ab520e28cdca997e99083ffd5316e73fa8b63a117ca9fa97af716e68afd",
     "crates/flare-admin-http/src/route.rs": "fd6e4151e3e68ac90cbb5c1f7a1bc2cd50c71b483560295550f7b057187d46c9",
-    "server/src/interface/http/routes.rs": "16dda19448e8a714932a589a530559b764efc42234a13d2d803f0f6d1a28e0c4",
-    "server/src/lib.rs": "257e65706a6fe6a8e1a0f6b146c547449bb956a0a725ad3ea47c9292ecbb24ce"
+    "crates/flare-admin-web/src/routes.rs": "531d03b49efa099e19c66b897dac6102f44d5e068c8d275e503d1ca7ce5eb6b2",
+    "modules/flare-admin-asset/src/interface.rs": "25b7e95fde631f829460546fcda65845165dca8efd5a9ce26e3a5b49d2d4ed94",
+    "server/src/interface/http/routes.rs": "7ed87108d69b0c9f0ed2c736df8b8780cdd7629c79385d6f7921aec4bb635cdf",
+    "server/src/lib.rs": "e3b4740fd9f0e504831e9d9d4f8fc1a7ead3d31c5cc6238221d7fc25ec864427"
   },
   "version": 1
 }

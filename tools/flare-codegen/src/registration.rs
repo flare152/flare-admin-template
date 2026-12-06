@@ -4,10 +4,9 @@ use crate::{Error, Result, domain::ModuleSpec};
 use std::collections::BTreeMap;
 
 /// Shared host files the generator reads and edits; the snapshot keeps their text.
-pub const SHARED: [&str; 13] = [
+pub const SHARED: [&str; 12] = [
     "Cargo.toml",
     "server/Cargo.toml",
-    "server/src/interface/http/mod.rs",
     "server/src/interface/http/routes.rs",
     "server/src/bootstrap/initial/schema.rs",
     "server/src/bootstrap/initial/db_roles.rs",
@@ -21,6 +20,15 @@ pub const SHARED: [&str; 13] = [
 ];
 /// Read only, for conflict checks: the IAM route table.
 pub const IAM_ROUTES: &str = "crates/flare-admin-http/src/iam/mod.rs";
+/// Read only, for conflict checks: the platform contexts' route table.
+pub const PLATFORM_ROUTES: &str = "crates/flare-admin-web/src/routes.rs";
+/// Read only, for conflict checks: a business module's route table (`modules/<crate>/...`).
+pub fn is_module_routes(relative: &str) -> bool {
+    matches!(
+        relative.split('/').collect::<Vec<_>>()[..],
+        ["modules", _, "src", "interface.rs"]
+    )
+}
 /// The generated permission catalog; new codes must not collide with its frontend constants.
 pub const PERMISSION_CATALOG: &str = "contracts/admin/permissions.catalog.json";
 const LOCALES: &str = "frontend/admin/src/i18n/locales";
@@ -214,7 +222,7 @@ pub fn edits(
             path,
             "\nmembers = [",
             "\n]",
-            &format!("\n    \"crates/{crate_name}\","),
+            &format!("\n    \"modules/{crate_name}\","),
         )?,
     );
     let path = "server/Cargo.toml";
@@ -224,32 +232,18 @@ pub fn edits(
             source(path)?,
             path,
             "[dependencies]\n",
-            &format!("{crate_name} = {{ path = \"../crates/{crate_name}\" }}\n"),
+            &format!("{crate_name} = {{ path = \"../modules/{crate_name}\" }}\n"),
         )?,
     );
-    let path = "server/src/interface/http/mod.rs";
-    let text = source(path)?;
-    let at = unique(text, path, "pub mod routes;\n")?;
-    put(path, insert(text, at, &format!("pub mod {snake};\n")));
-
     let path = "server/src/interface/http/routes.rs";
-    let (resource, permission) = (spec.path(), spec.permission());
-    let handler = format!("crate::interface::http::{snake}");
-    let rows = format!(
-        "        GET \"{resource}\" => {handler}::list, Query, Permission(\"{permission}\"), [];\n\
-         \x20       POST \"{resource}\" => {handler}::create, Command, Permission(\"{permission}:create\"), [];\n\
-         \x20       GET \"{resource}/{{id}}\" => {handler}::detail, Query, Permission(\"{permission}\"), [];\n\
-         \x20       PUT \"{resource}/{{id}}\" => {handler}::update, Command, Permission(\"{permission}:update\"), [];\n\
-         \x20       DELETE \"{resource}/{{id}}\" => {handler}::delete, Command, Permission(\"{permission}:delete\"), [];\n"
-    );
     put(
         path,
         append(
             source(path)?,
             path,
-            "fn catalog() -> Vec<Route<AppState>> {\n    routes! {\n",
-            "    }\n}",
-            &rows,
+            "// Business modules (modules/); flare-codegen appends each generated module here.\n",
+            "\n    ]\n    .concat()",
+            &format!("\n        {lib}::api::routes(),"),
         )?,
     );
 

@@ -241,7 +241,7 @@
         },
         "summary": "Platform-only audit receipt counters",
         "x-source-files": [
-          "server/src/interface/http/audit/mod.rs",
+          "crates/flare-admin-web/src/audit/mod.rs",
           "crates/flare-admin-audit/src/domain/events.rs",
           "crates/flare-admin-audit/src/infrastructure/postgres_write/events.rs"
         ]
@@ -385,7 +385,7 @@
         },
         "summary": "List correlated request/effect/result evidence",
         "x-source-files": [
-          "server/src/interface/http/audit/mod.rs",
+          "crates/flare-admin-web/src/audit/mod.rs",
           "crates/flare-admin-audit/src/domain/events.rs",
           "crates/flare-admin-audit/src/infrastructure/postgres_write/events.rs"
         ]

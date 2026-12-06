@@ -2,7 +2,7 @@
 
 独立 `flare-codegen` crate 生成可以继续手写维护的源代码，不依赖运行时低代码引擎。后台主应用不依赖此 crate；需要时通过 `cargo run -p flare-codegen`、`cargo install --path tools/flare-codegen` 或库 API 使用。生成本身是纯 Rust，不连接数据库、不下载依赖、不启动服务。
 
-适用场景是租户内的单表 CRUD。生成结果与手写上下文同形状（参照 `crates/flare-admin-asset`、`crates/flare-admin-dictionary`）：一个上下文 crate、它自己的 schema、薄 HTTP 处理函数、路由表行、管理面契约片段、前端 MVVM 三件套与 viewmodel 单测。复杂聚合、审批状态机、跨上下文事务和文件上传继续手写。
+适用场景是租户内的单表 CRUD。生成结果与手写上下文同形状（参照 `modules/flare-admin-asset`、`crates/flare-admin-dictionary`）：一个上下文 crate、它自己的 schema、薄 HTTP 处理函数、路由表行、管理面契约片段、前端 MVVM 三件套与 viewmodel 单测。复杂聚合、审批状态机、跨上下文事务和文件上传继续手写。
 
 ## 步骤
 
@@ -43,10 +43,10 @@ make test-pg              # 可选：私有 PostgreSQL 集群上跑初始化模�
 
 | 产物 | 约定 |
 | --- | --- |
-| `crates/flare-admin-article/` | 上下文 crate：`api.rs`（唯一对外面，含 `api::SCHEMA`）、domain 聚合与 Input 校验（含单测）、application 的命令/查询处理器与读写端口、infrastructure 的 PostgreSQL 适配器 |
-| `crates/flare-admin-article/tests/article_pg.rs` | `#[ignore]` 的 PostgreSQL CRUD 测试（`make test-pg`）：新建、按租户列表（别的租户看不到）、按 revision 更新、旧 revision 冲突、按 revision 删除 |
-| `crates/flare-admin-article/resources/schema.sql` | `platform_article` schema 与 `platform_article.articles` 表，归 `platform_article_owner`；api / worker 读写、reader 只读；租户内编码唯一 `uq_articles_tenant_id_code`、列表索引 `idx_articles_tenant_id_created_at`；无跨 schema 外键 |
-| `server/src/interface/http/article/mod.rs` | 薄处理函数：取 Actor 的租户 → 调处理器 → 映射响应 |
+| `modules/flare-admin-article/` | 上下文 crate：`api.rs`（唯一对外面，含 `api::SCHEMA`）、domain 聚合与 Input 校验（含单测）、application 的命令/查询处理器与读写端口、infrastructure 的 PostgreSQL 适配器 |
+| `modules/flare-admin-article/tests/article_pg.rs` | `#[ignore]` 的 PostgreSQL CRUD 测试（`make test-pg`）：新建、按租户列表（别的租户看不到）、按 revision 更新、旧 revision 冲突、按 revision 删除 |
+| `modules/flare-admin-article/resources/schema.sql` | `platform_article` schema 与 `platform_article.articles` 表，归 `platform_article_owner`；api / worker 读写、reader 只读；租户内编码唯一 `uq_articles_tenant_id_code`、列表索引 `idx_articles_tenant_id_created_at`；无跨 schema 外键 |
+| `modules/flare-admin-article/src/interface.rs` | 薄处理函数（对 `S: AdminHost` 泛型）：取 Actor 的租户 → 调处理器 → 映射响应；`routes()` 里五行 `routes!`（GET/POST 列表与新建，GET/PUT/DELETE `{id}`），查询与命令分开，权限码 `admin:articles`、`:create`、`:update`、`:delete`；经 `api::routes` 对外 |
 | `contracts/management/fragments/article.json` | 五个路由的请求与响应契约 |
 | `frontend/admin/src/api/article.ts` | 类型化输入、输出、分页与 CRUD 请求 |
 | `frontend/admin/src/viewmodels/article/useArticles.ts` | 状态、请求、校验、`canCreate` / `canUpdate` / `canDelete`（经 `stores/auth` 的 `can()` 与生成的权限常量） |
@@ -59,7 +59,7 @@ make test-pg              # 可选：私有 PostgreSQL 集群上跑初始化模�
 | 共享文件 | 插入内容 |
 | --- | --- |
 | `Cargo.toml`、`server/Cargo.toml` | workspace 成员与 server 依赖 |
-| `server/src/interface/http/mod.rs`、`routes.rs` | 模块声明；`catalog()` 里五行 `routes!`（GET/POST 列表与新建，GET/PUT/DELETE `{id}`），查询与命令分开，权限码 `admin:articles`、`:create`、`:update`、`:delete` |
+| `server/src/interface/http/routes.rs` | 业务模块段末尾加 `flare_admin_article::api::routes(),` |
 | `server/src/bootstrap/initial/schema.rs` | `SCHEMAS` 末尾加 `flare_admin_article::api::SCHEMA`（长度加一）；测试里的 schema 归属与初始化后的 schema 清单 |
 | `server/resources/db-roles.sql`、`bootstrap/initial/db_roles.rs`、`bootstrap/wire/pools.rs` | owner 角色 `platform_article_owner` 与 schema 进入角色 SQL、`ROLES`、快照、运行池的权限检查与其测试清单 |
 | `frontend/admin/src/router/menu.ts`、`i18n/index.ts` | 一级菜单项（租户内数据，`tenantOnly`）与菜单标题 key |
@@ -85,7 +85,7 @@ make test-pg              # 可选：私有 PostgreSQL 集群上跑初始化模�
 
 新建请求直接发送 Input；更新发送 `{ "revision": 1, "input": { ... } }`；删除使用 `?revision=1`。每次更新递增版本，旧版本写入返回 409，跨租户或已删除对象返回 404。查询始终绑定 Actor 的租户。
 
-已有的 crate、接口路径、权限码、schema 或 owner 角色、前端路由、语言 key 命名空间，以及与权限目录里已有码同名的前端常量（`admin:jobs-run` 与 `admin:jobs:run` 都是 `ADMIN_JOBS_RUN`）都会让生成拒绝。预览零写入；写入先在临时目录渲染，用项目里已安装的 rustfmt / Prettier 格式化，再在文件锁下核对预览快照未变、拒绝符号链接与覆盖已有文件，普通写入错误会回滚本次改动：逐个恢复每个文件，某一步恢复失败也继续，失败项附在原错误后报告。`.flare` 是模块元数据，不是重新覆盖用户代码的授权；文件系统崩溃或断电不在跨文件原子保证之内，提交前始终检查 `git diff`。
+已有的 crate（`crates/` 或 `modules/` 里同名）、接口路径、权限码、schema 或 owner 角色、前端路由、语言 key 命名空间，以及与权限目录里已有码同名的前端常量（`admin:jobs-run` 与 `admin:jobs:run` 都是 `ADMIN_JOBS_RUN`）都会让生成拒绝。预览零写入；写入先在临时目录渲染，用项目里已安装的 rustfmt / Prettier 格式化，再在文件锁下核对预览快照未变、拒绝符号链接与覆盖已有文件，普通写入错误会回滚本次改动：逐个恢复每个文件，某一步恢复失败也继续，失败项附在原错误后报告。`.flare` 是模块元数据，不是重新覆盖用户代码的授权；文件系统崩溃或断电不在跨文件原子保证之内，提交前始终检查 `git diff`。
 
 ## 验证生成器本身
 

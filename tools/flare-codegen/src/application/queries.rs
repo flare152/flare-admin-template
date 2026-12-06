@@ -2,7 +2,7 @@ use super::{Plan, WorkspaceReadModel};
 use crate::{
     Error, Result,
     domain::{ModuleSpec, constant},
-    registration::{self, IAM_ROUTES, PERMISSION_CATALOG},
+    registration::{self, IAM_ROUTES, PERMISSION_CATALOG, PLATFORM_ROUTES},
 };
 
 pub struct QueryHandler<R>(pub R);
@@ -15,16 +15,23 @@ impl<R: WorkspaceReadModel> QueryHandler<R> {
         let sources = &baseline.sources;
         let text = |path: &str| sources.get(path).map(String::as_str).unwrap_or_default();
         let crate_name = spec.crate_name();
-        if text("Cargo.toml").contains(&format!("\"crates/{crate_name}\""))
-            || baseline.paths.contains(&format!("crates/{crate_name}"))
-        {
+        // Business modules live in modules/; a name a platform crate in crates/ already holds is
+        // taken as well.
+        if ["crates", "modules"].iter().any(|dir| {
+            text("Cargo.toml").contains(&format!("\"{dir}/{crate_name}\""))
+                || baseline.paths.contains(&format!("{dir}/{crate_name}"))
+        }) {
             return Err(Error("Module already exists".into()));
         }
-        let routes = [
-            text("server/src/interface/http/routes.rs"),
-            text(IAM_ROUTES),
-        ]
-        .concat();
+        // Every route table: the IAM and platform tables and each business module's rows.
+        let routes: String = sources
+            .iter()
+            .filter(|(path, _)| {
+                [IAM_ROUTES, PLATFORM_ROUTES].contains(&path.as_str())
+                    || registration::is_module_routes(path)
+            })
+            .map(|(_, text)| text.as_str())
+            .collect();
         let (path, permission) = (spec.path(), spec.permission());
         if routes.contains(&format!("\"{path}\"")) || routes.contains(&format!("\"{path}/")) {
             return Err(Error("API resource already exists".into()));

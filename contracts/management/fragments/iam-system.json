@@ -1530,7 +1530,6 @@
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs"
         ]
       }
@@ -1598,7 +1597,6 @@
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs"
         ]
       }
@@ -1675,7 +1673,6 @@
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs"
         ]
       }
@@ -1742,7 +1739,6 @@
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs"
         ]
       }
@@ -1802,7 +1798,6 @@
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs"
         ]
       },
@@ -1870,7 +1865,6 @@
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs"
         ]
       }
@@ -1990,7 +1984,6 @@
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs"
         ]
       },
@@ -2065,7 +2058,6 @@
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs"
         ]
       }
@@ -2142,7 +2134,6 @@
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs"
         ]
       }
@@ -3677,7 +3668,7 @@
         "summary": "List login realm domain bindings",
         "x-source-files": [
           "server/src/lib.rs",
-          "server/src/interface/http/settings/mod.rs",
+          "crates/flare-admin-web/src/settings/mod.rs",
           "crates/flare-admin-http/src/error.rs",
           "crates/flare-admin-http/src/guard/localization.rs",
           "crates/flare-admin-http/src/guard/access.rs",
@@ -3686,7 +3677,6 @@
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs"
         ]
       },
@@ -3747,7 +3737,7 @@
         "summary": "Replace complete domain binding list",
         "x-source-files": [
           "server/src/lib.rs",
-          "server/src/interface/http/settings/mod.rs",
+          "crates/flare-admin-web/src/settings/mod.rs",
           "crates/flare-admin-http/src/error.rs",
           "crates/flare-admin-http/src/guard/localization.rs",
           "crates/flare-admin-http/src/guard/access.rs",
@@ -3756,7 +3746,6 @@
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs"
         ]
       }
@@ -3807,9 +3796,8 @@
         "summary": "List installed task-handler descriptors",
         "x-source-files": [
           "server/src/lib.rs",
-          "server/src/interface/http/jobs/mod.rs",
+          "crates/flare-admin-web/src/jobs/mod.rs",
           "crates/flare-admin-kernel/src/scheduler/domain.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs",
           "server/src/bootstrap/wire/scheduler.rs",
           "crates/flare-admin-kernel/src/jobs.rs",
@@ -3904,9 +3892,8 @@
         "summary": "Page registered-handler jobs",
         "x-source-files": [
           "server/src/lib.rs",
-          "server/src/interface/http/jobs/mod.rs",
+          "crates/flare-admin-web/src/jobs/mod.rs",
           "crates/flare-admin-kernel/src/scheduler/domain.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs",
           "server/src/bootstrap/wire/scheduler.rs",
           "crates/flare-admin-kernel/src/jobs.rs",
@@ -3978,9 +3965,8 @@
         "summary": "Create registered-handler job",
         "x-source-files": [
           "server/src/lib.rs",
-          "server/src/interface/http/jobs/mod.rs",
+          "crates/flare-admin-web/src/jobs/mod.rs",
           "crates/flare-admin-kernel/src/scheduler/domain.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs",
           "server/src/bootstrap/wire/scheduler.rs",
           "crates/flare-admin-kernel/src/jobs.rs",
@@ -4054,9 +4040,8 @@
         "summary": "Delete idle job",
         "x-source-files": [
           "server/src/lib.rs",
-          "server/src/interface/http/jobs/mod.rs",
+          "crates/flare-admin-web/src/jobs/mod.rs",
           "crates/flare-admin-kernel/src/scheduler/domain.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs",
           "server/src/bootstrap/wire/scheduler.rs",
           "crates/flare-admin-kernel/src/jobs.rs",
@@ -4137,9 +4122,8 @@
         "summary": "Update registered-handler job",
         "x-source-files": [
           "server/src/lib.rs",
-          "server/src/interface/http/jobs/mod.rs",
+          "crates/flare-admin-web/src/jobs/mod.rs",
           "crates/flare-admin-kernel/src/scheduler/domain.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs",
           "server/src/bootstrap/wire/scheduler.rs",
           "crates/flare-admin-kernel/src/jobs.rs",
@@ -4213,9 +4197,8 @@
         "summary": "Request manual job execution",
         "x-source-files": [
           "server/src/lib.rs",
-          "server/src/interface/http/jobs/mod.rs",
+          "crates/flare-admin-web/src/jobs/mod.rs",
           "crates/flare-admin-kernel/src/scheduler/domain.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs",
           "server/src/bootstrap/wire/scheduler.rs",
           "crates/flare-admin-kernel/src/jobs.rs",
@@ -4319,9 +4302,8 @@
         "summary": "Page job executions",
         "x-source-files": [
           "server/src/lib.rs",
-          "server/src/interface/http/jobs/mod.rs",
+          "crates/flare-admin-web/src/jobs/mod.rs",
           "crates/flare-admin-kernel/src/scheduler/domain.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs",
           "server/src/bootstrap/wire/scheduler.rs",
           "crates/flare-admin-kernel/src/jobs.rs",
@@ -4433,7 +4415,7 @@
         "summary": "Page operation audit records",
         "x-source-files": [
           "server/src/lib.rs",
-          "server/src/interface/http/audit/mod.rs",
+          "crates/flare-admin-web/src/audit/mod.rs",
           "crates/flare-admin-audit/src/domain/mod.rs",
           "crates/flare-admin-audit/src/application/handlers/query.rs",
           "crates/flare-admin-audit/src/infrastructure/mod.rs",
@@ -4446,7 +4428,6 @@
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs"
         ]
       }
@@ -4504,7 +4485,7 @@
         "summary": "Read inherited and effective settings",
         "x-source-files": [
           "server/src/lib.rs",
-          "server/src/interface/http/settings/mod.rs",
+          "crates/flare-admin-web/src/settings/mod.rs",
           "crates/flare-admin-settings/src/domain/mod.rs",
           "crates/flare-admin-settings/src/application/handlers/query.rs",
           "crates/flare-admin-settings/src/infrastructure/mod.rs",
@@ -4516,7 +4497,6 @@
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs"
         ]
       },
@@ -4583,7 +4563,7 @@
         "summary": "Save revision-checked settings overrides",
         "x-source-files": [
           "server/src/lib.rs",
-          "server/src/interface/http/settings/mod.rs",
+          "crates/flare-admin-web/src/settings/mod.rs",
           "crates/flare-admin-settings/src/domain/mod.rs",
           "crates/flare-admin-settings/src/application/handlers/query.rs",
           "crates/flare-admin-settings/src/infrastructure/mod.rs",
@@ -4595,7 +4575,6 @@
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/command.rs",
           "crates/flare-admin-iam/src/application/handlers/command/login_domains/query.rs",
           "crates/flare-admin-iam/src/infrastructure/postgres_write/login_domains.rs",
-          "server/src/bootstrap/wire/audit.rs",
           "server/src/bootstrap/wire/kernel.rs"
         ]
       }
