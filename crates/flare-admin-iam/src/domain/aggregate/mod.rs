@@ -7,4 +7,5 @@ pub mod rbac;
 pub mod refresh_lifetime;
 pub mod staff_authority;
 pub mod staff_management;
+pub mod staff_preferences;
 pub mod staff_session;

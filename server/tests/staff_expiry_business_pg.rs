@@ -86,6 +86,43 @@ async fn http_sessions(
         .send()
         .await?;
     assert_eq!(me.status(), 200);
+    let me: serde_json::Value = me.json().await?;
+    assert_eq!(me["data"]["preferences"], json!({}));
+    // Preferences: only the sent keys are stored, unknown keys are refused, the session survives.
+    let preferences = json!({"theme":"dark","tab_cache":true,"pinned_tabs":["jobs"]});
+    let saved = client
+        .put(format!("{url}/api/v1/admin/me/preferences"))
+        .header("host", "console.fixture")
+        .header("origin", "https://console.fixture")
+        .header("cookie", &cookie)
+        .header("x-csrf-token", csrf)
+        .json(&preferences)
+        .send()
+        .await?;
+    assert_eq!(saved.status(), 200);
+    assert_eq!(
+        saved.json::<serde_json::Value>().await?["data"],
+        preferences
+    );
+    let refused = client
+        .put(format!("{url}/api/v1/admin/me/preferences"))
+        .header("host", "console.fixture")
+        .header("origin", "https://console.fixture")
+        .header("cookie", &cookie)
+        .header("x-csrf-token", csrf)
+        .json(&json!({"theme":"sepia"}))
+        .send()
+        .await?;
+    assert!(refused.status().is_client_error());
+    let me: serde_json::Value = client
+        .get(format!("{url}/api/v1/admin/me"))
+        .header("host", "console.fixture")
+        .header("cookie", &cookie)
+        .send()
+        .await?
+        .json()
+        .await?;
+    assert_eq!(me["data"]["preferences"], preferences);
     let permissions = client
         .get(format!("{url}/api/v1/admin/me/permissions"))
         .header("host", "console.fixture")

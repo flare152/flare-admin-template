@@ -4,6 +4,8 @@ import { ref, computed } from 'vue';
 import type { AdminMe, StaffSession } from '@/api/admin';
 import type { PermissionCode } from '@/api/generated/permissions';
 import { appConfig } from '@/config';
+import { usePreferencesStore } from './preferences';
+import { useTabsStore } from './tabs';
 
 /** Session state only; the credential itself lives in HttpOnly cookies the script never sees. */
 export const useAuthStore = defineStore('auth', () => {
@@ -35,6 +37,7 @@ export const useAuthStore = defineStore('auth', () => {
     meAvatar.value = typeof me.avatar === 'string' ? me.avatar.trim() : '';
     tenantId.value = me.tenant_id ?? '';
     mustChangePassword.value = !!me.must_change_password;
+    usePreferencesStore().hydrate(me.preferences);
   }
 
   function applySession(session: StaffSession) {
@@ -59,6 +62,8 @@ export const useAuthStore = defineStore('auth', () => {
     csrfToken.value = '';
     mustChangePassword.value = false;
     probed.value = false;
+    usePreferencesStore().signOut();
+    useTabsStore().reset();
   }
 
   /** Reads the cookie session once per page load; `force` reloads the profile. */

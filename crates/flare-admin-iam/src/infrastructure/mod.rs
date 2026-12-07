@@ -1,3 +1,4 @@
+use crate::domain::aggregate::staff_preferences::StaffPreferences;
 use crate::domain::read_repo::{IdentityReadModel, StaffAuthorityReadModel};
 use crate::domain::write_repo::IdentityRepository;
 use crate::domain::{Actor, Login, Profile};
@@ -190,8 +191,9 @@ impl IdentityReadModel for Postgres {
             Option<String>,
             Option<String>,
             Value,
+            Value,
         )> = sqlx::query_as(
-            "SELECT username,display_name,avatar,phone,email,attrs
+            "SELECT username,display_name,avatar,phone,email,attrs,preferences
                 FROM platform_iam.flare_iam_employees
                 WHERE id=$1 AND is_active",
         )
@@ -199,13 +201,15 @@ impl IdentityReadModel for Postgres {
         .fetch_optional(&mut *tx)
         .await
         .map_err(map_error)?;
-        let (username, name, avatar, phone, email, attrs) = row.ok_or(Error::NotFound)?;
+        let (username, name, avatar, phone, email, attrs, preferences) =
+            row.ok_or(Error::NotFound)?;
         let must_change = crate::domain::credential_change_required(&attrs);
         tx.commit().await.map_err(map_error)?;
         Ok(
             json!({"id":a.id,"username":username,"name":name,"display_name":name,
             "avatar":avatar,"phone":phone,"email":email,"account_kind":"employee",
-            "tenant_id":a.tenant_id,"must_change_password":must_change}),
+            "tenant_id":a.tenant_id,"must_change_password":must_change,
+            "preferences":preferences}),
         )
     }
 }
@@ -272,6 +276,24 @@ impl IdentityRepository for Postgres {
         // (refresh families, access jti, personal tokens); this response still returns the
         // updated profile.
         tx.commit().await.map_err(map_error)
+    }
+    async fn save_preferences(&self, a: &Actor, p: &StaffPreferences) -> Result<()> {
+        // Personal to the account, not tenant data: a platform member working inside a tenant
+        // keeps one set. `updated_at` stays the account's own change time.
+        let value = serde_json::to_value(p).map_err(|_| Error::Unavailable)?;
+        let n = sqlx::query(
+            "UPDATE platform_iam.flare_iam_employees SET preferences=$2 WHERE id=$1 AND is_active",
+        )
+        .bind(&a.id)
+        .bind(value)
+        .execute(&self.pool)
+        .await
+        .map_err(map_error)?
+        .rows_affected();
+        if n == 0 {
+            return Err(Error::NotFound);
+        }
+        Ok(())
     }
 }
 

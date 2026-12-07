@@ -39,6 +39,7 @@ pub use crate::domain::aggregate::staff_management::NewBinding;
 pub use crate::domain::aggregate::staff_management::RoleDefinition;
 pub use crate::domain::aggregate::staff_management::UpdateEmployee;
 pub use crate::domain::aggregate::staff_management::*;
+pub use crate::domain::aggregate::staff_preferences::StaffPreferences;
 pub use crate::domain::aggregate::staff_session::StaffResources;
 pub use crate::domain::aggregate::staff_session::StaffSessionIdentity;
 pub use crate::domain::aggregate::staff_session::StaffSessionSigner;

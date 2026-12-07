@@ -2,6 +2,7 @@ pub mod crypto;
 pub mod login_domains;
 pub mod rbac;
 pub mod staff_sessions;
+use crate::domain::aggregate::staff_preferences::StaffPreferences;
 use crate::domain::ports::CaptchaProvider;
 use crate::domain::read_repo::IdentityReadModel;
 use crate::domain::write_repo::IdentityRepository;
@@ -79,6 +80,15 @@ impl<R: IdentityRepository, Q: IdentityReadModel, C: CaptchaProvider> CommandHan
         input.validate()?;
         self.repository.update_profile(actor, input).await
     }
+    pub async fn save_preferences(
+        &self,
+        actor: &Actor,
+        input: StaffPreferences,
+    ) -> Result<StaffPreferences> {
+        input.validate()?;
+        self.repository.save_preferences(actor, &input).await?;
+        Ok(input)
+    }
 }
 
 #[cfg(test)]
@@ -127,6 +137,9 @@ mod human_verification_tests {
             Ok(1)
         }
         async fn update_profile(&self, _: &Actor, _: Profile) -> Result<()> {
+            unreachable!()
+        }
+        async fn save_preferences(&self, _: &Actor, _: &StaffPreferences) -> Result<()> {
             unreachable!()
         }
     }

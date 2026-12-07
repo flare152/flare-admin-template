@@ -3,7 +3,8 @@ import { useMessage } from 'naive-ui';
 import { t } from '@/i18n';
 import { errorMessage, notifyError } from '@/api/errors';
 import { PERMISSIONS } from '@/api/generated/permissions';
-import { createTenant, listTenants, updateTenant, type IamTenant } from '@/api/iam';
+import { createTenant, getTenant, listTenants, updateTenant, type IamTenant } from '@/api/iam';
+import { useRowRefresh } from '@/viewmodels/useRowRefresh';
 import { useAuthStore } from '@/stores/auth';
 
 export type { IamTenant };
@@ -40,6 +41,12 @@ export function useTenants() {
   /** One key per create form: a retried submission is deduplicated by the server. */
   let idempotencyKey = '';
   const itemCount = computed(() => tenantItemCount(page.value, rows.value.length));
+  const { refreshRow } = useRowRefresh({
+    rows,
+    reload: () => load(),
+    fetchOne: getTenant,
+    key: (row) => row.tenant_id,
+  });
   async function load() {
     loading.value = true;
     error.value = '';
@@ -71,13 +78,18 @@ export function useTenants() {
     const f = form.value;
     saving.value = true;
     try {
-      if (editing.value)
-        await updateTenant(editing.value.tenant_id, {
+      if (editing.value) {
+        const id = editing.value.tenant_id;
+        const updated = await updateTenant(id, {
           revision: editing.value.revision,
           name: f.name.trim(),
           is_active: f.is_active,
         });
-      else {
+        show.value = false;
+        message.success(t('tenant.saved'));
+        await refreshRow(id, updated ?? undefined);
+        return;
+      } else {
         if (!f.username.trim() || f.password.length < 12) {
           message.warning(t('tenant.adminRequired'));
           return;

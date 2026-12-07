@@ -11,7 +11,8 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use flare_admin_iam::api::{
-    LoginPolicy, Postgres, Profile, handlers::CommandHandler, handlers::QueryHandler, login_domains,
+    LoginPolicy, Postgres, Profile, StaffPreferences, handlers::CommandHandler,
+    handlers::QueryHandler, login_domains,
 };
 use serde_json::{Value, json};
 pub(crate) fn commands<S: AdminHost>(
@@ -78,6 +79,15 @@ pub async fn update_me<S: AdminHost>(
         .update_profile_in_session(&a, b, sid.as_deref())
         .await?;
     me(State(s), Extension(a)).await
+}
+/// Replaces the caller's own console preferences with the document sent (only changed keys).
+pub async fn update_preferences<S: AdminHost>(
+    State(s): State<S>,
+    Extension(a): Extension<Actor>,
+    Json(b): Json<StaffPreferences>,
+) -> ApiResult {
+    let saved = commands(&s).save_preferences(&a, b).await?;
+    ok(serde_json::to_value(saved).map_err(|_| ApiError::bad("error.preferences.serialize"))?)
 }
 
 pub(crate) fn login_domains<S: AdminHost>(

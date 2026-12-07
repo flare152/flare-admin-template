@@ -160,13 +160,13 @@ const columns = computed<DataTableColumns<IamRole>>(() => [
         : h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;' }, [
             canUpdate.value
               ? link(t('common.edit'), {
-                  style: 'cursor:pointer;color:#2080f0;',
+                  style: 'cursor:pointer;color:var(--console-blue);',
                   onClick: () => openEdit(r),
                 })
               : null,
             canAssign.value
               ? link(t('role.assign'), {
-                  style: 'cursor:pointer;color:#2080f0;',
+                  style: 'cursor:pointer;color:var(--console-blue);',
                   onClick: () => void openPermAssign(r),
                 })
               : null,

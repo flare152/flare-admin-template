@@ -122,5 +122,9 @@
   "error.plugins.dependencyNoVersion": "依赖插件 {plugin} 没有已发布的兼容版本。",
   "error.plugins.alreadyAuthorized": "该插件版本已为此应用授权。",
   "error.iam.staffMfaResetRequiresVerification": "请先在账户安全中启用 MFA 并完成近期二次验证。",
-  "error.asset.quantity": "资产数量不能为负数"
+  "error.asset.quantity": "资产数量不能为负数",
+  "error.preferences.primary_color": "主色须为小写 #rrggbb 格式",
+  "error.preferences.locale": "不支持的语言标签",
+  "error.preferences.pinned_tabs": "固定标签最多 12 个且不能重复",
+  "error.preferences.serialize": "偏好数据处理失败"
 }

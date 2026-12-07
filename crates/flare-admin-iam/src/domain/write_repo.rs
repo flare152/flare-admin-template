@@ -1,5 +1,6 @@
 //! Write side of the IAM context.
 use super::aggregate::login_domains::DomainBinding;
+use super::aggregate::staff_preferences::StaffPreferences;
 use super::aggregate::staff_session::{NewRefreshSession, PersonalToken, RefreshRecord, Rotation};
 use super::{Actor, Profile};
 use async_trait::async_trait;
@@ -9,6 +10,8 @@ use flare_admin_kernel::Result;
 pub trait IdentityRepository: Send + Sync {
     async fn attempt(&self, key: &str) -> Result<i32>;
     async fn update_profile(&self, actor: &Actor, input: Profile) -> Result<()>;
+    /// Replace the actor's own preference document; `NotFound` when the account is gone.
+    async fn save_preferences(&self, actor: &Actor, input: &StaffPreferences) -> Result<()>;
 }
 
 #[async_trait]

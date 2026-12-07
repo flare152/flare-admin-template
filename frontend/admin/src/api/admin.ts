@@ -1,4 +1,5 @@
 import { http, unwrap, type ApiResponse } from './http';
+import type { StoredPreferences } from '@/utils/preferences';
 
 type Translations = Record<string, string>;
 export interface AdminMe {
@@ -15,6 +16,8 @@ export interface AdminMe {
   account_kind?: string;
   tenant_id?: string | null;
   must_change_password?: boolean;
+  /** Only the keys this account changed. */
+  preferences?: StoredPreferences;
 }
 export interface StaffScope {
   tenant_id: string | null;
@@ -87,6 +90,9 @@ export interface ProfileUpdate {
 }
 export const updateAdminMe = (body: ProfileUpdate) =>
   unwrap(http.put<ApiResponse<AdminMe>>(me, body));
+/** Replaces the caller's own preferences with `body` (only changed keys). */
+export const savePreferences = (body: StoredPreferences) =>
+  unwrap(http.put<ApiResponse<StoredPreferences>>(me + '/preferences', body));
 export const fetchMyPermissions = () =>
   unwrap(http.get<ApiResponse<string[]>>(me + '/permissions'));
 

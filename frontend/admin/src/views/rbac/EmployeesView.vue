@@ -280,7 +280,10 @@ const columns = computed<DataTableColumns<IamEmployee>>(() => [
               cells.push(
                 h(
                   'a',
-                  { style: 'cursor:pointer;color:#2080f0;', onClick: () => openEdit(r) },
+                  {
+                    style: 'cursor:pointer;color:var(--console-blue);',
+                    onClick: () => openEdit(r),
+                  },
                   t('common.edit'),
                 ),
               );

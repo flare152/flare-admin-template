@@ -467,6 +467,9 @@
               "null"
             ]
           },
+          "preferences": {
+            "$ref": "#/components/schemas/StaffPreferences"
+          },
           "site_name": {
             "type": "string"
           },
@@ -497,7 +500,8 @@
           "must_change_password",
           "app_mode",
           "site_name",
-          "site_name_i18n"
+          "site_name_i18n",
+          "preferences"
         ],
         "type": "object"
       },
@@ -809,6 +813,69 @@
           "read_only",
           "platform_only"
         ],
+        "type": "object"
+      },
+      "StaffPreferences": {
+        "additionalProperties": false,
+        "description": "Only the keys the employee changed; the console merges them over its defaults.",
+        "properties": {
+          "density": {
+            "enum": [
+              "comfortable",
+              "compact"
+            ],
+            "type": "string"
+          },
+          "layout": {
+            "enum": [
+              "side",
+              "top",
+              "mix"
+            ],
+            "type": "string"
+          },
+          "locale": {
+            "pattern": "^(auto|[a-z]{2,3}(-[A-Z]{2})?)$",
+            "type": "string"
+          },
+          "pinned_tabs": {
+            "items": {
+              "pattern": "^[a-z0-9][a-z0-9_.:-]{0,63}$",
+              "type": "string"
+            },
+            "maxItems": 12,
+            "type": "array",
+            "uniqueItems": true
+          },
+          "primary_color": {
+            "pattern": "^#[0-9a-f]{6}$",
+            "type": "string"
+          },
+          "row_refresh": {
+            "enum": [
+              "row",
+              "table"
+            ],
+            "type": "string"
+          },
+          "show_breadcrumb": {
+            "type": "boolean"
+          },
+          "show_tabs": {
+            "type": "boolean"
+          },
+          "tab_cache": {
+            "type": "boolean"
+          },
+          "theme": {
+            "enum": [
+              "light",
+              "dark",
+              "system"
+            ],
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "SystemDomainBinding": {
@@ -1915,6 +1982,68 @@
         "x-source-files": [
           "crates/flare-admin-http/src/iam/management.rs",
           "crates/flare-admin-http/src/iam/session.rs",
+          "crates/flare-admin-http/src/guard/access.rs"
+        ]
+      }
+    },
+    "/api/v1/admin/me/preferences": {
+      "put": {
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffPreferences"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": 200,
+                      "type": "integer"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/StaffPreferences"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success; code is 200 (not IM Server's code=0)."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Localized Management error envelope (including extraction, permission and domain failures)."
+          }
+        },
+        "summary": "Replace authenticated employee console preferences",
+        "x-source-files": [
+          "server/src/lib.rs",
+          "crates/flare-admin-http/src/iam/auth.rs",
+          "crates/flare-admin-iam/src/domain/aggregate/staff_preferences.rs",
+          "crates/flare-admin-iam/src/application/handlers/command.rs",
+          "crates/flare-admin-iam/src/infrastructure/mod.rs",
+          "crates/flare-admin-http/src/error.rs",
+          "crates/flare-admin-http/src/guard/localization.rs",
           "crates/flare-admin-http/src/guard/access.rs"
         ]
       }

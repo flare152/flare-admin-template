@@ -5,6 +5,7 @@ import { errorMessage, notifyError } from '@/api/errors';
 import { PERMISSIONS } from '@/api/generated/permissions';
 import { deleteAsset, listAsset, saveAsset, type AssetInput, type AssetRecord } from '@/api/asset';
 import { useAuthStore } from '@/stores/auth';
+import { useRowRefresh } from '@/viewmodels/useRowRefresh';
 
 export type { AssetRecord };
 
@@ -68,6 +69,8 @@ export function useAssets() {
       if (current === request) loading.value = false;
     }
   }
+  // Saving returns the row, so a row refresh needs no extra read.
+  const { refreshRow } = useRowRefresh({ rows, reload: load });
   function search() {
     page.value = 1;
     void load();
@@ -98,10 +101,11 @@ export function useAssets() {
     form.value.is_active = status.value === 'enabled';
     saving.value = true;
     try {
-      await saveAsset(form.value, editing.value);
+      const saved = await saveAsset(form.value, editing.value);
       show.value = false;
       message.success(t('common.savedSuccess'));
-      await load();
+      if (editing.value) await refreshRow(editing.value.id, saved);
+      else await load();
     } catch (e) {
       notifyError(e, message.error);
     } finally {

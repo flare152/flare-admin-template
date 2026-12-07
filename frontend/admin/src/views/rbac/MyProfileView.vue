@@ -71,6 +71,7 @@
     <template v-if="!auth.mustChangePassword">
       <ProfileMfaCard />
       <ProfileTokensCard />
+      <ProfilePreferencesCard />
     </template>
   </div>
 </template>
@@ -93,6 +94,7 @@ import {
 } from 'naive-ui';
 import ProfileMfaCard from '@/components/rbac/ProfileMfaCard.vue';
 import ProfileTokensCard from '@/components/rbac/ProfileTokensCard.vue';
+import ProfilePreferencesCard from '@/components/rbac/ProfilePreferencesCard.vue';
 import { useMyProfile } from '@/viewmodels/rbac/useMyProfile';
 const { auth, loading, saving, detail, form, accountKindLabel, reload, submit } = useMyProfile();
 onMounted(reload);

@@ -14,18 +14,21 @@ input {
   touch-action: manipulation;
 }
 :focus-visible {
-  outline: 2px solid #4b7cff;
+  outline: 2px solid var(--console-blue);
   outline-offset: 3px;
 }
 /* One definition per layout rule; all theme colors flow through these tokens. */
 .app-layout {
   height: 100vh;
+  --tab-bar-height: 0px;
   --console-ink: #172b4d;
   --console-muted: #6b7c93;
   --console-line: #e3e9f2;
   --console-surface: #fff;
   --console-soft: #f3f6fa;
-  --console-blue: #365df5;
+}
+.app-layout--tabs {
+  --tab-bar-height: 40px;
 }
 .admin-theme-dark .app-layout {
   --console-ink: #e2eaf6;
@@ -33,7 +36,6 @@ input {
   --console-line: #2b3c55;
   --console-surface: #172236;
   --console-soft: #101927;
-  --console-blue: #8fa7ff;
 }
 html.admin-theme-dark {
   color-scheme: dark;
@@ -63,7 +65,7 @@ html.admin-theme-dark {
   align-items: center;
 }
 .brand-symbol {
-  background: #315de5;
+  background: var(--console-blue);
   color: white;
   border-radius: 11px 11px 11px 3px;
   display: grid;
@@ -72,7 +74,7 @@ html.admin-theme-dark {
   height: 40px;
   font-size: 22px;
   font-weight: 600;
-  box-shadow: 0 4px 12px #365df526;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--console-blue) 15%, transparent);
 }
 .brand strong {
   font-size: 16px;
@@ -96,6 +98,13 @@ html.admin-theme-dark {
   border-top: 1px solid var(--console-line);
   padding-top: 16px;
   background: var(--console-surface);
+}
+.app-body {
+  height: 100vh;
+}
+/* Top and mix layouts put the bar above the menu and the page. */
+.app-layout--stacked .app-body {
+  height: calc(100vh - 66px);
 }
 .main-layout {
   min-width: 0;
@@ -124,7 +133,7 @@ html.admin-theme-dark {
   font-weight: 500;
 }
 .content {
-  height: calc(100vh - 66px);
+  height: calc(100vh - 66px - var(--tab-bar-height, 0px));
   padding: 0;
   background: var(--console-soft) !important;
   overflow: auto;

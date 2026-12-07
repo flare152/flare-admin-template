@@ -122,5 +122,9 @@
   "error.plugins.dependencyNoVersion": "The required plugin {plugin} has no published compatible version.",
   "error.plugins.alreadyAuthorized": "This plugin version is already authorized for the application.",
   "error.iam.staffMfaResetRequiresVerification": "Enable MFA and complete a recent second-factor verification in Account Security.",
-  "error.asset.quantity": "Asset quantity cannot be negative."
+  "error.asset.quantity": "Asset quantity cannot be negative.",
+  "error.preferences.primary_color": "The primary color must be a lowercase #rrggbb value.",
+  "error.preferences.locale": "Unsupported language tag.",
+  "error.preferences.pinned_tabs": "Pinned tabs must be at most 12 distinct page names.",
+  "error.preferences.serialize": "Could not process preference data."
 }

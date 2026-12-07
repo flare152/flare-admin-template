@@ -1,7 +1,6 @@
 import { computed, watch } from 'vue';
 import { createI18n } from 'vue-i18n';
 import * as adapters from 'naive-ui/es/locales/index';
-import { appConfig } from '@/config';
 import config from './config.json';
 const catalogs = import.meta.glob<Record<string, string>>('./locales/*.json', {
   eager: true,
@@ -26,17 +25,11 @@ export const languages = Object.fromEntries(
 export type Locale = string;
 const fallback = config.fallbackLocale;
 const baseCatalog = languages[fallback].messages;
-const storageKey = `${appConfig.storagePrefix}_locale`;
 export function isLocale(value: unknown): value is Locale {
   return typeof value === 'string' && Object.hasOwn(languages, value);
 }
-function initialLocale(): Locale {
-  try {
-    const saved = localStorage.getItem(storageKey);
-    if (isLocale(saved)) return saved;
-  } catch {
-    /* Storage may be unavailable in private or restricted contexts. */
-  }
+/** The configured language closest to the browser's, else the fallback. */
+export function browserLocale(): Locale {
   const preferred = typeof navigator === 'undefined' ? [] : navigator.languages;
   for (const requested of preferred) {
     const exact = Object.keys(languages).find(
@@ -61,7 +54,7 @@ function messages(source: Record<string, string>): Record<string, string> {
 }
 export const i18n = createI18n({
   legacy: false,
-  locale: initialLocale(),
+  locale: browserLocale(),
   fallbackLocale: fallback,
   messages: Object.fromEntries(
     Object.entries(languages).map(([key, language]) => [key, messages(language.messages)]),
@@ -75,6 +68,10 @@ export const locale = i18n.global.locale;
 export const currentLanguage = computed(
   () => languages[locale.value as Locale] ?? languages[fallback],
 );
+/** A preference value (`auto` or a tag) as a configured language. */
+export function resolveLocale(preference: string): Locale {
+  return isLocale(preference) ? preference : browserLocale();
+}
 export function setLocale(value: string) {
   if (isLocale(value)) locale.value = value;
 }
@@ -82,11 +79,6 @@ watch(
   locale,
   (value) => {
     if (typeof document !== 'undefined') document.documentElement.lang = value;
-    try {
-      localStorage.setItem(storageKey, value);
-    } catch {
-      /* Switching still works without storage. */
-    }
   },
   { immediate: true, flush: 'sync' },
 );

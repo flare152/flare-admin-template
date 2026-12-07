@@ -1,10 +1,14 @@
 import { api, authStore, errors, i18n, load, naive } from './load.mjs';
 
 /**
- * Loads view model `id` with fake feedback, i18n, errors and auth (granting `codes`), plus fake
- * API modules: `apis` maps a module id to the answers of its functions.
+ * Loads view model `id` with fake feedback, i18n, errors, auth (granting `codes`) and preferences
+ * (`preferences` overrides the effective values), plus fake API modules: `apis` maps a module id
+ * to the answers of its functions.
  */
-export function setup(id, { codes = [], auth: fields = {}, apis = {}, fakes = {} } = {}) {
+export function setup(
+  id,
+  { codes = [], auth: fields = {}, preferences = {}, apis = {}, fakes = {} } = {},
+) {
   const feedback = naive();
   const auth = authStore(codes, fields);
   const calls = {};
@@ -19,6 +23,9 @@ export function setup(id, { codes = [], auth: fields = {}, apis = {}, fakes = {}
     '@/i18n': i18n,
     '@/api/errors': errors,
     '@/stores/auth': { useAuthStore: () => auth },
+    '@/stores/preferences': {
+      usePreferencesStore: () => ({ current: { row_refresh: 'table', ...preferences } }),
+    },
     ...modules,
     ...fakes,
   });

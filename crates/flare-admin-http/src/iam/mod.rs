@@ -44,6 +44,7 @@ pub fn session_routes<S: AdminHost>() -> Vec<Route<S>> {
         POST "/api/v1/admin/auth/logout" => crate::iam::auth::logout::<S>, Command, Session, [];
         GET "/api/v1/admin/me" => crate::iam::auth::me::<S>, Query, Session, [];
         PUT "/api/v1/admin/me" => crate::iam::auth::update_me::<S>, Command, Session, [];
+        PUT "/api/v1/admin/me/preferences" => crate::iam::auth::update_preferences::<S>, Command, Session, [];
     }
 }
 
@@ -95,8 +96,9 @@ mod tests {
         let mut halves = rows(super::session_routes());
         halves.extend(rows(super::staff_routes()));
         assert_eq!(iam, halves);
-        assert_eq!(iam.len(), 44);
+        assert_eq!(iam.len(), 45);
         assert!(iam[0].starts_with("POST /api/v1/admin/auth/session "));
-        assert!(iam[24].starts_with("GET /api/v1/admin/me/permissions "));
+        assert!(iam[24].starts_with("PUT /api/v1/admin/me/preferences "));
+        assert!(iam[25].starts_with("GET /api/v1/admin/me/permissions "));
     }
 }

@@ -239,6 +239,7 @@ CREATE TABLE platform_iam.flare_iam_employees (
     phone character varying(64),
     email character varying(320),
     attrs jsonb DEFAULT '{}'::jsonb CONSTRAINT iam_employees_attrs_not_null NOT NULL,
+    preferences jsonb DEFAULT '{}'::jsonb CONSTRAINT iam_employees_preferences_not_null NOT NULL,
     is_active boolean DEFAULT true CONSTRAINT iam_employees_is_active_not_null NOT NULL,
     created_at bigint DEFAULT public.ms_now() CONSTRAINT iam_employees_created_at_not_null NOT NULL,
     updated_at bigint DEFAULT public.ms_now() CONSTRAINT iam_employees_updated_at_not_null NOT NULL

@@ -229,6 +229,18 @@
     {
       "bypass": true,
       "idempotent": false,
+      "method": "PUT",
+      "path": "/me/preferences",
+      "permission": null,
+      "platform_only": false,
+      "public": false,
+      "query": false,
+      "reason_required": false,
+      "write": true
+    },
+    {
+      "bypass": true,
+      "idempotent": false,
       "method": "GET",
       "path": "/me/notices",
       "permission": null,
@@ -1009,7 +1021,7 @@
   ],
   "schema": "flare.admin.routes/v1",
   "source_files": {
-    "crates/flare-admin-http/src/iam/mod.rs": "689d1ab520e28cdca997e99083ffd5316e73fa8b63a117ca9fa97af716e68afd",
+    "crates/flare-admin-http/src/iam/mod.rs": "cffab1da63a13ca9a7949c2e5620eec02a675f0cf20748ebc95e2881a8a6c99a",
     "crates/flare-admin-http/src/route.rs": "fd6e4151e3e68ac90cbb5c1f7a1bc2cd50c71b483560295550f7b057187d46c9",
     "crates/flare-admin-web/src/routes.rs": "531d03b49efa099e19c66b897dac6102f44d5e068c8d275e503d1ca7ce5eb6b2",
     "modules/flare-admin-asset/src/interface.rs": "25b7e95fde631f829460546fcda65845165dca8efd5a9ce26e3a5b49d2d4ed94",

@@ -122,6 +122,7 @@ export function api(answers = {}) {
 
 /** The errors module with a predictable message per error. */
 export const errors = {
+  normalizeError: (e) => e,
   errorMessage: (e) => `failed: ${e.message}`,
   notifyError: (e, notify) => notify(`failed: ${e.message}`),
 };

@@ -6,6 +6,7 @@ import { PERMISSIONS } from '@/api/generated/permissions';
 import {
   createRole,
   deleteRole,
+  getRole,
   getRolePermissions,
   grantRolePermissions,
   listPermissionCatalog,
@@ -15,6 +16,7 @@ import {
 } from '@/api/iam';
 import { useAuthStore } from '@/stores/auth';
 import { useAuditReason } from '@/viewmodels/useAuditReason';
+import { useRowRefresh } from '@/viewmodels/useRowRefresh';
 
 export type { IamRole };
 
@@ -78,6 +80,7 @@ export function useRoles() {
       loading.value = false;
     }
   }
+  const { refreshRow } = useRowRefresh({ rows: roles, reload: reloadRoles, fetchOne: getRole });
   function openCreate() {
     editingRoleId.value = '';
     roleForm.value = { code: '', name: '', description: '' };
@@ -99,13 +102,16 @@ export function useRoles() {
       return;
     }
     try {
-      if (editingRoleId.value) {
-        await updateRole(editingRoleId.value, payload);
+      const id = editingRoleId.value;
+      if (id) {
+        const updated = await updateRole(id, payload);
         message.success(t('role.updated'));
-      } else {
-        await createRole(payload);
-        message.success(t('role.created'));
+        showRoleModal.value = false;
+        await refreshRow(id, updated ?? undefined);
+        return;
       }
+      await createRole(payload);
+      message.success(t('role.created'));
       showRoleModal.value = false;
       await reloadRoles();
     } catch (e: unknown) {
@@ -135,7 +141,7 @@ export function useRoles() {
       await grantRolePermissions(activeRoleId.value, selectedPermCodes.value);
       message.success(t('role.assignmentsSaved'));
       showPermModal.value = false;
-      await reloadRoles();
+      await refreshRow(activeRoleId.value);
     } catch (e: unknown) {
       notifyError(e, message.error);
     }

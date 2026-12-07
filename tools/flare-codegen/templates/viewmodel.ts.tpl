@@ -5,6 +5,7 @@ import { errorMessage, notifyError } from '@/api/errors';
 import { PERMISSIONS } from '@/api/generated/permissions';
 import { delete@@Entity@@, list@@Entity@@, save@@Entity@@, type @@Entity@@Input, type @@Entity@@Record } from '@/api/@@name@@';
 import { useAuthStore } from '@/stores/auth';
+import { useRowRefresh } from '@/viewmodels/useRowRefresh';
 
 export type { @@Entity@@Record };
 
@@ -50,6 +51,8 @@ export function use@@Resources@@() {
       if (current === request) loading.value = false;
     }
   }
+  // Saving returns the row, so a row refresh needs no extra read.
+  const { refreshRow } = useRowRefresh({ rows, reload: load });
   function search() {
     page.value = 1;
     void load();
@@ -68,10 +71,11 @@ export function use@@Resources@@() {
     }
     saving.value = true;
     try {
-      await save@@Entity@@(form.value, editing.value);
+      const saved = await save@@Entity@@(form.value, editing.value);
       show.value = false;
       message.success(t('common.savedSuccess'));
-      await load();
+      if (editing.value) await refreshRow(editing.value.id, saved);
+      else await load();
     } catch (e) {
       notifyError(e, message.error);
     } finally {

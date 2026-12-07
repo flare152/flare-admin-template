@@ -6,6 +6,7 @@ import { PERMISSIONS } from '@/api/generated/permissions';
 import {
   createEmployee,
   deleteEmployee,
+  getEmployee,
   listEmployees,
   listTenants,
   resetEmployeeMfa,
@@ -15,6 +16,7 @@ import {
 } from '@/api/iam';
 import { useAuthStore } from '@/stores/auth';
 import { useAuditReason } from '@/viewmodels/useAuditReason';
+import { useRowRefresh } from '@/viewmodels/useRowRefresh';
 import { useIamRoleBinding } from './useIamRoleBinding';
 
 export type { IamEmployee };
@@ -67,6 +69,11 @@ export function useEmployees() {
   const pwdTitle = ref(t('login.password'));
   const pwdSubject = ref<IamEmployee | null>(null);
   const pwdForm = ref({ password: '' });
+  const { refreshRow } = useRowRefresh({
+    rows,
+    reload: () => reload(),
+    fetchOne: (id) => getEmployee(id, tenant()),
+  });
 
   function openPwdModal(row: IamEmployee) {
     pwdSubject.value = row;
@@ -87,7 +94,7 @@ export function useEmployees() {
       await setEmployeePassword(row.id, password, tenant());
       message.success(t('user.passwordUpdated'));
       showPwdModal.value = false;
-      await reload();
+      await refreshRow(row.id);
     } catch (e: unknown) {
       notifyError(e, message.error);
     } finally {
@@ -108,7 +115,7 @@ export function useEmployees() {
       async (reason) => {
         await resetEmployeeMfa(row.id, reason, tenant());
         message.success(t('user.mfaReset'));
-        await reload();
+        await refreshRow(row.id);
       },
     );
   }
@@ -165,7 +172,8 @@ export function useEmployees() {
     const optional = (v: string) => v.trim() || null;
     try {
       if (editingId.value) {
-        await updateEmployee(
+        const id = editingId.value;
+        const updated = await updateEmployee(
           editingId.value,
           {
             display_name,
@@ -177,6 +185,9 @@ export function useEmployees() {
           tenant(),
         );
         message.success(t('common.saved'));
+        showModal.value = false;
+        await refreshRow(id, updated ?? undefined);
+        return;
       } else {
         if (!u || f.password.length < 12) {
           message.warning(t('user.credentialsRequired'));
