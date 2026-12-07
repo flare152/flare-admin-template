@@ -173,3 +173,24 @@ test('useProfileMfa: an action clears the inputs and reloads the status', async 
   assert.equal(vm.code.value, '1', 'a failed action keeps the inputs');
   assert.equal(vm.busy.value, false);
 });
+
+test('useProfileMfa: enrollment sends the chosen app; phone apps get the key in groups of four', async () => {
+  const { exports, calls } = setup('@/viewmodels/rbac/useProfileMfa', {
+    apis: {
+      '@/api/admin': {
+        fetchMfaStatus: { enabled: false },
+        startMfaEnrollment: {
+          provisioning_uri: 'otpauth://totp/a?secret=ABCDEFGHJKLMNPQRSTU&algorithm=SHA1',
+          expires_at: 1,
+        },
+      },
+    },
+  });
+  const vm = exports.useProfileMfa();
+  assert.equal(vm.authenticator.value, 'google', 'Google Authenticator is the default app');
+  vm.authenticator.value = 'microsoft';
+  vm.currentPassword.value = 'pw';
+  await vm.enroll();
+  assert.deepEqual(calls['@/api/admin'][0], ['startMfaEnrollment', 'pw', 'microsoft']);
+  assert.equal(vm.secretKey.value, 'ABCD EFGH JKLM NPQR STU');
+});

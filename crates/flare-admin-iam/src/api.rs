@@ -24,7 +24,7 @@ pub use crate::domain::aggregate::login_domains::AppMode;
 pub use crate::domain::aggregate::login_domains::Deployment;
 pub use crate::domain::aggregate::login_domains::DomainBinding;
 pub use crate::domain::aggregate::login_domains::normalize_host;
-pub use crate::domain::aggregate::mfa::MFA_FRESHNESS_MS;
+pub use crate::domain::aggregate::mfa::{Authenticator, MFA_FRESHNESS_MS};
 pub use crate::domain::aggregate::rbac::builtin_roles::PermissionFacts;
 pub use crate::domain::aggregate::rbac::builtin_roles::ScopeType;
 pub use crate::domain::aggregate::rbac::permission_catalog::{

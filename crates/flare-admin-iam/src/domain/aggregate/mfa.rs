@@ -8,6 +8,7 @@
 
 use hmac::{Hmac, Mac};
 use rand_core::{OsRng, RngCore};
+use sha1::Sha1;
 use sha2::Sha256;
 use subtle::{Choice, ConstantTimeEq};
 use zeroize::{Zeroize, Zeroizing};
@@ -36,6 +37,8 @@ pub enum MfaError {
     InvalidSecret,
     #[error("MFA enrollment label is invalid")]
     InvalidLabel,
+    #[error("MFA authenticator is not supported")]
+    InvalidAuthenticator,
     #[error("MFA binding is invalid")]
     InvalidBinding,
     #[error("MFA binding does not match")]
@@ -44,6 +47,38 @@ pub enum MfaError {
     FutureVerification,
     #[error("MFA freshness expired")]
     FreshnessExpired,
+}
+
+/// The app an employee binds. Google and Microsoft Authenticator ignore the URI's algorithm and
+/// compute SHA-1 codes; Flare 动态码 reads it, so it keeps SHA-256.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Authenticator {
+    Google,
+    Microsoft,
+    Flare,
+}
+
+impl Authenticator {
+    pub fn parse(value: &str) -> Result<Self, MfaError> {
+        match value {
+            "google" => Ok(Self::Google),
+            "microsoft" => Ok(Self::Microsoft),
+            "flare" => Ok(Self::Flare),
+            _ => Err(MfaError::InvalidAuthenticator),
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Google => "google",
+            Self::Microsoft => "microsoft",
+            Self::Flare => "flare",
+        }
+    }
+
+    fn sha1(self) -> bool {
+        !matches!(self, Self::Flare)
+    }
 }
 
 /// Owned seed storage; deliberately has no Debug, Clone, Copy, or serde implementation.
@@ -63,6 +98,7 @@ pub enum MfaError {
 /// ```
 pub struct TotpSecret {
     bytes: Zeroizing<[u8; TOTP_SEED_BYTES]>,
+    authenticator: Authenticator,
 }
 
 /// Enrollment output is secret-bearing too: never Debug/serialize/log/cache it.
@@ -92,18 +128,31 @@ impl ProvisioningUri {
 }
 
 impl TotpSecret {
-    pub fn generate() -> Result<Self, MfaError> {
+    pub fn generate(authenticator: Authenticator) -> Result<Self, MfaError> {
         let mut bytes = Zeroizing::new([0_u8; TOTP_SEED_BYTES]);
         OsRng
             .try_fill_bytes(bytes.as_mut())
             .map_err(|_| MfaError::EntropyUnavailable)?;
-        Ok(Self { bytes })
+        Ok(Self {
+            bytes,
+            authenticator,
+        })
     }
 
     /// The future encrypted-storage adapter must supply an owned zeroizing plaintext.
     /// This is neither an encryption operation nor an enrollment/enable acknowledgement.
-    pub fn from_bytes(bytes: Zeroizing<[u8; TOTP_SEED_BYTES]>) -> Self {
-        Self { bytes }
+    pub fn from_bytes(
+        bytes: Zeroizing<[u8; TOTP_SEED_BYTES]>,
+        authenticator: Authenticator,
+    ) -> Self {
+        Self {
+            bytes,
+            authenticator,
+        }
+    }
+
+    pub fn authenticator(&self) -> Authenticator {
+        self.authenticator
     }
 
     /// Crate-private storage adapter boundary; never a wire serialization path.
@@ -125,15 +174,20 @@ impl TotpSecret {
         ));
         let issuer = percent_encode(issuer);
         let account = percent_encode(account_name);
+        let algorithm = if self.authenticator.sha1() {
+            "SHA1"
+        } else {
+            "SHA256"
+        };
         Ok(ProvisioningUri {
             value: Zeroizing::new(format!(
-                "otpauth://totp/{issuer}:{account}?secret={}&issuer={issuer}&algorithm=SHA256&digits=6&period=30",
+                "otpauth://totp/{issuer}:{account}?secret={}&issuer={issuer}&algorithm={algorithm}&digits=6&period=30",
                 encoded.as_str()
             )),
         })
     }
 
-    /// RFC 6238 SHA-256, six digits, fixed +/- one 30-second step. All three
+    /// RFC 6238 with the authenticator's hash, six digits, fixed +/- one 30-second step. All three
     /// candidate codes are compared without early return. A collision chooses the
     /// highest acceptable counter. A match must be strictly newer than the stored
     /// last accepted step, and cannot also match any sealed (<= last) counter in
@@ -173,16 +227,17 @@ impl TotpSecret {
     }
 
     fn code_at_step(&self, step: u64) -> Result<Zeroizing<[u8; 6]>, MfaError> {
-        let mut mac = Hmac::<Sha256>::new_from_slice(self.bytes.as_ref())
-            .map_err(|_| MfaError::InvalidSecret)?;
-        mac.update(&step.to_be_bytes());
-        let mut digest = mac.finalize().into_bytes();
-        let offset = usize::from(digest[31] & 0x0f);
+        let digest = if self.authenticator.sha1() {
+            hmac_digest::<Hmac<Sha1>>(self.bytes.as_ref(), step)?
+        } else {
+            hmac_digest::<Hmac<Sha256>>(self.bytes.as_ref(), step)?
+        };
+        let offset = usize::from(digest[digest.len() - 1] & 0x0f);
         let mut value = (u32::from(digest[offset] & 0x7f) << 24)
             | (u32::from(digest[offset + 1]) << 16)
             | (u32::from(digest[offset + 2]) << 8)
             | u32::from(digest[offset + 3]);
-        digest[..].zeroize();
+        drop(digest);
         value %= 1_000_000;
         let mut output = Zeroizing::new([b'0'; 6]);
         for digit in output.iter_mut().rev() {
@@ -197,6 +252,19 @@ impl TotpSecret {
 fn time_step(server_now_ms: i64) -> Result<u64, MfaError> {
     let now = u64::try_from(server_now_ms).map_err(|_| MfaError::InvalidTimestamp)?;
     Ok(now / TOTP_PERIOD_MS as u64)
+}
+
+fn hmac_digest<M: Mac + hmac::digest::KeyInit>(
+    key: &[u8],
+    step: u64,
+) -> Result<Zeroizing<Vec<u8>>, MfaError> {
+    let mut mac =
+        <M as hmac::digest::KeyInit>::new_from_slice(key).map_err(|_| MfaError::InvalidSecret)?;
+    mac.update(&step.to_be_bytes());
+    let mut bytes = mac.finalize().into_bytes();
+    let digest = Zeroizing::new(bytes.to_vec());
+    bytes[..].zeroize();
+    Ok(digest)
 }
 
 fn valid_label(value: &str) -> bool {
@@ -456,7 +524,7 @@ mod tests {
     const NOW: i64 = 1_234_567_890_000;
 
     fn secret() -> TotpSecret {
-        TotpSecret::from_bytes(Zeroizing::new(SEED))
+        TotpSecret::from_bytes(Zeroizing::new(SEED), Authenticator::Flare)
     }
 
     fn code(secret: &TotpSecret, step: u64) -> Zeroizing<String> {
@@ -550,17 +618,69 @@ mod tests {
 
     #[test]
     fn mfa_006_secret_generation_and_uri_are_explicit_and_algorithm_pinned() {
-        assert!(TotpSecret::generate().is_ok());
-        secret()
-            .provisioning_uri("Flare IM", "员工:a/b@example.test")
-            .unwrap()
-            .expose_once(|uri| {
-                assert!(uri.starts_with(
-                    "otpauth://totp/Flare%20IM:%E5%91%98%E5%B7%A5%3Aa%2Fb%40example.test?secret="
-                ));
-                assert!(uri.contains("&issuer=Flare%20IM&algorithm=SHA256&digits=6&period=30"));
-                assert!(!uri.contains("=="));
-            });
+        assert!(TotpSecret::generate(Authenticator::Google).is_ok());
+        for (authenticator, algorithm) in [
+            (Authenticator::Flare, "SHA256"),
+            (Authenticator::Google, "SHA1"),
+            (Authenticator::Microsoft, "SHA1"),
+        ] {
+            TotpSecret::from_bytes(Zeroizing::new(SEED), authenticator)
+                .provisioning_uri("Flare IM", "员工:a/b@example.test")
+                .unwrap()
+                .expose_once(|uri| {
+                    assert!(uri.starts_with(
+                        "otpauth://totp/Flare%20IM:%E5%91%98%E5%B7%A5%3Aa%2Fb%40example.test?secret="
+                    ));
+                    assert!(uri.contains(&format!(
+                        "&issuer=Flare%20IM&algorithm={algorithm}&digits=6&period=30"
+                    )));
+                    assert!(!uri.contains("=="));
+                });
+        }
+    }
+
+    #[test]
+    fn mfa_006b_google_and_microsoft_use_sha1_codes() {
+        // The same 32-byte seed under HMAC-SHA1; computed independently with Python's hmac, which
+        // reproduces RFC 6238 Appendix B's SHA-1 vectors for its 20-byte seed.
+        for authenticator in [Authenticator::Google, Authenticator::Microsoft] {
+            let secret = TotpSecret::from_bytes(Zeroizing::new(SEED), authenticator);
+            for (seconds, expected) in [
+                (59, "599872"),
+                (1_111_111_109, "138967"),
+                (1_111_111_111, "201283"),
+                (1_234_567_890, "012961"),
+                (2_000_000_000, "931087"),
+                (20_000_000_000, "573920"),
+            ] {
+                assert_eq!(
+                    secret.verify(expected, seconds * 1_000, None),
+                    Ok(Some(seconds as u64 / 30))
+                );
+            }
+            // A SHA-256 code from the Flare vectors is not accepted by a SHA-1 credential.
+            assert_eq!(secret.verify("119246", 59_000, None), Ok(None));
+        }
+    }
+
+    #[test]
+    fn mfa_006c_authenticator_names_round_trip_and_reject_others() {
+        for authenticator in [
+            Authenticator::Google,
+            Authenticator::Microsoft,
+            Authenticator::Flare,
+        ] {
+            assert_eq!(
+                Authenticator::parse(authenticator.as_str()),
+                Ok(authenticator)
+            );
+        }
+        for invalid in ["", "Google", "authy", " flare"] {
+            assert_eq!(
+                Authenticator::parse(invalid),
+                Err(MfaError::InvalidAuthenticator)
+            );
+        }
     }
 
     #[test]

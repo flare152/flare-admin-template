@@ -126,19 +126,24 @@ export const createMyToken = (name: string, expires_in_days: number | null) =>
 export const revokeMyToken = (id: string) =>
   unwrap(http.delete<ApiResponse<string>>(me + '/tokens/' + encodeURIComponent(id)));
 
+/** The authenticator apps an employee can bind; Google and Microsoft get SHA-1 codes, Flare SHA-256. */
+export const MFA_AUTHENTICATORS = ['google', 'microsoft', 'flare'] as const;
+export type MfaAuthenticator = (typeof MFA_AUTHENTICATORS)[number];
 export interface MfaStatus {
   configured: boolean;
   enabled: boolean;
+  /** The app the enabled credential was bound with. */
+  authenticator: MfaAuthenticator | null;
   enrollment_expires_at: number | null;
   verified_until: number | null;
   recovery_codes_remaining: number;
 }
 export const fetchMfaStatus = () => unwrap(http.get<ApiResponse<MfaStatus>>(me + '/mfa'));
-export const startMfaEnrollment = (current_password: string) =>
+export const startMfaEnrollment = (current_password: string, authenticator: MfaAuthenticator) =>
   unwrap(
     http.post<ApiResponse<{ provisioning_uri: string; expires_at: number }>>(
       me + '/mfa/enrollment',
-      { current_password },
+      { current_password, authenticator },
     ),
   );
 export const confirmMfa = (code: string) =>

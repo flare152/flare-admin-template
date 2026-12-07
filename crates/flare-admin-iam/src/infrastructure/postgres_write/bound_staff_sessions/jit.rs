@@ -124,8 +124,9 @@ impl BoundStaffSessions {
         sid: &str,
         review_scope: Option<BindingScope>,
     ) -> Result<Vec<Value>> {
+        // A read: also runs on the SELECT-only query login, so no row locks.
         let mut tx = self.transaction().await?;
-        super::mfa::lock_interactive(&mut tx, &actor.id, actor.tenant_id.as_deref(), sid, false)
+        super::mfa::check_interactive(&mut tx, &actor.id, actor.tenant_id.as_deref(), sid, false)
             .await?;
         let target = review_scope
             .as_ref()
@@ -146,8 +147,9 @@ impl BoundStaffSessions {
         Ok(rows)
     }
     pub async fn jit_options(&self, actor: &Actor, sid: &str) -> Result<Vec<Value>> {
+        // A read: also runs on the SELECT-only query login, so no row locks.
         let mut tx = self.transaction().await?;
-        super::mfa::lock_interactive(&mut tx, &actor.id, actor.tenant_id.as_deref(), sid, false)
+        super::mfa::check_interactive(&mut tx, &actor.id, actor.tenant_id.as_deref(), sid, false)
             .await?;
         let scope = scope(actor.tenant_id.as_deref())?;
         let rows=sqlx::query_scalar("SELECT jsonb_build_object('id',r.id,'code',r.code,'name',r.name) FROM platform_iam.flare_iam_roles r

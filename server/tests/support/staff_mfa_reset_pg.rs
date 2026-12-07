@@ -21,7 +21,13 @@ async fn enroll(
 ) -> Check<Vec<u8>> {
     let pending = checked(
         sessions
-            .begin_mfa_enrollment(subject, None, sid, PASSWORD)
+            .begin_mfa_enrollment(
+                subject,
+                None,
+                sid,
+                PASSWORD,
+                flare_admin_iam::api::Authenticator::Flare,
+            )
             .await,
         "reset fixture enrollment",
     )?;

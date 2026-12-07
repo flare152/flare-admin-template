@@ -23,8 +23,10 @@ pub struct MfaCode {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct MfaPassword {
+pub struct MfaEnrollment {
     pub current_password: String,
+    /// The app the employee binds: `google`, `microsoft` or `flare`.
+    pub authenticator: String,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -89,12 +91,20 @@ pub async fn enroll<S: AdminHost>(
     State(s): State<S>,
     Extension(a): Extension<Actor>,
     Extension(c): Extension<Credential>,
-    Json(input): Json<MfaPassword>,
+    Json(input): Json<MfaEnrollment>,
 ) -> Result<Response, ApiError> {
     let sid = session::interactive_sid(&c)?;
     let password = Zeroizing::new(input.current_password);
+    let authenticator = flare_admin_iam::api::Authenticator::parse(&input.authenticator)
+        .map_err(|_| ApiError::bad("不支持的验证器"))?;
     let result = session::bound_store(&s)
-        .begin_mfa_enrollment(&a.id, a.tenant_id.as_deref(), &sid, &password)
+        .begin_mfa_enrollment(
+            &a.id,
+            a.tenant_id.as_deref(),
+            &sid,
+            &password,
+            authenticator,
+        )
         .await?;
     result
         .uri

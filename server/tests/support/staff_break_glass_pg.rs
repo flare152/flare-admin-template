@@ -159,7 +159,13 @@ pub async fn run(pool: &PgPool, keys: &flare_admin_http::StaffKeys, id: &str) ->
     )?)));
     let enrolled = checked(
         owner
-            .begin_mfa_enrollment(id, None, &first.sid, "owned-bootstrap-password")
+            .begin_mfa_enrollment(
+                id,
+                None,
+                &first.sid,
+                "owned-bootstrap-password",
+                flare_admin_iam::api::Authenticator::Flare,
+            )
             .await,
         "BG enroll",
     )?;

@@ -32,7 +32,13 @@ async fn enroll(owner: &BoundStaffSessions, id: &str) -> Check<(IssuedSession, V
     )?;
     let p = checked(
         owner
-            .begin_mfa_enrollment(id, None, &s.sid, "owned-bootstrap-password")
+            .begin_mfa_enrollment(
+                id,
+                None,
+                &s.sid,
+                "owned-bootstrap-password",
+                flare_admin_iam::api::Authenticator::Flare,
+            )
             .await,
         "JTP fixture enroll",
     )?;

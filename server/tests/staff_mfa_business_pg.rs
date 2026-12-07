@@ -5,10 +5,12 @@ mod initial_schema_fixture;
 
 use base64::{Engine, engine::general_purpose::STANDARD};
 use flare_admin_iam::api::{
-    BoundStaffSessions, LoginChallenge, LoginOutcome, MfaCipher, Postgres, initialization,
+    Authenticator, BoundStaffSessions, LoginChallenge, LoginOutcome, MfaCipher, Postgres,
+    initialization,
 };
 use flare_admin_kernel::api::InTx;
 use hmac::{Hmac, Mac};
+use sha1::Sha1;
 use sha2::Sha256;
 use sqlx::{PgPool, Row};
 use std::sync::Arc;
@@ -61,11 +63,20 @@ async fn now(pool: &PgPool) -> Check<i64> {
         "MFA clock read",
     )
 }
+/// The code a Flare 动态码 credential (SHA-256) expects.
 fn otp(seed: &[u8], at: i64) -> String {
     let mut mac = Hmac::<Sha256>::new_from_slice(seed).expect("test HMAC key");
     mac.update(&((at / 30000) as u64).to_be_bytes());
-    let bytes = mac.finalize().into_bytes();
-    let o = (bytes[31] & 15) as usize;
+    truncate(&mac.finalize().into_bytes())
+}
+/// The code a Google or Microsoft Authenticator credential (SHA-1) expects.
+fn otp_sha1(seed: &[u8], at: i64) -> String {
+    let mut mac = Hmac::<Sha1>::new_from_slice(seed).expect("test HMAC key");
+    mac.update(&((at / 30000) as u64).to_be_bytes());
+    truncate(&mac.finalize().into_bytes())
+}
+fn truncate(bytes: &[u8]) -> String {
+    let o = (bytes[bytes.len() - 1] & 15) as usize;
     format!(
         "{:06}",
         (u32::from_be_bytes(bytes[o..o + 4].try_into().unwrap()) & 0x7fff_ffff) % 1_000_000
@@ -175,6 +186,35 @@ async fn business(pool: &PgPool, mode: u8) -> Check<()> {
         MfaCipher::from_base64(&STANDARD.encode([73; 32])),
         "MFA cipher fixture",
     )?);
+    // Query routes may run on the SELECT-only reader login (the console does): its reads must not
+    // take row locks. The fixture clock replaces ms_now(), so the reader needs to read it too.
+    exec(
+        pool,
+        "GRANT SELECT ON public.mfa_fixture_clock TO platform_reader",
+    )
+    .await?;
+    let reader_pool = checked(
+        sqlx::postgres::PgPoolOptions::new()
+            .max_connections(2)
+            .after_connect(|conn, _| {
+                Box::pin(async move {
+                    sqlx::query("SET ROLE platform_reader")
+                        .execute(conn)
+                        .await
+                        .map(|_| ())
+                })
+            })
+            .connect_with(pool.connect_options().as_ref().clone())
+            .await,
+        "MFA reader pool",
+    )?;
+    let reader = BoundStaffSessions::new(
+        reader_pool.clone(),
+        keys.signer.clone(),
+        keys.projection_keys.clone(),
+        flare_admin::bootstrap::wire::iam::host().unwrap(),
+    )
+    .with_mfa_cipher(Some(cipher.clone()));
     let owner = BoundStaffSessions::new(
         pool.clone(),
         keys.signer,
@@ -205,7 +245,13 @@ async fn business(pool: &PgPool, mode: u8) -> Check<()> {
     let before = snapshot(pool).await?;
     require(
         owner
-            .begin_mfa_enrollment(&id, None, &first.sid, "wrong-password")
+            .begin_mfa_enrollment(
+                &id,
+                None,
+                &first.sid,
+                "wrong-password",
+                Authenticator::Flare,
+            )
             .await
             .is_err(),
         "MFP001 wrong password denied",
@@ -223,7 +269,13 @@ async fn business(pool: &PgPool, mode: u8) -> Check<()> {
     )?;
     let pending = checked(
         owner
-            .begin_mfa_enrollment(&id, None, &first.sid, "owned-bootstrap-password")
+            .begin_mfa_enrollment(
+                &id,
+                None,
+                &first.sid,
+                "owned-bootstrap-password",
+                Authenticator::Flare,
+            )
             .await,
         "MFA enrollment",
     )?;
@@ -268,9 +320,29 @@ async fn business(pool: &PgPool, mode: u8) -> Check<()> {
         "MFA enabled status",
     )?;
     require(
-        status.enabled && status.recovery_codes_remaining == 8 && status.verified_until.is_some(),
+        status.enabled
+            && status.authenticator == Some("flare")
+            && status.recovery_codes_remaining == 8
+            && status.verified_until.is_some(),
         "MFP007 enabled freshness",
     )?;
+    let read = checked(
+        reader.mfa_status(&id, None, &first.sid).await,
+        "MFP007b status on the reader login",
+    )?;
+    require(
+        read.enabled && read.authenticator == Some("flare") && read.recovery_codes_remaining == 8,
+        "MFP007b status reads on the SELECT-only login",
+    )?;
+    checked(
+        reader.jit_options(&actor, &first.sid).await,
+        "MFP007c JIT options read on the SELECT-only login",
+    )?;
+    checked(
+        reader.list_jit(&actor, &first.sid, None).await,
+        "MFP007d JIT requests read on the SELECT-only login",
+    )?;
+    reader_pool.close().await;
     require(
         plain
             .login(&id, None, "owned-bootstrap-password", "bypass")

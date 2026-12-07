@@ -1,6 +1,6 @@
 //! Actual Platform router/cookies/CSRF over loopback + the caller's disposable
 //! PG. HTTPS Origin is handcrafted: NOT Edge/TLS/browser or data-plane proof.
-use super::{Check, checked, otp, require};
+use super::{Check, checked, otp_sha1, require};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -135,17 +135,30 @@ pub async fn run(pool: &PgPool) -> Check<()> {
     let no_csrf = checked(
         request(POST, "/me/mfa/enrollment")
             .header("cookie", &first_cookie)
-            .json(&json!({"current_password":"owned-bootstrap-password"}))
+            .json(&json!({"current_password":"owned-bootstrap-password","authenticator":"google"}))
             .send()
             .await,
         "MFH no csrf transport",
     )?;
     require(no_csrf.status() == 403, "MFH002 enrollment requires CSRF")?;
+    let unknown_app = checked(
+        request(POST, "/me/mfa/enrollment")
+            .header("cookie", &first_cookie)
+            .header("x-csrf-token", csrf)
+            .json(&json!({"current_password":"owned-bootstrap-password","authenticator":"authy"}))
+            .send()
+            .await,
+        "MFH unknown authenticator transport",
+    )?;
+    require(
+        unknown_app.status() == 400,
+        "MFH002b enrollment refuses an unsupported authenticator",
+    )?;
     let enrollment = body(checked(
         request(POST, "/me/mfa/enrollment")
             .header("cookie", &first_cookie)
             .header("x-csrf-token", csrf)
-            .json(&json!({"current_password":"owned-bootstrap-password"}))
+            .json(&json!({"current_password":"owned-bootstrap-password","authenticator":"google"}))
             .send()
             .await,
         "MFH enrollment transport",
@@ -154,6 +167,10 @@ pub async fn run(pool: &PgPool) -> Check<()> {
     let uri = enrollment["data"]["provisioning_uri"]
         .as_str()
         .ok_or("MFH URI")?;
+    require(
+        uri.contains("&algorithm=SHA1&digits=6&period=30"),
+        "MFH002c Google Authenticator gets a SHA-1 URI",
+    )?;
     let seed = uri
         .split("secret=")
         .nth(1)
@@ -164,7 +181,7 @@ pub async fn run(pool: &PgPool) -> Check<()> {
         request(POST, "/me/mfa/confirm")
             .header("cookie", &first_cookie)
             .header("x-csrf-token", csrf)
-            .json(&json!({"code":otp(&seed,super::now(pool).await?)}))
+            .json(&json!({"code":otp_sha1(&seed,super::now(pool).await?)}))
             .send()
             .await,
         "MFH confirmation transport",
@@ -236,6 +253,7 @@ pub async fn run(pool: &PgPool) -> Check<()> {
     .await?;
     require(
         status["data"]["enabled"] == true
+            && status["data"]["authenticator"] == "google"
             && status["data"]["recovery_codes_remaining"] == 7
             && status["data"].get("provisioning_uri").is_none(),
         "MFH008 status is secret-free metadata",

@@ -1,4 +1,4 @@
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useMessage } from 'naive-ui';
 import { t } from '@/i18n';
 import { notifyError } from '@/api/errors';
@@ -8,6 +8,8 @@ import {
   fetchMfaStatus,
   startMfaEnrollment,
   verifyMfa,
+  MFA_AUTHENTICATORS,
+  type MfaAuthenticator,
   type MfaStatus,
 } from '@/api/admin';
 
@@ -20,7 +22,17 @@ export function useProfileMfa() {
     code = ref(''),
     /** Shown once after enrollment; cleared when dismissed. */
     provisioningUri = ref(''),
-    recoveryCodes = ref<string[]>([]);
+    recoveryCodes = ref<string[]>([]),
+    /** The app to bind; it decides the code algorithm in the provisioning URI. */
+    authenticator = ref<MfaAuthenticator>('google');
+  // Phone apps take the key by hand when the camera cannot scan, in groups of four.
+  const secretKey = computed(
+    () =>
+      /[?&]secret=([A-Z2-7]+)/
+        .exec(provisioningUri.value)?.[1]
+        .match(/.{1,4}/g)
+        ?.join(' ') ?? '',
+  );
   async function load() {
     try {
       status.value = await fetchMfaStatus();
@@ -43,7 +55,9 @@ export function useProfileMfa() {
   }
   const enroll = () =>
     run(async () => {
-      provisioningUri.value = (await startMfaEnrollment(currentPassword.value)).provisioning_uri;
+      provisioningUri.value = (
+        await startMfaEnrollment(currentPassword.value, authenticator.value)
+      ).provisioning_uri;
     });
   const confirm = () =>
     run(async () => {
@@ -68,6 +82,9 @@ export function useProfileMfa() {
     code,
     provisioningUri,
     recoveryCodes,
+    authenticator,
+    authenticators: MFA_AUTHENTICATORS,
+    secretKey,
     load,
     enroll,
     confirm,

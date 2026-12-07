@@ -1,6 +1,8 @@
 //! IAM owning transactions: never deliver a challenge, recovery code or session before COMMIT.
 use super::*;
-use crate::domain::aggregate::mfa::{MFA_FRESHNESS_MS, MfaAttemptState, MfaDecision, TotpSecret};
+use crate::domain::aggregate::mfa::{
+    Authenticator, MFA_FRESHNESS_MS, MfaAttemptState, MfaDecision, TotpSecret,
+};
 use zeroize::Zeroizing;
 
 const CHALLENGE_MS: i64 = 300_000;
@@ -27,6 +29,8 @@ pub struct RecoveryCodes {
 pub struct MfaStatus {
     pub configured: bool,
     pub enabled: bool,
+    /// The app the enabled credential was bound with: `google`, `microsoft` or `flare`.
+    pub authenticator: Option<&'static str>,
     pub enrollment_expires_at: Option<i64>,
     pub verified_until: Option<i64>,
     pub recovery_codes_remaining: i64,
@@ -100,6 +104,7 @@ async fn require_session(
 struct StoredCredential {
     id: String,
     cipher: Vec<u8>,
+    authenticator: Authenticator,
     enabled: Option<i64>,
     enrollment_sid: Option<String>,
     expires: Option<i64>,
@@ -120,6 +125,8 @@ async fn credential(
         Ok(StoredCredential {
             id: r.get("credential_id"),
             cipher: r.get("secret_cipher"),
+            authenticator: Authenticator::parse(r.get("authenticator"))
+                .map_err(|_| Error::Unavailable)?,
             enabled: r.get("enabled_at"),
             enrollment_sid: r.get("enrollment_sid"),
             expires: r.get("enrollment_expires_at"),
@@ -163,11 +170,12 @@ async fn verify_factor(
     now: i64,
     allow_recovery: bool,
 ) -> Result<bool> {
-    let secret = owner
-        .mfa_cipher
-        .as_ref()
-        .ok_or(Error::Unavailable)?
-        .open(subject, &c.id, &c.cipher)?;
+    let secret = owner.mfa_cipher.as_ref().ok_or(Error::Unavailable)?.open(
+        subject,
+        &c.id,
+        &c.cipher,
+        c.authenticator,
+    )?;
     // Recovery is high-entropy, single-use, and shares the credential-wide cooldown.
     if allow_recovery
         && code
@@ -238,6 +246,25 @@ pub(in crate::infrastructure) async fn lock_interactive(
     allow_password_change: bool,
 ) -> Result<(i64, String)> {
     lock_employee(tx, subject).await?;
+    check_interactive(tx, subject, tenant, sid, allow_password_change).await
+}
+/// The same checks as [`lock_interactive`] without row locks, for reads: a query route may run
+/// on a SELECT-only login, where `FOR UPDATE` is refused.
+pub(in crate::infrastructure) async fn check_interactive(
+    tx: &mut Transaction<'_, Postgres>,
+    subject: &str,
+    tenant: Option<&str>,
+    sid: &str,
+    allow_password_change: bool,
+) -> Result<(i64, String)> {
+    let username: String = sqlx::query_scalar(
+        "SELECT username FROM platform_iam.flare_iam_employees WHERE id=$1 AND is_active",
+    )
+    .bind(subject)
+    .fetch_optional(&mut **tx)
+    .await
+    .map_err(|_| Error::Unavailable)?
+    .ok_or(Error::Unauthorized)?;
     let authority = current_codes(tx, subject, tenant).await?;
     if authority.must_change_password {
         if !allow_password_change {
@@ -262,12 +289,6 @@ pub(in crate::infrastructure) async fn lock_interactive(
     if !live {
         return Err(Error::Unauthorized);
     }
-    let username =
-        sqlx::query_scalar("SELECT username FROM platform_iam.flare_iam_employees WHERE id=$1")
-            .bind(subject)
-            .fetch_one(&mut **tx)
-            .await
-            .map_err(|_| Error::Unavailable)?;
     Ok((authority.now_ms, username))
 }
 async fn revoke_others(tx: &mut Transaction<'_, Postgres>, subject: &str, sid: &str) -> Result<()> {
@@ -317,10 +338,12 @@ impl BoundStaffSessions {
             .await?
             .filter(|c| c.enabled.is_some())
             .ok_or(Error::Unauthorized)?;
-        self.mfa_cipher
-            .as_ref()
-            .ok_or(Error::Unavailable)?
-            .open(subject, &c.id, &c.cipher)?;
+        self.mfa_cipher.as_ref().ok_or(Error::Unavailable)?.open(
+            subject,
+            &c.id,
+            &c.cipher,
+            c.authenticator,
+        )?;
         let now = authority.now_ms;
         sqlx::query("DELETE FROM platform_iam.flare_staff_mfa_challenges WHERE user_id=$1 AND (expires_at<=$2 OR consumed_at IS NOT NULL)")
             .bind(subject).bind(now).execute(&mut *tx).await.map_err(|_|Error::Unavailable)?;
@@ -457,24 +480,44 @@ impl BoundStaffSessions {
         tenant: Option<&str>,
         sid: &str,
     ) -> Result<MfaStatus> {
+        // A read: no row or publish locks, so it also runs on the SELECT-only query login.
         let mut tx = self.transaction().await?;
-        RoleBundleTransaction::lock(&mut tx).await?;
-        let (now, _) = lock_interactive(&mut tx, subject, tenant, sid, true).await?;
-        let c = credential(&mut tx, subject).await?;
+        let (now, _) = check_interactive(&mut tx, subject, tenant, sid, true).await?;
+        let c: Option<(String, Option<i64>, Option<i64>, String)> = sqlx::query_as(
+            "SELECT credential_id,enabled_at,enrollment_expires_at,authenticator
+             FROM platform_iam.flare_staff_mfa_credentials WHERE user_id=$1",
+        )
+        .bind(subject)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(|_| Error::Unavailable)?;
+        let id = c.as_ref().map(|(id, ..)| id);
         let verified:Option<i64>=sqlx::query_scalar("SELECT mfa_verified_at FROM platform_iam.flare_auth_refresh_sessions WHERE sid=$1 AND mfa_credential_id=$2")
-            .bind(sid).bind(c.as_ref().map(|c|&c.id)).fetch_optional(&mut *tx).await.map_err(|_|Error::Unavailable)?.flatten();
+            .bind(sid).bind(id).fetch_optional(&mut *tx).await.map_err(|_|Error::Unavailable)?.flatten();
         let remaining: i64 = sqlx::query_scalar(
             "SELECT count(*) FROM platform_iam.flare_staff_mfa_recovery WHERE credential_id=$1",
         )
-        .bind(c.as_ref().map(|c| &c.id))
+        .bind(id)
         .fetch_one(&mut *tx)
         .await
         .map_err(|_| Error::Unavailable)?;
-        let enabled = c.as_ref().is_some_and(|c| c.enabled.is_some());
+        let enabled = c.as_ref().is_some_and(|(_, enabled, ..)| enabled.is_some());
+        let authenticator = match c.as_ref() {
+            Some((_, Some(_), _, app)) => Some(
+                Authenticator::parse(app)
+                    .map_err(|_| Error::Unavailable)?
+                    .as_str(),
+            ),
+            _ => None,
+        };
         let result = MfaStatus {
             configured: self.mfa_cipher.is_some(),
             enabled,
-            enrollment_expires_at: c.as_ref().and_then(|c| c.expires).filter(|at| *at > now),
+            authenticator,
+            enrollment_expires_at: c
+                .as_ref()
+                .and_then(|(_, _, expires, _)| *expires)
+                .filter(|at| *at > now),
             verified_until: verified
                 .filter(|at| enabled && *at <= now)
                 .and_then(|at| at.checked_add(MFA_FRESHNESS_MS))
@@ -490,6 +533,7 @@ impl BoundStaffSessions {
         tenant: Option<&str>,
         sid: &str,
         password: &str,
+        authenticator: Authenticator,
     ) -> Result<Enrollment> {
         if password.is_empty() || password.len() > 256 {
             return Err(Error::Unauthorized);
@@ -518,16 +562,16 @@ impl BoundStaffSessions {
             return Err(Error::Forbidden);
         }
         let id = uuid::Uuid::new_v4().to_string();
-        let secret = TotpSecret::generate().map_err(|_| Error::Unavailable)?;
+        let secret = TotpSecret::generate(authenticator).map_err(|_| Error::Unavailable)?;
         let uri = secret
             .provisioning_uri("Flare IM", &username)
             .map_err(|_| Error::Unavailable)?;
         let encrypted = cipher.seal(subject, &id, &secret)?;
         let expires_at = now.checked_add(CHALLENGE_MS).ok_or(Error::Unavailable)?;
-        sqlx::query("INSERT INTO platform_iam.flare_staff_mfa_credentials(user_id,credential_id,secret_cipher,enrollment_sid,enrollment_expires_at,last_observed_ms)
-            VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(user_id) DO UPDATE SET credential_id=EXCLUDED.credential_id,secret_cipher=EXCLUDED.secret_cipher,
+        sqlx::query("INSERT INTO platform_iam.flare_staff_mfa_credentials(user_id,credential_id,secret_cipher,authenticator,enrollment_sid,enrollment_expires_at,last_observed_ms)
+            VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(user_id) DO UPDATE SET credential_id=EXCLUDED.credential_id,secret_cipher=EXCLUDED.secret_cipher,authenticator=EXCLUDED.authenticator,
             enrollment_sid=EXCLUDED.enrollment_sid,enrollment_expires_at=EXCLUDED.enrollment_expires_at,failed_attempts=0,locked_until_ms=NULL,last_accepted_step=NULL,last_observed_ms=EXCLUDED.last_observed_ms")
-            .bind(subject).bind(&id).bind(encrypted).bind(sid).bind(expires_at).bind(now).execute(&mut *tx).await.map_err(|_|Error::Unavailable)?;
+            .bind(subject).bind(&id).bind(encrypted).bind(authenticator.as_str()).bind(sid).bind(expires_at).bind(now).execute(&mut *tx).await.map_err(|_|Error::Unavailable)?;
         audit(&mut tx, subject, tenant, &id, "enrollment_started").await?;
         still_valid(&mut tx, expires_at).await?;
         tx.commit().await.map_err(|_| Error::Unavailable)?;

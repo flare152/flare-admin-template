@@ -433,7 +433,13 @@ pub async fn run(pool: &PgPool, keys: &flare_admin_http::StaffKeys, id: &str) ->
     )?;
     let enrollment = checked(
         sessions
-            .begin_mfa_enrollment(target, None, &second.sid, "owned-next-password")
+            .begin_mfa_enrollment(
+                target,
+                None,
+                &second.sid,
+                "owned-next-password",
+                flare_admin_iam::api::Authenticator::Flare,
+            )
             .await,
         "mail enable MFA",
     )?;
