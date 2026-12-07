@@ -1,5 +1,27 @@
 # 变更记录
 
+## v0.5.0（2026-12-07）
+
+- 员工个人偏好、多标签页与行级刷新。IAM 新增值对象 `StaffPreferences`，存于 `flare_iam_employees.preferences`（只存改过的键，未知键与非法值拒绝），`GET /api/v1/admin/me` 返回 `preferences`，`PUT /api/v1/admin/me/preferences` 整体保存、不吊销会话。前端偏好 store 先用本地副本画首屏、登录后以账号为准，覆盖主题、主色、表格密度、侧边 / 顶部 / 混合布局、面包屑、标签栏、标签页缓存、固定标签、行操作后的刷新方式与语言，默认值在 `appConfig.preferenceDefaults`，所有改变行为的项默认关闭。标签栏支持关闭其他 / 左侧 / 右侧、中键关闭、拖拽排序与固定；`useRowRefresh` 在「仅当前行」时按 id 重读一行原位替换，`flare-codegen` 生成的列表同样接入。
+
+- MFA 绑定时选择验证器 App：`google`、`microsoft` 或 `flare`。Google Authenticator 与 Microsoft Authenticator 忽略绑定地址里的算法、只按 SHA-1 计算，所以这两种签发 SHA-1 的绑定地址；Flare 动态码保留 SHA-256。选择存于 `flare_staff_mfa_credentials.authenticator`，MFA 状态返回已绑定的 App。`POST /api/v1/admin/me/mfa/enrollment` 的请求体改为 `{current_password, authenticator}`，缺少或不认识的 App 返回 400；领域与端口的签名随之改变：`TotpSecret::generate(authenticator)`、`MfaCipher::open(…, authenticator)`、`begin_mfa_enrollment(…, authenticator)`。前端绑定卡片先选 App，手机 App 显示二维码与四位一组的密钥，Flare 显示绑定地址。
+
+- MFA 状态、JIT 列表与 JIT 可申请角色这三个读接口不再 `SELECT … FOR UPDATE` 锁员工行，改用同样的校验但不加锁，因此可以跑在只读（SELECT-only）连接池上；此前把查询路由到只读池的宿主会得到 `permission denied`。
+
+- 升级：初始模型新增上面两列。v0.4.0 建的库不能直接用新版本启动（启动时校验初始模型摘要）；开发环境请新建空库重新初始化。已有数据要保留时，先补列（已有 MFA 凭据都是 SHA-256 绑定的，记为 `flare`）：
+
+  ```sql
+  ALTER TABLE platform_iam.flare_iam_employees
+    ADD COLUMN preferences jsonb DEFAULT '{}'::jsonb CONSTRAINT iam_employees_preferences_not_null NOT NULL;
+  ALTER TABLE platform_iam.flare_staff_mfa_credentials
+    ADD COLUMN authenticator text NOT NULL DEFAULT 'flare'
+    CONSTRAINT flare_staff_mfa_credentials_authenticator_check
+    CHECK (authenticator = ANY (ARRAY['google'::text, 'microsoft'::text, 'flare'::text]));
+  ALTER TABLE platform_iam.flare_staff_mfa_credentials ALTER COLUMN authenticator DROP DEFAULT;
+  ```
+
+  再把 `platform_kernel.initial_schema` 的 `schema_sha256` 更新为新构建 `bootstrap::initial::schema::digest()` 的值，并运行一次初始化命令同步权限目录。
+
 ## v0.4.0（2026-12-06）
 
 - Files 可选 S3 对象存储：新增 `flare-admin-storage-s3`，server 以 `files-s3` 特性启用；S3 后端有自己的元数据表与 `files.s3_cleanup` 清理任务，持久化上传预约、原子发布元数据并延迟删除对象，部署与 RustFS 验证见 [对象存储配置与验证](docs/object-storage.md)。
