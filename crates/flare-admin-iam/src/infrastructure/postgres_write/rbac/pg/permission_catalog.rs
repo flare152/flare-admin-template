@@ -1,6 +1,8 @@
-//! IAM-owned code directory and built-in role synchronization; no implicit role or employee
-//! grants. The catalog itself comes from the host (`IamHost::catalog`).
+//! IAM-owned code directory and built-in role synchronization. Built-in roles receive only their
+//! catalog defaults; employees receive nothing. The catalog itself comes from the host
+//! (`IamHost::catalog`).
 use crate::domain::aggregate::rbac::permission_catalog::PermissionCatalog;
+use crate::infrastructure::postgres_write::role_bundle::RoleBundleTransaction;
 use sqlx::{Connection, PgConnection, Postgres, Transaction, pool::PoolConnection};
 
 /// The catalog's built-in roles as `key scope_type`, byte-ordered like the SQL below.
@@ -83,6 +85,9 @@ pub async fn sync(
 
 /// Initial schema and its code-owned directory commit together. Does not create
 /// a user, bind roles, commit the caller's transaction or repair old prototypes.
+/// On a platform whose built-in roles were already seeded, an upgrade's catalog also reaches
+/// them here (`role_bindings::extend_platform_defaults`): new platform built-in roles are
+/// created and existing ones gain the codes this synchronization adds.
 pub async fn sync_in_transaction(
     tx: &mut Transaction<'_, Postgres>,
     catalog: &PermissionCatalog,
@@ -98,6 +103,12 @@ pub async fn sync_in_transaction(
     .execute(&mut **tx)
     .await
     .map_err(|_| anyhow::anyhow!("permission directory budget unavailable"))?;
+    // Built-in role grants are IAM writes: take the RoleBundle fence first, as every IAM writer
+    // does, and only then the directory locks.
+    let mut fence = RoleBundleTransaction::lock(tx)
+        .await
+        .map_err(|_| anyhow::anyhow!("permission directory synchronization unavailable"))?;
+    let tx = fence.transaction();
     sqlx::query("SELECT pg_advisory_xact_lock(5065494824365673543)")
         .execute(&mut **tx)
         .await
@@ -108,12 +119,12 @@ pub async fn sync_in_transaction(
         .await
         .map_err(|_| anyhow::anyhow!("permission directory synchronization unavailable"))?;
     if !matches(tx, catalog).await? {
-        sqlx::query(
+        let added: Vec<String> = sqlx::query_scalar(
             "INSERT INTO platform_iam.flare_iam_permissions(code,name,resource_type,visible)
              SELECT expected.code,expected.code,'api',false FROM unnest($1::text[]) expected(code)
              WHERE NOT EXISTS(SELECT 1 FROM platform_iam.flare_iam_permissions p WHERE p.code=expected.code)
-             ORDER BY expected.code COLLATE \"C\"",
-        ).bind(catalog.codes()).execute(&mut **tx).await
+             ORDER BY expected.code COLLATE \"C\" RETURNING code",
+        ).bind(catalog.codes()).fetch_all(&mut **tx).await
             .map_err(|_| anyhow::anyhow!("permission directory synchronization unavailable"))?;
         // Runtime logins may only read built-in roles: write them only when they differ.
         if !builtin_roles_match(tx, catalog).await? {
@@ -143,6 +154,10 @@ pub async fn sync_in_transaction(
                 anyhow::anyhow!("a built-in role's scope changed while roles still use it")
             })?;
         }
+        super::role_bindings::extend_platform_defaults(&mut fence, catalog, &added)
+            .await
+            .map_err(|error| anyhow::anyhow!("built-in platform roles: {error}"))?;
+        let tx = fence.transaction();
         sqlx::query(
             "INSERT INTO platform_iam.catalog_state(singleton,catalog_sha256) VALUES(true,$1)
              ON CONFLICT(singleton) DO UPDATE SET catalog_sha256=EXCLUDED.catalog_sha256,synced_at=public.ms_now()

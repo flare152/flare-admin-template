@@ -1,5 +1,9 @@
 # 变更记录
 
+## 未发布
+
+- 升级时补建新增的内置平台角色。目录同步（`permission_catalog::sync` / `sync_in_transaction`）在已经建过内置平台角色的平台上，按新目录建出缺少的内置平台角色并授予它的默认权限；已有的内置平台角色只获得本次同步新增、且规则选中的权限码，管理员撤掉的旧权限不会回来。同步现在先取 RoleBundle 栅栏再锁目录；角色包由定时发布任务带到会话。没建过内置角色的平台仍由 `seed_new_defaults` 负责；租户内置角色不变。
+
 ## v0.5.0（2026-12-07）
 
 - 员工个人偏好、多标签页与行级刷新。IAM 新增值对象 `StaffPreferences`，存于 `flare_iam_employees.preferences`（只存改过的键，未知键与非法值拒绝），`GET /api/v1/admin/me` 返回 `preferences`，`PUT /api/v1/admin/me/preferences` 整体保存、不吊销会话。前端偏好 store 先用本地副本画首屏、登录后以账号为准，覆盖主题、主色、表格密度、侧边 / 顶部 / 混合布局、面包屑、标签栏、标签页缓存、固定标签、行操作后的刷新方式与语言，默认值在 `appConfig.preferenceDefaults`，所有改变行为的项默认关闭。标签栏支持关闭其他 / 左侧 / 右侧、中键关闭、拖拽排序与固定；`useRowRefresh` 在「仅当前行」时按 id 重读一行原位替换，`flare-codegen` 生成的列表同样接入。

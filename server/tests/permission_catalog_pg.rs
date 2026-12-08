@@ -432,6 +432,7 @@ async fn run() -> Checked<()> {
     )?;
     pass("CDIR012");
     builtin_roles(&admin_url, &runtime_url).await?;
+    upgrade_extends_seeded_roles(&admin_url).await?;
     Ok(())
 }
 
@@ -641,6 +642,144 @@ async fn builtin_roles(admin_url: &str, runtime_url: &str) -> Checked<()> {
         "CBR005 template built-in roles not restored",
     )?;
     pass("CBR005");
+    migrator.close().await;
+    Ok(())
+}
+
+/// The template catalog plus one platform code and one platform built-in role, as an upgrade
+/// would ship them.
+fn upgraded_catalog() -> flare_admin_iam::api::PermissionCatalog {
+    let mut document: serde_json::Value =
+        serde_json::from_str(flare_admin::bootstrap::wire::iam::PERMISSION_CATALOG).unwrap();
+    document["permissions"].as_array_mut().unwrap().push(serde_json::json!(
+        {"code":"admin:upgrade-probe","platform_only":false,"read_only":false,"surfaces":["platform"]}
+    ));
+    document["builtin_roles"].as_array_mut().unwrap().push(serde_json::json!(
+        {"key":"platform_reviewer","name":"Reviewer","scope_type":"platform","restrict_to_pool":false,
+         "allow":[{"kind":"exact","value":"admin:upgrade-probe"},{"kind":"exact","value":"admin:logs"}],
+         "deny":[]}
+    ));
+    flare_admin_iam::api::PermissionCatalog::parse(document.to_string().leak()).unwrap()
+}
+
+/// An upgrade's catalog reaches a platform whose built-in roles were seeded: its new platform role
+/// appears with every default, existing roles gain only the codes it adds, an administrator's
+/// removal stays removed and no binding changes. An unseeded platform gets no roles from a sync.
+async fn upgrade_extends_seeded_roles(admin_url: &str) -> Checked<()> {
+    let migrator = checked(PgPool::connect(admin_url).await, "CUP migrator connect")?;
+    let grants = |pool: PgPool, key: &'static str| async move {
+        checked(
+            sqlx::query_scalar::<_, String>(
+                "SELECT p.code FROM platform_iam.flare_iam_role_permissions rp
+                 JOIN platform_iam.flare_iam_permissions p ON p.id=rp.permission_id
+                 JOIN platform_iam.flare_iam_roles r ON r.id=rp.role_id
+                 WHERE r.scope_type='platform' AND r.builtin_key=$1 ORDER BY p.code COLLATE \"C\"",
+            )
+            .bind(key)
+            .fetch_all(&pool)
+            .await,
+            "CUP grants readback",
+        )
+    };
+    let bindings = |pool: PgPool| async move {
+        checked(
+            sqlx::query_scalar::<_, String>(
+                "SELECT subject_id||' '||role_id||' '||scope_type||' '||scope_id
+                 FROM platform_iam.role_bindings ORDER BY 1",
+            )
+            .fetch_all(&pool)
+            .await,
+            "CUP bindings readback",
+        )
+    };
+    let platform_roles: i64 = checked(
+        sqlx::query_scalar(
+            "SELECT count(*) FROM platform_iam.flare_iam_roles WHERE scope_type='platform'",
+        )
+        .fetch_one(&migrator)
+        .await,
+        "CUP role count",
+    )?;
+    require(
+        platform_roles == 0,
+        "CUP001 a sync seeded an unseeded platform",
+    )?;
+    let mut tx = checked(migrator.begin().await, "CUP seed transaction")?;
+    let mut fence = checked(
+        flare_admin_iam::api::RoleBundleTransaction::lock(&mut tx).await,
+        "CUP seed lock",
+    )?;
+    checked(
+        flare_admin_iam::api::role_bindings::seed_new_defaults(&mut fence, &IAM.catalog).await,
+        "CUP seed failed",
+    )?;
+    checked(tx.commit().await, "CUP seed commit")?;
+    // A staff member holds the administrator role, and an administrator removed one of its codes.
+    checked(
+        sqlx::raw_sql(
+            "INSERT INTO platform_iam.flare_iam_employees(id,tenant_id,username,password_hash)
+               VALUES('19000101',NULL,'cup-staff-fixture','not-a-login');
+             INSERT INTO platform_iam.role_bindings(subject_id,role_id,scope_type,scope_id)
+               SELECT '19000101',id,'platform','' FROM platform_iam.flare_iam_roles
+               WHERE scope_type='platform' AND builtin_key='platform_admin';
+             DELETE FROM platform_iam.flare_iam_role_permissions rp
+               USING platform_iam.flare_iam_roles r, platform_iam.flare_iam_permissions p
+               WHERE r.id=rp.role_id AND p.id=rp.permission_id
+                 AND r.builtin_key='platform_admin' AND p.code='admin:logs'",
+        )
+        .execute(&migrator)
+        .await,
+        "CUP fixture",
+    )?;
+    let administrator = grants(migrator.clone(), "platform_admin").await?;
+    let officer = grants(migrator.clone(), "security_officer").await?;
+    let bound = bindings(migrator.clone()).await?;
+    require(
+        !administrator.is_empty()
+            && !administrator.iter().any(|code| code == "admin:logs")
+            && bound.len() == 1,
+        "CUP fixture state",
+    )?;
+    pass("CUP001");
+
+    let upgraded = upgraded_catalog();
+    for failure in [
+        "CUP002 upgrade sync failed",
+        "CUP002 replayed upgrade sync failed",
+    ] {
+        checked(
+            permission_catalog::sync(checked(migrator.acquire().await, "CUP acquire")?, &upgraded)
+                .await,
+            failure,
+        )?;
+    }
+    require(
+        grants(migrator.clone(), "platform_reviewer").await?
+            == ["admin:logs", "admin:upgrade-probe"],
+        "CUP002 the new built-in role is missing or lacks its defaults",
+    )?;
+    let mut extended = administrator.clone();
+    extended.push("admin:upgrade-probe".into());
+    extended.sort();
+    require(
+        grants(migrator.clone(), "platform_admin").await? == extended,
+        "CUP003 an existing role did not gain exactly the added code",
+    )?;
+    require(
+        grants(migrator.clone(), "security_officer").await? == officer,
+        "CUP003 a role gained a code its rule does not select",
+    )?;
+    require(
+        bindings(migrator.clone()).await? == bound
+            && permission_catalog::validate(
+                &mut *checked(migrator.acquire().await, "CUP acquire")?,
+                &upgraded,
+            )
+            .await
+            .is_ok(),
+        "CUP003 the upgrade changed bindings or left the directory invalid",
+    )?;
+    pass("CUP003");
     migrator.close().await;
     Ok(())
 }

@@ -447,24 +447,7 @@ pub async fn seed_new_defaults(
         ));
     }
     let rules = catalog.builtin_roles();
-    for rule in rules.rules().filter(|rule| {
-        rule.scope_type == crate::domain::aggregate::rbac::builtin_roles::ScopeType::Platform
-    }) {
-        let present:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM platform_iam.flare_iam_roles WHERE scope_type='platform' AND builtin_key=$1)")
-            .bind(&rule.key).fetch_one(&mut **fenced.transaction()).await.map_err(|_|Error::Unavailable)?;
-        if present {
-            continue;
-        }
-        let collision:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM platform_iam.flare_iam_roles WHERE scope_type='platform' AND lower(btrim(code))=$1)")
-            .bind(&rule.key).fetch_one(&mut **fenced.transaction()).await.map_err(|_|Error::Unavailable)?;
-        if collision {
-            return Err(Error::Conflict(
-                "builtin platform role code requires explicit resolution".into(),
-            ));
-        }
-        sqlx::query("INSERT INTO platform_iam.flare_iam_roles(scope_type,code,name,builtin_key) VALUES('platform',$1,$2,$1)")
-            .bind(&rule.key).bind(&rule.name).execute(&mut **fenced.transaction()).await.map_err(|_|Error::Unavailable)?;
-    }
+    create_platform_roles(fenced, catalog).await?;
     super::tenant_provisioner::complete_existing_roles(fenced, catalog).await?;
     let codes: Vec<String> =
         sqlx::query_scalar("SELECT code FROM platform_iam.flare_iam_permissions ORDER BY code")
@@ -494,6 +477,95 @@ pub async fn seed_new_defaults(
         sqlx::query("INSERT INTO platform_iam.flare_iam_role_permissions(role_id,permission_id)
             SELECT $1,id FROM platform_iam.flare_iam_permissions WHERE code=ANY($2::text[]) ON CONFLICT DO NOTHING")
             .bind(&id).bind(selected).execute(&mut **fenced.transaction()).await.map_err(|_|Error::Unavailable)?;
+    }
+    Ok(())
+}
+
+/// Creates the catalog's platform built-in roles that have no row yet, without grants, and
+/// returns their keys. A custom platform role already holding such a code is not adopted.
+async fn create_platform_roles(
+    fenced: &mut RoleBundleTransaction<'_, '_>,
+    catalog: &PermissionCatalog,
+) -> Result<BTreeSet<String>> {
+    let mut created = BTreeSet::new();
+    for rule in catalog.builtin_roles().rules().filter(|rule| {
+        rule.scope_type == crate::domain::aggregate::rbac::builtin_roles::ScopeType::Platform
+    }) {
+        let present:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM platform_iam.flare_iam_roles WHERE scope_type='platform' AND builtin_key=$1)")
+            .bind(&rule.key).fetch_one(&mut **fenced.transaction()).await.map_err(|_|Error::Unavailable)?;
+        if present {
+            continue;
+        }
+        let collision:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM platform_iam.flare_iam_roles WHERE scope_type='platform' AND lower(btrim(code))=$1)")
+            .bind(&rule.key).fetch_one(&mut **fenced.transaction()).await.map_err(|_|Error::Unavailable)?;
+        if collision {
+            return Err(Error::Conflict(
+                "builtin platform role code requires explicit resolution".into(),
+            ));
+        }
+        sqlx::query("INSERT INTO platform_iam.flare_iam_roles(scope_type,code,name,builtin_key) VALUES('platform',$1,$2,$1)")
+            .bind(&rule.key).bind(&rule.name).execute(&mut **fenced.transaction()).await.map_err(|_|Error::Unavailable)?;
+        created.insert(rule.key.clone());
+    }
+    Ok(created)
+}
+
+/// What a newer catalog brings to a platform whose built-in roles were already seeded, inside the
+/// catalog synchronization that added `added` to the directory. A platform built-in role the
+/// catalog adds is created with its default grants. One that exists gains only the added codes its
+/// rule selects: codes it already knew keep whatever an administrator made of them. Tenant
+/// built-in roles follow their tenant's pool and are not touched. A platform that never seeded its
+/// built-in roles is left to `seed_new_defaults`. The periodic RoleBundle publication carries
+/// the change to sessions.
+pub(crate) async fn extend_platform_defaults(
+    fenced: &mut RoleBundleTransaction<'_, '_>,
+    catalog: &PermissionCatalog,
+    added: &[String],
+) -> Result<()> {
+    let seeded: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM platform_iam.flare_iam_roles
+         WHERE scope_type='platform' AND builtin_key IS NOT NULL)",
+    )
+    .fetch_one(&mut **fenced.transaction())
+    .await
+    .map_err(|_| Error::Unavailable)?;
+    if !seeded {
+        return Ok(());
+    }
+    let created = create_platform_roles(fenced, catalog).await?;
+    if created.is_empty() && added.is_empty() {
+        return Ok(());
+    }
+    let added: BTreeSet<&str> = added.iter().map(String::as_str).collect();
+    let codes: Vec<String> =
+        sqlx::query_scalar("SELECT code FROM platform_iam.flare_iam_permissions ORDER BY code")
+            .fetch_all(&mut **fenced.transaction())
+            .await
+            .map_err(|_| Error::Unavailable)?;
+    let facts = catalog.facts_for_codes(codes);
+    let roles: Vec<(String, String)> = sqlx::query_as(
+        "SELECT id,builtin_key FROM platform_iam.flare_iam_roles
+         WHERE scope_type='platform' AND builtin_key IS NOT NULL ORDER BY id FOR UPDATE",
+    )
+    .fetch_all(&mut **fenced.transaction())
+    .await
+    .map_err(|_| Error::Unavailable)?;
+    for (id, key) in roles {
+        let new_role = created.contains(&key);
+        let granted: Vec<String> = catalog
+            .builtin_roles()
+            .select(&key, &facts, &BTreeSet::new())
+            .map_err(|_| Error::Unavailable)?
+            .into_iter()
+            .filter(|code| new_role || added.contains(code.as_str()))
+            .collect();
+        if granted.is_empty() {
+            continue;
+        }
+        sqlx::query("INSERT INTO platform_iam.flare_iam_role_permissions(role_id,permission_id)
+            SELECT $1,id FROM platform_iam.flare_iam_permissions WHERE code=ANY($2::text[]) ON CONFLICT DO NOTHING")
+            .bind(&id).bind(granted).execute(&mut **fenced.transaction()).await.map_err(|_|Error::Unavailable)?;
+        fenced.binding_changed();
     }
     Ok(())
 }
