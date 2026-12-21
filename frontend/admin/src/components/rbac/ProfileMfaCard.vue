@@ -55,7 +55,13 @@ onMounted(load);
           <n-text depth="3">{{ t('mfa.secretKey') }}</n-text>
           <code>{{ secretKey }}</code>
         </n-space>
-        <n-input v-else readonly type="textarea" :autosize="{ minRows: 2 }" :value="provisioningUri" />
+        <n-input
+          v-else
+          readonly
+          type="textarea"
+          :autosize="{ minRows: 2 }"
+          :value="provisioningUri"
+        />
       </n-alert>
       <n-radio-group
         v-if="!status.enabled && !provisioningUri"

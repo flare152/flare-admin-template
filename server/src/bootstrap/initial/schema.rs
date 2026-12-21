@@ -142,8 +142,7 @@ async fn initialize_transaction(
         .execute(&mut **tx)
         .await
         .map_err(|_| anyhow::anyhow!("Platform initializer budget unavailable"))?;
-    sqlx::query("SELECT pg_advisory_xact_lock(5065494824365673544)")
-        .execute(&mut **tx)
+    version::lock(tx)
         .await
         .map_err(|_| anyhow::anyhow!("Platform initializer is busy"))?;
     let authorized: bool = sqlx::query_scalar(
