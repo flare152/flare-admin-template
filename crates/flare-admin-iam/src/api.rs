@@ -116,6 +116,7 @@ pub mod login_domains {
 }
 
 pub mod permission_catalog {
+    pub use crate::infrastructure::postgres_write::rbac::pg::permission_catalog::DIGEST_SELECT;
     pub use crate::infrastructure::postgres_write::rbac::pg::permission_catalog::sync;
     pub use crate::infrastructure::postgres_write::rbac::pg::permission_catalog::sync_in_transaction;
     pub use crate::infrastructure::postgres_write::rbac::pg::permission_catalog::validate;

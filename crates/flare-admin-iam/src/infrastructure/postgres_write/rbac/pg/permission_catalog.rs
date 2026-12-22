@@ -5,6 +5,10 @@ use crate::domain::aggregate::rbac::permission_catalog::PermissionCatalog;
 use crate::infrastructure::postgres_write::role_bundle::RoleBundleTransaction;
 use sqlx::{Connection, PgConnection, Postgres, Transaction, pool::PoolConnection};
 
+/// Scalar SELECT for reading this marker alongside other checks in one statement.
+pub const DIGEST_SELECT: &str =
+    "SELECT catalog_sha256 FROM platform_iam.catalog_state WHERE singleton";
+
 /// The catalog's built-in roles as `key scope_type`, byte-ordered like the SQL below.
 fn declared_builtin_roles(catalog: &PermissionCatalog) -> Vec<String> {
     let mut rows: Vec<String> = catalog

@@ -5,6 +5,7 @@ pub mod id_lease;
 pub mod idempotency;
 pub mod initial_schema;
 pub mod purge;
+pub mod schema_history;
 pub mod unit_of_work;
 use std::str::FromStr;
 

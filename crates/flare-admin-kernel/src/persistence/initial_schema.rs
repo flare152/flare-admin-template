@@ -1,6 +1,10 @@
 //! The initializer's version marker belongs to Kernel persistence.
 use sqlx::PgConnection;
 
+/// Scalar SELECT for reading this marker alongside other checks in one statement.
+pub const DIGEST_SELECT: &str =
+    "SELECT schema_sha256 FROM platform_kernel.initial_schema WHERE version=1";
+
 pub async fn digest(connection: &mut PgConnection) -> Result<Option<String>, sqlx::Error> {
     let exists: bool =
         sqlx::query_scalar("SELECT to_regclass('platform_kernel.initial_schema') IS NOT NULL")
@@ -9,7 +13,7 @@ pub async fn digest(connection: &mut PgConnection) -> Result<Option<String>, sql
     if !exists {
         return Ok(None);
     }
-    sqlx::query_scalar("SELECT schema_sha256 FROM platform_kernel.initial_schema WHERE version=1")
+    sqlx::query_scalar(DIGEST_SELECT)
         .fetch_optional(connection)
         .await
 }
