@@ -12,6 +12,10 @@ pub const MAX_OWNED_RESOURCES: usize = 64;
 pub trait TenantResources: Send + Sync {
     /// The tenant's resource ids, sorted ascending, unique, at most [`MAX_OWNED_RESOURCES`].
     async fn owned_by(&self, tx: &mut InTx<'_>, tenant: &str) -> Result<Vec<String>>;
+    /// The currently usable subset. No host evidence means no active resources.
+    async fn active_owned_by(&self, _tx: &mut InTx<'_>, _tenant: &str) -> Result<Vec<String>> {
+        Ok(Vec::new())
+    }
     /// The tenant that owns `resource`; `None` when no tenant does.
     async fn owner(&self, tx: &mut InTx<'_>, resource: &str) -> Result<Option<String>>;
 }
@@ -38,6 +42,15 @@ pub async fn owned_by(
     tenant: &str,
 ) -> Result<Vec<String>> {
     checked(resources.owned_by(tx, tenant).await?)
+}
+
+/// Validate the active resource directory with the same bounds as session resources.
+pub async fn active_owned_by(
+    resources: &dyn TenantResources,
+    tx: &mut InTx<'_>,
+    tenant: &str,
+) -> Result<Vec<String>> {
+    checked(resources.active_owned_by(tx, tenant).await?)
 }
 
 /// A resource id as every boundary accepts it: 1 to 64 bytes, no control characters. Used for

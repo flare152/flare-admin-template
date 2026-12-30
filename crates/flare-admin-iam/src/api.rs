@@ -93,8 +93,8 @@ pub use crate::infrastructure::postgres_write::staff_management::{
 
 pub mod authorization_snapshot {
     pub use crate::domain::aggregate::authorization_snapshot::{
-        AuthorizationSnapshot, AuthorizationVersion, PersonalTokenDigest, SessionRevocations,
-        SubjectGrant,
+        AuthorizationSnapshot, AuthorizationVersion, CredentialResource, PersonalTokenDigest,
+        ResourceCredentialScope, SessionRevocations, SubjectGrant,
     };
 }
 
@@ -116,10 +116,18 @@ pub mod login_domains {
 }
 
 pub mod permission_catalog {
+    pub use crate::domain::aggregate::rbac::permission_catalog::{
+        CatalogControlledTransition, CatalogMetadataRotation, CatalogRotationOutcome,
+        CatalogRouteDelta, CatalogRouteEntry,
+    };
     pub use crate::infrastructure::postgres_write::rbac::pg::permission_catalog::DIGEST_SELECT;
     pub use crate::infrastructure::postgres_write::rbac::pg::permission_catalog::sync;
     pub use crate::infrastructure::postgres_write::rbac::pg::permission_catalog::sync_in_transaction;
     pub use crate::infrastructure::postgres_write::rbac::pg::permission_catalog::validate;
+    pub use crate::infrastructure::postgres_write::rbac::pg::permission_catalog::{
+        apply_controlled_transition, rotate_metadata, validate_metadata_predecessor,
+        validate_transition_predecessor, validate_with_assignments,
+    };
 }
 
 pub mod role_bindings {

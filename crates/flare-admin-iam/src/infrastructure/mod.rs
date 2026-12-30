@@ -1,3 +1,4 @@
+use crate::domain::aggregate::staff_authority::StaffAuthority;
 use crate::domain::aggregate::staff_preferences::StaffPreferences;
 use crate::domain::read_repo::{IdentityReadModel, StaffAuthorityReadModel};
 use crate::domain::write_repo::IdentityRepository;
@@ -39,7 +40,23 @@ impl Postgres {
         subject: &str,
         tenant: Option<&str>,
         credential: &str,
-    ) -> Result<crate::domain::aggregate::staff_authority::StaffAuthority> {
+    ) -> Result<StaffAuthority> {
+        let (authority, _, tx) = self.read_credential(subject, tenant, credential).await?;
+        tx.commit().await.map_err(map_error)?;
+        Ok(authority)
+    }
+
+    // Complete any additional credential reads in this same read-only snapshot.
+    async fn read_credential(
+        &self,
+        subject: &str,
+        tenant: Option<&str>,
+        credential: &str,
+    ) -> Result<(
+        StaffAuthority,
+        i64,
+        sqlx::Transaction<'static, sqlx::Postgres>,
+    )> {
         let scope = tenant
             .map(crate::domain::aggregate::rbac::role_binding::BindingScope::tenant)
             .transpose()
@@ -52,12 +69,12 @@ impl Postgres {
             .map_err(map_error)?;
         let (query, id) = if let Some(id) = credential.strip_prefix("session:") {
             (
-                "SELECT EXISTS(SELECT 1 FROM platform_iam.flare_auth_refresh_sessions s WHERE s.sid=$1 AND s.user_id=$2 AND s.scope_tenant_id IS NOT DISTINCT FROM $3 AND s.revoked_at IS NULL AND s.access_expires_at>public.ms_now() AND NOT EXISTS(SELECT 1 FROM platform_iam.flare_auth_session_revocations r WHERE r.jti=s.access_jti) AND NOT EXISTS(SELECT 1 FROM platform_iam.flare_staff_mfa_credentials c WHERE c.user_id=s.user_id AND c.enabled_at IS NOT NULL AND (s.mfa_credential_id IS DISTINCT FROM c.credential_id OR s.mfa_verified_at IS NULL OR s.mfa_verified_at<c.enabled_at OR s.mfa_verified_at>public.ms_now())))",
+                "SELECT s.access_expires_at FROM platform_iam.flare_auth_refresh_sessions s WHERE s.sid=$1 AND s.user_id=$2 AND s.scope_tenant_id IS NOT DISTINCT FROM $3 AND s.revoked_at IS NULL AND s.access_expires_at>public.ms_now() AND NOT EXISTS(SELECT 1 FROM platform_iam.flare_auth_session_revocations r WHERE r.jti=s.access_jti) AND NOT EXISTS(SELECT 1 FROM platform_iam.flare_staff_mfa_credentials c WHERE c.user_id=s.user_id AND c.enabled_at IS NOT NULL AND (s.mfa_credential_id IS DISTINCT FROM c.credential_id OR s.mfa_verified_at IS NULL OR s.mfa_verified_at<c.enabled_at OR s.mfa_verified_at>public.ms_now()))",
                 id,
             )
         } else if let Some(id) = credential.strip_prefix("pat:") {
             (
-                "SELECT EXISTS(SELECT 1 FROM platform_iam.flare_auth_personal_tokens p WHERE p.id=$1 AND p.user_id=$2 AND p.scope_tenant_id IS NOT DISTINCT FROM $3 AND p.revoked_at IS NULL AND p.expires_at>public.ms_now())",
+                "SELECT p.expires_at FROM platform_iam.flare_auth_personal_tokens p WHERE p.id=$1 AND p.user_id=$2 AND p.scope_tenant_id IS NOT DISTINCT FROM $3 AND p.revoked_at IS NULL AND p.expires_at>public.ms_now()",
                 id,
             )
         } else {
@@ -66,16 +83,14 @@ impl Postgres {
         if id.is_empty() || id.len() > 128 {
             return Err(Error::Unauthorized);
         }
-        let live: bool = sqlx::query_scalar(query)
+        let until: i64 = sqlx::query_scalar(query)
             .bind(id)
             .bind(subject)
             .bind(tenant)
-            .fetch_one(&mut *tx)
+            .fetch_optional(&mut *tx)
             .await
-            .map_err(map_error)?;
-        if !live {
-            return Err(Error::Unauthorized);
-        }
+            .map_err(map_error)?
+            .ok_or(Error::Unauthorized)?;
         let authority =
             crate::infrastructure::postgres_write::rbac::pg::role_bindings::extended_authority(
                 &mut tx, &self.host, subject, &scope,
@@ -84,9 +99,9 @@ impl Postgres {
         if authority.role_ids.is_empty() && !authority.must_change_password {
             return Err(Error::Unauthorized);
         }
-        tx.commit().await.map_err(map_error)?;
-        Ok(authority)
+        Ok((authority, until, tx))
     }
+
     /// One authoritative snapshot, shared by HTTP authentication and PAT introspection; it
     /// carries what the host adds (`extended_authority`).
     pub async fn authority(

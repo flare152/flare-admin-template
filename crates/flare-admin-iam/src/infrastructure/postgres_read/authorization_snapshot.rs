@@ -1,9 +1,11 @@
 use crate::domain::{
     aggregate::{
         authorization_snapshot::{
-            AuthorizationSnapshot, PersonalTokenDigest, SessionRevocations, SubjectGrant,
+            AuthorizationSnapshot, CredentialGeneration, CredentialResource, PersonalTokenDigest,
+            ResourceCredentialScope, SessionRevocations, SubjectGrant,
         },
         rbac::role_binding::BindingScope,
+        staff_authority::StaffAuthority,
     },
     read_repo::IamReadRepository,
 };
@@ -11,13 +13,139 @@ use crate::infrastructure::{
     Postgres, postgres_write::rbac::pg::role_bindings::extended_authorities,
 };
 use async_trait::async_trait;
-use flare_admin_kernel::{Error, Result, persistence::map_error};
+use flare_admin_kernel::{Error, InTx, Result, persistence::map_error, resources};
 use sqlx::PgConnection;
 
 /// A verifier snapshot is bounded in full. An oversized result is refused so
 /// missing rows can never appear to be authoritative revocations or denials.
 const MAX_SUBJECTS: usize = 4_096;
 const MAX_TOKEN_DIGESTS: usize = 16_384;
+
+impl Postgres {
+    /// Resolve current scope and credential together. Only native employees of an
+    /// active tenant can contribute built-in roles for a live resource.
+    pub async fn credential_resource_access(
+        &self,
+        subject: &str,
+        tenant: &str,
+        credential: &str,
+        resource_id: &str,
+    ) -> Result<(StaffAuthority, Option<CredentialResource>)> {
+        let (auth, until, mut tx) = self
+            .read_credential(subject, Some(tenant), credential)
+            .await?;
+        let current = self
+            .current_resource(&mut tx, &auth, subject, tenant, resource_id, until)
+            .await?;
+        tx.commit().await.map_err(map_error)?;
+        Ok((auth, current))
+    }
+
+    /// Recheck one signed resource request. The caller must still enforce its
+    /// permission and role rules on this same authority and resource result.
+    pub async fn bound_credential_resource_access(
+        &self,
+        subject: &str,
+        tenant: &str,
+        credential: &str,
+        resource_id: &str,
+        expected_epoch: u64,
+    ) -> Result<(StaffAuthority, CredentialResource)> {
+        let (lookup, key) = CredentialGeneration::parse(credential).ok_or(Error::Unauthorized)?;
+        let scope = ResourceCredentialScope {
+            subject,
+            tenant,
+            resource_id,
+            permission_epoch: expected_epoch,
+        };
+        // read_credential validates revocation, MFA, expiry and the exact
+        // subject/scope in a REPEATABLE READ READ ONLY transaction. Keep the
+        // generation lookup in that transaction, never in a second pool read.
+        let (auth, until, mut tx) = self.read_credential(subject, Some(tenant), lookup).await?;
+        let revision = u64::try_from(auth.permission_version).map_err(|_| Error::Unavailable)?;
+        let (query, id) = match key {
+            CredentialGeneration::Session(id) => (
+                "SELECT access_jti FROM platform_iam.flare_auth_refresh_sessions
+                 WHERE sid=$1 AND user_id=$2 AND scope_tenant_id=$3",
+                id,
+            ),
+            CredentialGeneration::Personal(id) => (
+                "SELECT token_hash FROM platform_iam.flare_auth_personal_tokens
+                 WHERE id=$1 AND user_id=$2 AND scope_tenant_id=$3",
+                id,
+            ),
+        };
+        let generation: String = sqlx::query_scalar(query)
+            .bind(id)
+            .bind(subject)
+            .bind(tenant)
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(map_error)?
+            .ok_or(Error::Unauthorized)?;
+        if !scope.matches(credential, &generation, until, revision) {
+            return Err(Error::Unauthorized);
+        }
+        let current = self
+            .current_resource(&mut tx, &auth, subject, tenant, resource_id, until)
+            .await?
+            .ok_or(Error::Unauthorized)?;
+        tx.commit().await.map_err(map_error)?;
+        Ok((auth, current))
+    }
+
+    async fn current_resource(
+        &self,
+        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        auth: &StaffAuthority,
+        subject: &str,
+        tenant: &str,
+        resource_id: &str,
+        until: i64,
+    ) -> Result<Option<CredentialResource>> {
+        let revision = u64::try_from(auth.permission_version).map_err(|_| Error::Unavailable)?;
+        let mut current = None;
+        if revision > 0
+            && !auth.must_change_password
+            && !auth.role_ids.is_empty()
+            && auth.resource_ids.iter().any(|id| id == resource_id)
+        {
+            let native: bool = sqlx::query_scalar(
+                "SELECT EXISTS(SELECT 1 FROM platform_iam.flare_iam_employees
+                 WHERE id=$1 AND tenant_id=$2 AND is_active)",
+            )
+            .bind(subject)
+            .bind(tenant)
+            .fetch_one(&mut **tx)
+            .await
+            .map_err(map_error)?;
+            if native
+                && resources::active_owned_by(
+                    self.host.resources.as_ref(),
+                    &mut InTx::of(tx),
+                    tenant,
+                )
+                .await?
+                .iter()
+                .any(|id| id == resource_id)
+            {
+                let now: i64 = sqlx::query_scalar("SELECT public.ms_now()")
+                    .fetch_one(&mut **tx)
+                    .await
+                    .map_err(map_error)?;
+                let expires_at_ms = auth.earliest_expiry_ms.unwrap_or(until).min(until);
+                if expires_at_ms > now {
+                    current = Some(CredentialResource {
+                        native_builtin_keys: auth.builtin_keys.clone(),
+                        revision,
+                        expires_at_ms,
+                    });
+                }
+            }
+        }
+        Ok(current)
+    }
+}
 
 #[async_trait]
 impl IamReadRepository for Postgres {
@@ -34,15 +162,34 @@ impl IamReadRepository for Postgres {
         .await
         .map_err(map_error)?;
         let epoch = u64::try_from(epoch.unwrap_or(0)).map_err(|_| Error::Unavailable)?;
-        let subjects = subjects(&mut tx, scope).await?;
-        let subjects: Vec<_> = subjects.iter().map(String::as_str).collect();
+        let rows = subjects(&mut tx, scope).await?;
+        let subjects: Vec<_> = rows.iter().map(|(id, _)| id.as_str()).collect();
+        let home: std::collections::BTreeSet<_> = rows
+            .iter()
+            .filter(|(_, native)| *native)
+            .map(|(id, _)| id.as_str())
+            .collect();
+        let active_resource_ids = match scope {
+            BindingScope::Tenant(tenant) => {
+                resources::active_owned_by(
+                    self.host.resources.as_ref(),
+                    &mut InTx::of(&mut tx),
+                    tenant,
+                )
+                .await?
+            }
+            BindingScope::Platform => Vec::new(),
+        };
         let grants: Vec<_> = extended_authorities(&mut tx, &self.host, &subjects, scope)
             .await?
             .into_iter()
             .filter(|(_, authority)| {
                 !authority.role_ids.is_empty() || authority.must_change_password
             })
-            .map(|(subject_id, authority)| SubjectGrant::from_authority(subject_id, authority))
+            .map(|(subject_id, authority)| {
+                let native = home.contains(subject_id.as_str());
+                SubjectGrant::from_authority(subject_id, authority, native)
+            })
             .collect();
         let mut tokens = token_digests(&mut tx, scope).await?;
         tokens.retain(|token| {
@@ -51,7 +198,7 @@ impl IamReadRepository for Postgres {
                 .is_ok_and(|index| !grants[index].must_change_password)
         });
         tx.commit().await.map_err(map_error)?;
-        AuthorizationSnapshot::new(epoch, scope.id(), grants, tokens)
+        AuthorizationSnapshot::new(epoch, scope.id(), grants, tokens, active_resource_ids)
     }
     async fn session_revocations(&self) -> Result<SessionRevocations> {
         let (permission_epoch, jtis): (i64, Vec<String>) = sqlx::query_as(
@@ -72,9 +219,10 @@ impl IamReadRepository for Postgres {
     }
 }
 
-async fn subjects(conn: &mut PgConnection, scope: &BindingScope) -> Result<Vec<String>> {
-    let rows: Vec<String> = sqlx::query_scalar(
-        "SELECT e.id FROM platform_iam.flare_iam_employees e WHERE e.is_active
+async fn subjects(conn: &mut PgConnection, scope: &BindingScope) -> Result<Vec<(String, bool)>> {
+    let rows = sqlx::query_as(
+        "SELECT e.id, (e.tenant_id IS NOT NULL AND e.tenant_id=$2)
+         FROM platform_iam.flare_iam_employees e WHERE e.is_active
            AND (($1='platform' AND e.tenant_id IS NULL)
              OR ($1='tenant' AND EXISTS(
                SELECT 1 FROM platform_catalog_read.tenants t WHERE t.id=$2 AND t.is_active)

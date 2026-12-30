@@ -3,10 +3,16 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 
+mod credential_binding;
+pub(crate) use credential_binding::CredentialGeneration;
+pub use credential_binding::ResourceCredentialScope;
+
 /// Current grant and credential material for one explicitly trusted scope.
 /// Digests are private verifier inputs. This view has no debug or HTTP representation.
 pub struct AuthorizationSnapshot {
     pub version: AuthorizationVersion,
+    /// One bounded list per scope, intersected with each employee's resource ids.
+    pub active_resource_ids: Vec<String>,
     pub grants: Vec<SubjectGrant>,
     pub token_digests: Vec<PersonalTokenDigest>,
 }
@@ -26,9 +32,18 @@ pub struct SessionRevocations {
     pub jtis: Vec<String>,
 }
 
+/// Scope of one current credential read, never a transferable permission.
+pub struct CredentialResource {
+    pub native_builtin_keys: BTreeSet<String>,
+    pub revision: u64,
+    pub expires_at_ms: i64,
+}
+
 #[derive(Serialize)]
 pub struct SubjectGrant {
     pub subject_id: String,
+    /// Effective built-in keys of employees of this tenant. Always empty for delegates.
+    pub native_builtin_keys: BTreeSet<String>,
     pub roles: Vec<String>,
     pub permissions: BTreeSet<String>,
     /// Empty for platform scope. Tenant scope only covers these resources.
@@ -38,7 +53,11 @@ pub struct SubjectGrant {
 }
 
 impl SubjectGrant {
-    pub(crate) fn from_authority(subject_id: String, mut authority: StaffAuthority) -> Self {
+    pub(crate) fn from_authority(
+        subject_id: String,
+        mut authority: StaffAuthority,
+        native: bool,
+    ) -> Self {
         if authority.must_change_password {
             authority.role_ids.clear();
             authority.permissions.clear();
@@ -49,6 +68,11 @@ impl SubjectGrant {
         authority.resource_ids.dedup();
         Self {
             subject_id,
+            native_builtin_keys: if native && !authority.role_ids.is_empty() {
+                authority.builtin_keys
+            } else {
+                BTreeSet::new()
+            },
             roles: authority.role_ids,
             permissions: authority.permissions,
             resource_ids: authority.resource_ids,
@@ -72,14 +96,17 @@ impl AuthorizationSnapshot {
         scope_id: &str,
         grants: Vec<SubjectGrant>,
         token_digests: Vec<PersonalTokenDigest>,
+        active_resource_ids: Vec<String>,
     ) -> flare_admin_kernel::Result<Self> {
-        let encoded = serde_json::to_vec(&(scope_id, &grants, &token_digests))
-            .map_err(|_| flare_admin_kernel::Error::Unavailable)?;
+        let encoded =
+            serde_json::to_vec(&(scope_id, &grants, &token_digests, &active_resource_ids))
+                .map_err(|_| flare_admin_kernel::Error::Unavailable)?;
         Ok(Self {
             version: AuthorizationVersion {
                 permission_epoch,
                 revision: Sha256::digest(encoded).into(),
             },
+            active_resource_ids,
             grants,
             token_digests,
         })
@@ -103,7 +130,7 @@ mod tests {
                     expires_at_ms: 1000,
                 }]
             };
-            AuthorizationSnapshot::new(7, scope, Vec::new(), tokens)
+            AuthorizationSnapshot::new(7, scope, Vec::new(), tokens, Vec::new())
                 .unwrap()
                 .version
         };
@@ -111,6 +138,16 @@ mod tests {
         assert!(current("1001", false) != current("1002", false));
         assert!(current("1001", false) != current("1001", true));
         assert_eq!(current("1001", false).permission_epoch, 7);
+    }
+
+    #[test]
+    fn availability_changes_the_snapshot_even_without_a_role_change() {
+        let version = |ids| {
+            AuthorizationSnapshot::new(7, "1001", vec![], vec![], ids)
+                .unwrap()
+                .version
+        };
+        assert!(version(vec!["a".into()]) != version(vec![]));
     }
 
     #[test]
@@ -122,12 +159,13 @@ mod tests {
             now_ms: 0,
             role_ids: vec!["2".into()],
             permissions: BTreeSet::from(["resource:read".into()]),
-            builtin_keys: BTreeSet::new(),
+            builtin_keys: BTreeSet::from(["manager".into()]),
             earliest_expiry_ms: Some(1000),
             permission_version: 7,
             must_change_password: true,
         };
-        let grant = SubjectGrant::from_authority("1".into(), authority);
+        let grant = SubjectGrant::from_authority("1".into(), authority, true);
+        assert!(grant.native_builtin_keys.is_empty());
         assert!(grant.must_change_password);
         assert!(grant.roles.is_empty());
         assert!(grant.permissions.is_empty());

@@ -7,6 +7,22 @@ pub async fn exists(connection: &mut PgConnection) -> Result<bool, sqlx::Error> 
         .await
 }
 
+/// Checks the complete ledger ID set on the caller's connection. The database's existing
+/// SELECT grants determine which roles may call this operation.
+pub async fn has_exact_ids(
+    connection: &mut PgConnection,
+    expected: &[&str],
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT count(*) = cardinality($1::text[])
+         AND count(*) FILTER (WHERE migration_id = ANY($1)) = count(*)
+         FROM platform_kernel.schema_history",
+    )
+    .bind(expected)
+    .fetch_one(connection)
+    .await
+}
+
 pub async fn record(
     connection: &mut PgConnection,
     id: &str,
